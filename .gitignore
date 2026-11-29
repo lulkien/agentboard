@@ -27,3 +27,4 @@ tmp-review-*.md
 __pycache__/
 
 /references/
+.commandcode/
