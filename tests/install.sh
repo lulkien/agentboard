@@ -9,9 +9,8 @@ unit=$repo/seats/systemd/agentboard.service
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 # Every real client CLI writes under the temp $HOME, never a home the caller runs in.
-unset CLAUDE_CONFIG_DIR GROK_HOME CODEWHALE_HOME CODEX_HOME
+unset CLAUDE_CONFIG_DIR GROK_HOME CODEX_HOME
 real_codex=$(command -v codex || true)
-real_codewhale=$(command -v codewhale || true)
 real_claude=$(command -v claude || true)
 real_grok=$(command -v grok || true)
 real_agy=$(command -v agy || true)
@@ -37,7 +36,7 @@ inst() { # inst [args]: run the installer; stdout in $tmp/out, stderr in $tmp/er
 # real_<cli>, where each stub hands the call to the real binary. The variable name
 # for a hyphenated client replaces the hyphen with an underscore.
 mkdir -p "$tmp/bin"
-for cli in claude codex grok codewhale agy opencode command-code; do
+for cli in claude codex grok agy opencode command-code; do
   var="real_${cli//-/_}"
   cat >"$tmp/bin/$cli" <<SH
 #!/usr/bin/env bash
@@ -94,7 +93,6 @@ has "codex add argv" "codex mcp add agentboard --url http://127.0.0.1:8765/mcp -
 has "claude remove argv" "claude mcp remove -s user agentboard" "$tmp/mcp.log"
 has "claude add argv" 'claude mcp add-json -s user agentboard {"type": "http", "url": "http://127.0.0.1:8765/mcp", "headers": {"Authorization": "Bearer ${AGENTBOARD_ACTOR}"}}' "$tmp/mcp.log"
 has "grok add argv" 'grok mcp add -s user --transport http agentboard http://127.0.0.1:8765/mcp -H Authorization: Bearer ${AGENTBOARD_ACTOR}' "$tmp/mcp.log"
-has "codewhale add argv" "codewhale mcp add agentboard --url http://127.0.0.1:8765/mcp --bearer-token-env-var AGENTBOARD_ACTOR" "$tmp/mcp.log"
 has "command-code add argv" 'command-code mcp add-json -s user agentboard {"transport": "http", "url": "http://127.0.0.1:8765/mcp", "headers": {"Authorization": "Bearer ${AGENTBOARD_ACTOR}"}}' "$tmp/mcp.log"
 has "agy remove argv" "agy mcp remove agentboard" "$tmp/mcp.log"
 has "agy add argv names the shim" "agy mcp add agentboard $repo/seats/agy/agentboard-stdio" "$tmp/mcp.log"
@@ -108,14 +106,13 @@ has "done line" "done: agentboard installed" "$tmp/out"
 newhome
 seats=$home/.local/share/agentboard/seats
 for seat in analyst coder manager reviewer; do
-  for cli in codex claude grok codewhale; do
+  for cli in codex claude grok; do
     mkdir -p "$seats/$seat/$cli"
     printf 'session of %s %s\n' "$seat" "$cli" >"$seats/$seat/$cli/session.log"
     printf 'credential\n' >"$seats/$seat/$cli/auth.json"
   done
 done
-mkdir -p "$home/.local/share/agentboard/codewhale/coder" "$home/.codex" "$home/.claude" "$home/.local/bin"
-printf 'legacy\n' >"$home/.local/share/agentboard/codewhale/coder/keep.txt"
+mkdir -p "$home/.codex" "$home/.claude" "$home/.local/bin"
 ln -s "$repo/seats/codex/coder.config.toml" "$home/.codex/coder.config.toml"
 printf '{"agentboardGenerated":"x"}\n' >"$home/.claude/coder-mcp.json"
 ln -s "$repo/seats/start-agentboard-manager" "$home/.local/bin/start-agentboard-manager"
@@ -127,11 +124,10 @@ for run in first second; do
   is "$run run leaves every home byte-identical" test "$(cd "$home/.local/share/agentboard" && find . -type f -print0 | sort -z | xargs -0 cksum | cksum)" = "$before"
   is "$run run adds nothing under the seats directory" test "$(cd "$home/.local/share/agentboard" && find . | sort)" = "$list_before"
   for seat in analyst coder manager reviewer; do
-    for cli in codex claude grok codewhale; do
+    for cli in codex claude grok; do
       has "$run run names $seat $cli home" "note: leftover from an older installer, no longer used; delete it by hand: $seats/$seat/$cli" "$tmp/out"
     done
   done
-  has "$run run names the legacy Codewhale home" "$home/.local/share/agentboard/codewhale/coder" "$tmp/out"
   has "$run run names the old Codex profile link" "delete it by hand: $home/.codex/coder.config.toml" "$tmp/out"
   has "$run run names the old Claude card" "delete it by hand: $home/.claude/coder-mcp.json" "$tmp/out"
   has "$run run names the old launcher link" "delete it by hand: $home/.local/bin/start-agentboard-manager" "$tmp/out"
@@ -160,8 +156,8 @@ inst --skip-binary --force
 is "force replaces unit link" test "$(readlink "$home/.config/systemd/user/agentboard.service")" = "$unit"
 
 # --- skills CLI: each selected client maps to the planned agent target -------------
-declare -A skill_target=( [codex]=codex [claude]=claude-code [grok]=universal [codewhale]=universal [agy]=antigravity [opencode]=opencode [command-code]=command-code )
-for agent in codex grok codewhale claude agy opencode command-code; do
+declare -A skill_target=( [codex]=codex [claude]=claude-code [grok]=universal [agy]=antigravity [opencode]=opencode [command-code]=command-code )
+for agent in codex grok claude agy opencode command-code; do
   newhome
   : >"$tmp/skills.log"
   inst --agent "$agent" --skip-binary; code=$?
@@ -251,14 +247,13 @@ STUB_MCP_REMOVE_FAIL="remove denied" inst --agent agy --skip-binary; code=$?
 is "unexpected agy remove failure exits 1" test "$code" -eq 1
 
 # --- one global agentboard MCP entry per client, through the real CLIs -----------
-if [ -n "$real_codex" ] && [ -n "$real_codewhale" ] && [ -n "$real_claude" ] && [ -n "$real_grok" ]; then
-  export real_codex real_codewhale real_claude real_grok
+if [ -n "$real_codex" ] && [ -n "$real_claude" ] && [ -n "$real_grok" ]; then
+  export real_codex real_claude real_grok
   newhome
   seed() { HOME="$home" PATH="$tmp/bin:$PATH" "$@" >/dev/null 2>&1; }
   seed "$real_claude" mcp add-json -s user keep '{"type":"http","url":"http://127.0.0.1:9/keep"}'
   seed "$real_codex" mcp add keep --url http://127.0.0.1:9/keep
   seed "$real_grok" mcp add -s user --transport http keep http://127.0.0.1:9/keep
-  seed "$real_codewhale" mcp add keep --url http://127.0.0.1:9/keep
   global_shape() { # one agentboard entry per client, shaped as stated, keep survives
     HOME="$home" python3 - <<'PY'
 import json, os, tomllib
@@ -270,15 +265,13 @@ def cfg(path, toml):
 claude = cfg(f"{home}/.claude.json", False)["mcpServers"]
 codex = cfg(f"{home}/.codex/config.toml", True)["mcp_servers"]
 grok = cfg(f"{home}/.grok/config.toml", True)["mcp_servers"]
-whale = cfg(f"{home}/.codewhale/mcp.json", False)["servers"]
-for name, servers in (("claude", claude), ("codex", codex), ("grok", grok), ("codewhale", whale)):
+for name, servers in (("claude", claude), ("codex", codex), ("grok", grok)):
     assert [k for k in servers if k == "agentboard"] == ["agentboard"], name
     assert "keep" in servers, name
     assert servers["agentboard"]["url"] == url, name
 assert claude["agentboard"]["headers"]["Authorization"] == bearer
 assert grok["agentboard"]["headers"]["Authorization"] == bearer
 assert codex["agentboard"]["bearer_token_env_var"] == "AGENTBOARD_ACTOR"
-assert whale["agentboard"]["bearer_token_env_var"] == "AGENTBOARD_ACTOR"
 PY
   }
   for run in first second; do
@@ -286,9 +279,9 @@ PY
     is "global MCP $run install exits 0" test "$code" -eq 0
     is "global MCP $run install: one agentboard entry per client, keep survives" global_shape
   done
-  unset real_codex real_codewhale real_claude real_grok
+  unset real_codex real_claude real_grok
 else
-  echo "SKIP: global MCP cases need claude, codex, grok, codewhale"
+  echo "SKIP: global MCP cases need claude, codex, grok"
 fi
 
 # --- opencode: global MCP registration is idempotent through the real CLI ------
@@ -385,10 +378,10 @@ for args in -h --help; do
   inst $args; code=$?
   is "$args exits 0" test "$code" -eq 0
   has "$args shows usage" 'usage: install.py [-h] [--agent AGENT[,AGENT...]] [--force] [--skip-binary]' "$tmp/out"
-  has "$args lists client names" 'codex,codewhale,claude,grok,agy,opencode,command-code' "$tmp/out"
+  has "$args lists client names" 'codex,claude,grok,agy,opencode,command-code' "$tmp/out"
   is "$args writes nothing" test ! -e "$home/.agents" -a ! -e "$home/.local/bin"
 done
-for flag in --grok-only --skip-grok '--codewhale-provider custom' --bogus; do
+for flag in --grok-only --skip-grok --bogus; do
   # shellcheck disable=SC2086
   inst $flag; code=$?
   is "removed flag $flag exits usage 2" test "$code" -eq 2 -a ! -e "$home/.agents"

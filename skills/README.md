@@ -5,7 +5,7 @@ plus `references/herdr-mechanics.md` and `references/hc-mechanics.md`). The seve
 points: `agentboard-manager/`, `agentboard-analyst/`, `agentboard-counter-analyst/`, `agentboard-coder/`,
 `agentboard-reviewer/`, `agentboard-designer/`, `agentboard-librarian/`. Each confirms the seat's
 board name, preserves its startup check and seat limits, and links to the shared
-workflow. Claude, Codex, Grok, Codewhale, agy, OpenCode and Command Code load these
+workflow. Claude, Codex, Grok, agy, OpenCode and Command Code load these
 skills directly.
 
 ## Install
@@ -30,14 +30,13 @@ against an isolated `HOME`; seats start as `env AGENTBOARD_ACTOR=<seat> <client>
 |---|---|---|---|
 | Codex | `$HOME/.agents/skills` | `codex` | `$agentboard-<seat>` via `/skills` |
 | Grok | `$HOME/.agents/skills` | `universal` | `/agentboard-<seat>` |
-| Codewhale | `$HOME/.agents/skills` | `universal` | `/agentboard-<seat>` |
 | Claude Code | `~/.claude/skills` | `claude-code` | `/agentboard-<seat>` |
 | Antigravity (`agy`) | `~/.gemini/config/skills` | `antigravity` | `/agentboard-<seat>` |
 | OpenCode | `~/.agents/skills` | `opencode` | See the team launch recipe |
 | Command Code | `~/.commandcode/skills` | `command-code` | `/agentboard-<seat>` |
 
 Target mapping is: `codex` → `codex`, `claude` → `claude-code`, `grok` and
-`codewhale` → `universal`, `agy` → `antigravity`, `opencode` → `opencode`, and
+`agy` → `antigravity`, `opencode` → `opencode`, and
 `command-code` → `command-code`.
 `--agent` selects these targets; the default selects all seven clients. The installer
 sets `DO_NOT_TRACK=1` for the CLI. `--force` applies to launcher and unit links;

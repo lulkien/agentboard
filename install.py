@@ -20,7 +20,7 @@ import sys
 import json
 
 SEATS = ["analyst", "coder", "manager", "reviewer"]
-AGENTS = ("codex", "codewhale", "claude", "grok", "agy", "opencode", "command-code")
+AGENTS = ("codex", "claude", "grok", "agy", "opencode", "command-code")
 CLAUDE_MARK = "agentboardGenerated"
 BEGIN = b"# BEGIN AGENTBOARD RULES"
 END = b"# END AGENTBOARD RULES"
@@ -77,7 +77,7 @@ def read(path):
 SKILLS_PACKAGE = "skills@1.9.0"
 SKILLS_AGENTS = {
     "codex": "codex", "claude": "claude-code", "grok": "universal",
-    "codewhale": "universal", "agy": "antigravity", "opencode": "opencode",
+    "agy": "antigravity", "opencode": "opencode",
     "command-code": "command-code",
 }
 
@@ -123,9 +123,6 @@ def report_leftovers(home, src):
             role_home = os.path.join(seats_root, seat, client)
             if os.path.lexists(role_home):
                 found.append(f"{role_home} (role home; holds sessions and credentials, remove it with rm -rf)")
-        legacy = os.path.join(home, ".local", "share", "agentboard", "codewhale", seat)
-        if os.path.lexists(legacy):
-            found.append(f"{legacy} (legacy Codewhale home; remove it with rm -rf)")
         profile = os.path.join(home, ".codex", f"{seat}.config.toml")
         if repo_link(profile):
             found.append(profile)
@@ -153,8 +150,6 @@ GLOBAL_MCP_ADD = {
          "headers": {"Authorization": "Bearer ${AGENTBOARD_ACTOR}"}})],
     "grok": ["grok", "mcp", "add", "-s", "user", "--transport", "http", "agentboard", GLOBAL_MCP_URL,
              "-H", "Authorization: Bearer ${AGENTBOARD_ACTOR}"],
-    "codewhale": ["codewhale", "mcp", "add", "agentboard", "--url", GLOBAL_MCP_URL,
-                  "--bearer-token-env-var", "AGENTBOARD_ACTOR"],
     "command-code": ["command-code", "mcp", "add-json", "-s", "user", "agentboard", json.dumps(
         {"transport": "http", "url": GLOBAL_MCP_URL,
          "headers": {"Authorization": "Bearer ${AGENTBOARD_ACTOR}"}})],
@@ -223,7 +218,7 @@ def main():
     src = os.path.join(repo, "seats")
     home = os.environ["HOME"]
     selective = selected_agents is not None
-    agents = [name for name in ("codex", "claude", "grok", "codewhale", "agy", "opencode", "command-code") if not selective or name in selected_agents]
+    agents = [name for name in ("codex", "claude", "grok", "agy", "opencode", "command-code") if not selective or name in selected_agents]
 
     runner = find_skills_runner()
     if runner is None:

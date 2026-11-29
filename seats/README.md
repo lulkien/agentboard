@@ -32,7 +32,6 @@ else written. `--skip-binary` skips the build. It requires `bunx` or `npx` on
   (after `claude mcp remove -s user agentboard`, since Claude refuses a second add),
   `codex mcp add --url ... --bearer-token-env-var AGENTBOARD_ACTOR`,
   `grok mcp add -s user --transport http ... -H 'Authorization: Bearer ${AGENTBOARD_ACTOR}'`,
-  `codewhale mcp add --url ... --bearer-token-env-var AGENTBOARD_ACTOR`,
   `command-code mcp add-json -s user agentboard '{"transport":"http","url":...,
   "headers":{"Authorization":"Bearer ${AGENTBOARD_ACTOR}"}}'`, and
   `opencode mcp add --global --url ... --header 'Authorization=Bearer {env:AGENTBOARD_ACTOR}' agentboard`.
@@ -108,21 +107,18 @@ invocation as one argument.
 ### Leftovers from older installers
 
 Earlier installers built per-role homes at
-`~/.local/share/agentboard/seats/<seat>/<client>` (and Codewhale homes at
-`~/.local/share/agentboard/codewhale/<seat>`), repo-linked `~/.codex/<seat>.config.toml`
+`~/.local/share/agentboard/seats/<seat>/<client>`, repo-linked `~/.codex/<seat>.config.toml`
 profiles, generated `~/.claude/<seat>-mcp.json` cards and a `# BEGIN AGENTBOARD RULES`
 block in `~/.codex/rules/default.rules`. The installer no longer reads, writes or
 deletes any of them: they hold sessions and copied credentials. Every run names each
 one in a `note: leftover from an older installer` line; delete them by hand once no
-seat still runs from them. The repo's per-seat cards and profiles are gone, and
-`codewhale/status-hooks.toml` has no consumer until Codewhale status hooks move to
-the global config.
+seat still runs from them. The repo's per-seat cards and profiles are gone.
 
 ## Start the manager in the current pane or terminal
 
 From a herdr pane or an hc terminal at its shell prompt, run:
 
-    agentboard-manager {codex|grok|codewhale|claude|agy|opencode|command-code} [-- <prompt>]
+    agentboard-manager {codex|grok|claude|agy|opencode|command-code} [-- <prompt>]
 
 The optional prompt follows `--`; multiple arguments are joined with spaces and
 passed as one argument after the manager skill invocation. `agentboard-manager -h`
@@ -149,7 +145,7 @@ manager (`exec`), in the current directory, as the actor `manager`; it opens
 no new terminal and prints nothing. It requires `HC_TERMINAL_ID` (set inside every
 hc terminal), `hc`, `jq` and `setsid`; it needs no window and never calls
 `herdr-app`. hc names a terminal only at `hc run --name`, so the manager keeps this
-terminal's address (`$HC_TERMINAL_ID`) and no name. Grok and Codewhale cannot take
+terminal's address (`$HC_TERMINAL_ID`) and no name. Grok cannot take
 their entry prompt in argv, so a detached helper waits for this terminal and sends
 `/agentboard-manager`, retrying up to ten times while hc answers `still starting`.
 An optional prompt is joined to the skill invocation and sent as one argument.
