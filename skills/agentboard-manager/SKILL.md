@@ -35,7 +35,13 @@ seat is a named terminal and `hc send` waits for the program to pause.
    project ID to `board_brief`, `task_list`, and every `task_add`. HTTP seats
    carry no `?project=` URL parameter, so the `task_add` argument is required.
    Check the selected project against the repository before launching or
-   assigning seats. `board_agents` is board-wide.
+   assigning seats. Manage only rows in this active project. Do not launch seats,
+   arm waits, prompt seats, or act on rows in another project unless the human
+   explicitly asks for that project by name. `board_agents` is board-wide.
+   At the start of every new manager session, report any rows already in flight
+   from a previous session (`planning`, `implementing`, `reviewing`, or `blocked`)
+   to the human and wait for direction. Do not wake seats, re-arm waits, or resume
+   the loop automatically.
 2. Check that the shared daemon is running on the intended board (`GET
    /api/health`) before launching HTTP seats. Each seat's actor is the
    `AGENTBOARD_ACTOR` it was launched with (`env AGENTBOARD_ACTOR=<seat> ...`); the
@@ -93,12 +99,19 @@ seat is a named terminal and `hc send` waits for the program to pause.
    - Closed parent: the board refuses with `reopen it before reopening`. Reopen
      the closed ancestors from the highest down (`todo`, or `implementing` when you
      hold it), then reopen and assign the row.
-4. Wake, then wait. You are the only wake. The board stores state and blocks on it;
+4. For work you are authorized to manage in this session, wake, then wait. You
+   are the only wake. The board stores state and blocks on it;
    it never schedules, dispatches or wakes anyone. A seat does its row, reports it
    and stops rather than polling, so every wake after that is yours to give: when a
    seat reports, prompt the seat that holds the next row by name: herdr
    `herdr agent prompt coder 'claim your assigned row, report, stop'`; hc
    `hc send coder 'claim your assigned row, report, stop'`.
+
+   A worker stays alive across handoffs and reopens of the same row, and stops
+   only when that row reaches `done` or `canceled`; a turn ending is not a reason
+   to stop it. Start every new task in a fresh worker session: a fresh terminal
+   and conversation, never a reused seat session. Kill the worker when its row
+   closes.
 
    For one-shot internal subagents, follow the central section in
    `agentboard-team/SKILL.md`; on completion, read the row and feed, then spawn the
