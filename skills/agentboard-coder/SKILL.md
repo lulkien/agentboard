@@ -46,14 +46,16 @@ that directory before acting; the repo's `AGENTS.md` narrows what you may run.
    branch, and never switch to another task's branch.
 
    Before handing the row to review, run the goal's own command and every check
-   it names. Keep each command's real output line in the coder report. After the
-   last commit (and after any amend), run `cargo build --release`; record
+   it names. Keep each command's real output line in the coder report. When the
+   row's repository is agentboard, after the last commit (and after any amend),
+   run `cargo build --release`; record
    `stat -c %Y target/release/agentboard` and `git log -1 --format=%ct HEAD`
    (the binary timestamp must be larger), plus the final output line from
    `bash scripts/gate.sh` and
    `TMPDIR=$(mktemp -d /tmp/agentboard/scratch/review.XXXXXX) PATH=$PWD/.venv/bin:$PATH bash scripts/gate.sh --prebuilt`.
-   The reviewer reopens a row handed over without the required checks, their
-   output, or that current release binary.
+   The reviewer reopens an agentboard-repository row handed over without these
+   required checks, their output, or that current release binary. In another
+   repository, the row's goal defines the evidence requirement.
 4. Write the coder report and the short comment in the same call:
    `task_update(id, if_revision, coder_report=..., comment=...)`. The report
    carries the handoff shape from `workflow.md` (Reports and evidence): `Status`,
@@ -125,7 +127,8 @@ agentboard add 'Reviewing row' --status reviewing --assignee reviewer --new-acto
 agentboard add 'Second project todo' --project 2
 ```
 
-Build `target/release/agentboard` with `cargo build --release`. Make a screenshot scratchpad and pick a free loopback port, then
+For a dashboard change in the agentboard repository, build
+`target/release/agentboard` with `cargo build --release`. Make a screenshot scratchpad and pick a free loopback port, then
 start `agentboard daemon` (it serves the dashboard at `/`) in the background and save its PID for cleanup:
 
 ```bash

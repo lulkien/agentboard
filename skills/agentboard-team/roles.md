@@ -49,8 +49,10 @@ May:
 - create and switch its task branch, and commit once on that branch
 - run builds, tests and board probes inside the repo the task names
 - before review, run the goal command and every named check, include their real
-  output lines in the coder report, and leave `target/release/agentboard` built
-  from the commit; a reviewer reopens the row if any of these are missing
+  output lines in the coder report; when the row's repo is agentboard, also leave
+  `target/release/agentboard` built from the commit, and a reviewer reopens for
+  missing checks, output or binary. In another repo, the row's goal defines the
+  evidence requirement
 - deploy or install through the project's development tools and MCP when the row
   asks for it
 
@@ -76,7 +78,8 @@ May:
 - `task_get` with selected `fields` and `full=true` when reading reports, `board_feed`, `task_list`, `board_brief`
 - read the row's branch, its last commit and its diff through git reads
 - run the repo's test suites against an already-built binary on scratch boards,
-  and run that binary directly on a scratch board, for example
+  and run that binary directly on a scratch board, for example (these commands
+  apply when reviewing work in the agentboard repository):
   `TMPDIR=$(mktemp -d /tmp/agentboard/scratch/review.XXXXXX) PATH=$PWD/.venv/bin:$PATH bash scripts/gate.sh --prebuilt`
   (direct runs use `env AGENTBOARD_DB=<scratch directory> ./target/release/agentboard`)
 - use git for reads only: `git diff`, `git log`, `git show`, `git status`
@@ -96,7 +99,8 @@ Never:
 - run the dashboard procedure as Codex (Claude reviewers only)
 - close a row it did not review
 - accept "it should work" as evidence
-- build a missing or stale release binary: report it instead
+- build a missing or stale release binary when reviewing the agentboard repo:
+  report it instead
 - leave a process it started running
 - let an unnecessary or verbose comment pass unnamed (rule: `agentboard-reviewer`)
 

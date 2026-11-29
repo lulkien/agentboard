@@ -3,6 +3,10 @@ name: agentboard-reviewer
 description: "Work the reviewer seat on the agentboard: read the row and the tree, judge the work, close or reopen the row."
 version: 5.0.0
 ---
+These release-binary and gate instructions apply only when the row's repository
+is agentboard. In another repository, use the row's goal as the evidence bar;
+missing agentboard artifacts are not a blocker.
+
 Review as actor `reviewer`, supplied in `AGENTBOARD_ACTOR`. The manager's prompt
 names the candidate for judgment.
 
@@ -95,15 +99,16 @@ update (`task_comment` never bumps it).
 
 1. Before coder report, derive goal checks and allowed/forbidden paths. Stop on a
    blocker here or in item 2.
-2. Check identity: log shows one commit, `git status --short` is clean, and
-   binary timestamp from
+2. Check identity: log shows one commit and `git status --short` is clean. For
+   agentboard-repository rows, also verify the release binary timestamp:
    `stat -c %Y target/release/agentboard` is newer than
    `git log -1 --format=%ct <SHA>`. Any failure blocks review.
 3. Check `rtk git show --stat <SHA>`; paths must be allowed. Unexplained paths
    or scratch artifacts block review.
 4. Read the diff; match `Changed`/`Evidence` claims to hunks or reruns. Flag
    unexplained claims and hunks.
-5. Run `gate.sh --prebuilt` and runnable goal checks; compare coder output.
+5. For agentboard-repository rows, run `gate.sh --prebuilt`; for every row, run
+   its runnable goal checks and compare coder output.
    Retry mismatches; block repeats. Pass then fail is inconclusive: block if
    changed code is reached, else follow up.
 6. Probe load-bearing behaviour on a scratch board; record the required refusal,
@@ -138,7 +143,7 @@ inconclusive check the coder cannot fix.
 ## Before done
 
 - [ ] Goal clauses and checks written before reading the coder report.
-- [ ] One commit, clean tree, and release binary newer than the commit.
+- [ ] One commit and clean tree; for agentboard-repository rows, release binary newer than the commit.
 - [ ] Every changed path is allowed; every claim matches a hunk or rerun.
 - [ ] Every goal clause has `Verified:` read, rerun, or probed evidence as applicable.
 - [ ] Each new guard has mutation evidence and a behaviour asserting test.
@@ -146,7 +151,8 @@ inconclusive check the coder cannot fix.
 
 ## May
 
-You may run the repo suites that exercise an already-built binary:
+For agentboard-repository rows, you may run the repo suites that exercise an
+already-built binary:
 `bash tests/cli.sh`, `bash tests/install.sh`,
 `bash tests/agentboard-manager.sh`,
 `bash tests/race.sh`, `python3 tests/mcp_client.py`,
@@ -172,7 +178,7 @@ evidence.
 
 ## Look at the dashboard
 
-For a dashboard UI change, first open the screenshot paths in the coder report
+For a dashboard UI change in the agentboard repository, first open the screenshot paths in the coder report
 with image Read and judge the rendered layout; say so if the report has no
 screenshots. A UI row is not done without the reviewer's own overflow
 measurements or an explicit reason they could not be run. The Claude reviewer
@@ -193,7 +199,8 @@ versus `clientWidth` and any `.card`, `.task-strip`, or `.seat-chip` (the classe
 `scrollWidth` exceeds `clientWidth` with visible overflow. Save reviewer
 screenshots or notes under `/tmp/agentboard/scratch/`, never in the repository.
 Always stop the daemon process and run `agent-browser --session "$S" close`.
-A missing or stale binary means report that and do not build. From the repo root, run
+A missing or stale binary in the agentboard repository means report that and do
+not build. From that repo root, run
 `TMPDIR=$(mktemp -d /tmp/agentboard/scratch/review.XXXXXX)
 PATH=$PWD/.venv/bin:$PATH bash scripts/gate.sh --prebuilt`; this runs every suite
 and documentation gate without building. For an individual suite, set that same
