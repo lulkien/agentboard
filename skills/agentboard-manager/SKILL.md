@@ -23,7 +23,7 @@ When starting yourself from a herdr pane or an hc terminal at its shell prompt, 
 the installed `agentboard-manager codex|grok|claude|agy|opencode|command-code` helper. In herdr it
 renames the tab to `manager` and starts the manager after the pane is ready; in hc it
 replaces the shell in the current terminal, so your address is `$HC_TERMINAL_ID`.
-`seats/README.md` documents the requirements and launch behavior.
+Use the installed launcher and the launch behavior documented in the shared team manual.
 
 The two workflows differ in one line: in herdr the manager renames a tab and waits
 for its shell prompt, and seats are tabs driven with `herdr agent prompt`; in hc the
@@ -202,8 +202,8 @@ seat is a named terminal and `hc send` waits for the program to pause.
 
 ## Grok Build manager
 
-Install the launcher and the global `agentboard` MCP entry with `./install.py`
-(or `./install.py --agent grok`). Grok reads that one entry from `~/.grok/config.toml`
+Install the manager launcher and global `agentboard` MCP entry using the
+agentboard installation procedure. Grok reads that one entry from `~/.grok/config.toml`
 and sends `Authorization: Bearer ${AGENTBOARD_ACTOR}`, so every Grok seat is started
 with `env AGENTBOARD_ACTOR=<seat>` and no home variable.
 

@@ -46,8 +46,6 @@ Each seat's board name is the `AGENTBOARD_ACTOR` it is launched with; the global
 `agentboard` MCP entry sends it as a bearer token to the shared board. That name is
 what the board attributes writes to and what the feed addresses.
 
-`tests/install.sh` proves the CLI arguments and runner selection with local stubs;
-it does not make network calls.
 
 ## Discovery notes (2026-10-22)
 

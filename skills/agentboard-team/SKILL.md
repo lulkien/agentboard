@@ -19,7 +19,7 @@ Pages here:
 
 Each seat has a one-page entry skill of its own: `agentboard-manager`, `agentboard-analyst`,
 `agentboard-counter-analyst`, `agentboard-coder`, `agentboard-reviewer`,
-`agentboard-designer`, `agentboard-librarian`. Wire details live in `PROTOCOL.md`; changing the tree in `AGENTS.md`.
+`agentboard-designer`, `agentboard-librarian`. Protocol details and role boundaries are documented in this shared manual.
 
 ## The board
 
@@ -86,11 +86,11 @@ manager keeps its own tab; every worker gets a fresh tab.
 To start the manager in the current herdr pane, run the installed
 `agentboard-manager claude|codex|grok|agy|opencode [-- <prompt>]` helper from its shell prompt. It
 renames that tab to `manager`, waits until the prompt is ready, and starts the
-selected manager; `seats/README.md` documents its setup and prerequisites.
+selected manager.
 The optional prompt is passed as one argument after the manager skill invocation.
 
 Every seat is the same client with the global `agentboard` MCP entry that
-`install.py` registers; the seat's name is `AGENTBOARD_ACTOR`, set with `env` on the
+The installer registers; the seat's name is `AGENTBOARD_ACTOR`, set with `env` on the
 launch. The recipes below add no home variable, no MCP-config flag, no sandbox
 profile and no deny list: what a seat may and may never do is written in its role
 skill and `roles.md`, and a seat that ignores them is a contract breach the
@@ -200,7 +200,7 @@ named after the seat.
 To start the manager in the current hc terminal, run the installed
 `agentboard-manager codex|grok|claude|agy|opencode|command-code [-- <prompt>]` helper from its shell prompt. It
 replaces that shell with the selected manager, so the manager's address is
-`$HC_TERMINAL_ID`; `seats/README.md` documents its prerequisites.
+`$HC_TERMINAL_ID`.
 
 The models and efforts are the table above; the same no-home, no-profile, no-deny
 rule applies.
@@ -293,7 +293,7 @@ the manager's own terminal with `hc get <its address> --json` (the `labels` fiel
 ## Harness map
 
 An index to what is documented elsewhere, not a second copy of it. Flags are in the
-launch recipes above; install and the registered entries are in `seats/README.md`.
+launch recipes above; use the agentboard installation procedure for client setup.
 
 | Client | Seats | Start | Actor wiring | Permission posture | Seat skill |
 | --- | --- | --- | --- | --- | --- |
@@ -301,18 +301,18 @@ launch recipes above; install and the registered entries are in `seats/README.md
 | Codex | five core; designer on demand; librarian interactive | herdr and hc as for Claude with `--kind codex` / `codex --no-daemon`; manager via `agentboard-manager codex` in either | global `[mcp_servers.agentboard]` (`codex mcp add`), `bearer_token_env_var = "AGENTBOARD_ACTOR"` | `--dangerously-bypass-approvals-and-sandbox` | `$agentboard-<seat>` |
 | Command Code | five core; designer on demand; librarian interactive; hc only | `agentboard-manager command-code`; hc `hc run --bg --name <seat> -- env AGENTBOARD_ACTOR=<seat> command-code --skip-onboarding --trust --dangerously-skip-permissions` | global `~/.commandcode/mcp.json` entry (`command-code mcp add-json -s user`), header `Bearer ${AGENTBOARD_ACTOR}` | `--dangerously-skip-permissions` | `/agentboard-<seat>` |
 | Grok | five core; designer on demand; librarian interactive | herdr `env AGENTBOARD_ACTOR=<seat> herdr agent start <seat> --kind grok`; manager via `agentboard-manager grok` | global entry (`grok mcp add -s user`), header `Bearer ${AGENTBOARD_ACTOR}` | `--trust --always-approve` | `/agentboard-<seat>` |
-| agy | five core; designer on demand; librarian interactive | herdr `env AGENTBOARD_ACTOR=<seat> herdr agent start <seat> --kind agy`; hc `hc run --bg --name <seat> -- env AGENTBOARD_ACTOR=<seat> agy`; manager via `agentboard-manager agy`; first prompt in `-i`, no typing helper | global stdio entry `seats/agy/agentboard-stdio` (`agy mcp add`), which reads `AGENTBOARD_ACTOR` from the launch environment | `--dangerously-skip-permissions` | `/agentboard-<seat>` |
-| OpenCode | five core; designer on demand; librarian interactive; `--standalone` required | See OpenCode recipe above; manager via `agentboard-manager opencode` | See `seats/README.md` | `--auto` | See launch recipe |
+| agy | five core; designer on demand; librarian interactive | herdr `env AGENTBOARD_ACTOR=<seat> herdr agent start <seat> --kind agy`; hc `hc run --bg --name <seat> -- env AGENTBOARD_ACTOR=<seat> agy`; manager via `agentboard-manager agy`; first prompt in `-i`, no typing helper | global stdio entry (`agy mcp add`), which reads `AGENTBOARD_ACTOR` from the launch environment | `--dangerously-skip-permissions` | `/agentboard-<seat>` |
+| OpenCode | five core; designer on demand; librarian interactive; `--standalone` required | See OpenCode recipe above; manager via `agentboard-manager opencode` | global `agentboard` entry | `--auto` | See launch recipe |
 | Internal subagent | any seat, one-shot | the host's Agent call, when neither `HERDR_ENV=1` nor any `HC_*` variable is set | CLI with `--actor <seat>` (see the subagent section) | the host's | the seat's entry skill, named in the prompt |
 
 Model and effort per seat come from the launch table for Claude and Codex; designer and librarian use the analyst row. Grok coder adds `--reasoning-effort low`. agy takes the effort in the model id: `gemini-4-neon-medium` for analyst, counter-analyst, reviewer, designer, librarian and manager, and `gemini-4-hydrogen-low` for coder.
-agy needs a one-time onboarding (terms and data-use screen) done by a human, and its working directory must be listed in `trustedWorkspaces` in `~/.gemini/antigravity-cli/settings.json`; the installer never writes either. Install skills with the root installer, which invokes `bunx skills@1.9.0` or falls back to `npx -y skills@1.9.0`; see `skills/README.md` for client targets. Rerun `./install.py --skip-binary` after editing repo skills.
+agy needs a one-time onboarding (terms and data-use screen) done by a human, and its working directory must be listed in `trustedWorkspaces` in `~/.gemini/antigravity-cli/settings.json`; the installer never writes either. Install the shared skills with the agentboard skill installer, then launch seats using the recipes above.
 
 ## Register a seat's MCP server
 
 Start `agentboard daemon` on the board before launching HTTP seats. Its default
 address is `127.0.0.1:8765`; `GET /api/health` shows the board path and instance.
-`install.py` registers one global `agentboard` entry per client at
+The agentboard installer registers one global `agentboard` entry per client at
 `http://127.0.0.1:8765/mcp` through the client's own `mcp add` command. The daemon
 takes the actor from the request's `Authorization: Bearer <actor>` header, and each
 client fills that header from `AGENTBOARD_ACTOR` in the environment the seat was
@@ -321,9 +321,8 @@ agentboard server; its role skill's first step checks that the board tools answe
 If the CLI uses a custom `AGENTBOARD_DB`, configure the same absolute path for the
 optional systemd user unit, which the installer links but never enables or starts.
 
-The installer delegates global skill installation to the `skills` CLI. The repo's
-`seats/` directory holds the manager launcher and the systemd unit; `seats/README.md`
-describes them.
+The installer delegates global skill installation to the `skills` CLI. The manager
+launcher and optional service unit are part of the agentboard installation.
 
 ## Wake loop
 

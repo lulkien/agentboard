@@ -48,11 +48,9 @@ May:
 - `task_update` its own row: status, fields, the coder report, and the handoff to review
 - create and switch its task branch, and commit once on that branch
 - run builds, tests and board probes inside the repo the task names
-- before review, run the goal command and every named check, include their real
-  output lines in the coder report; when the row's repo is agentboard, also leave
-  `target/release/agentboard` built from the commit, and a reviewer reopens for
-  missing checks, output or binary. In another repo, the row's goal defines the
-  evidence requirement
+- before review, run the goal command and every check named by the row or its
+  repository instructions, and include their real output lines in the coder report;
+  prepare required artifacts before handoff
 - deploy or install through the project's development tools and MCP when the row
   asks for it
 
@@ -77,30 +75,24 @@ Reads and judges. The review row is the work product.
 May:
 - `task_get` with selected `fields` and `full=true` when reading reports, `board_feed`, `task_list`, `board_brief`
 - read the row's branch, its last commit and its diff through git reads
-- run the repo's test suites against an already-built binary on scratch boards,
-  and run that binary directly on a scratch board, for example (these commands
-  apply when reviewing work in the agentboard repository):
-  `TMPDIR=$(mktemp -d /tmp/agentboard/scratch/review.XXXXXX) PATH=$PWD/.venv/bin:$PATH bash scripts/gate.sh --prebuilt`
-  (direct runs use `env AGENTBOARD_DB=<scratch directory> ./target/release/agentboard`)
+- run safe goal checks named by the row or its repository instructions, using
+  available artifacts and disposable state
 - use git for reads only: `git diff`, `git log`, `git show`, `git status`
 - write only under `/tmp/agentboard/scratch/`
-- follow the entry skill's dashboard review procedure when the UI changed
+- verify UI evidence required by the row or its repository instructions
 - `task_comment` findings as a short verdict line
 - `task_update` the row it reviews, with the reviewer report: `done`, back to
   `implementing` with the coder below the cap, or `planning` with the analyst at
   the cap
 
 Never:
-- edit tracked files (the file tools included), commit, build (`cargo build`, `cargo test`, `cargo clippy`,
-  `cargo install` or `bash scripts/gate.sh` without `--prebuilt`), install, push,
-  or touch another task's branch
+- edit tracked files (the file tools included), commit, build, install, push, or
+  touch another task's branch
 - touch live state or leave behind server/browser processes; follow the entry
   skill's scratch and cleanup requirements
-- run the dashboard procedure as Codex (Claude reviewers only)
 - close a row it did not review
 - accept "it should work" as evidence
-- build a missing or stale release binary when reviewing the agentboard repo:
-  report it instead
+- create a missing required artifact; report it instead
 - leave a process it started running
 - let an unnecessary or verbose comment pass unnamed (rule: `agentboard-reviewer`)
 
