@@ -16,6 +16,7 @@ real_claude=$(command -v claude || true)
 real_grok=$(command -v grok || true)
 real_agy=$(command -v agy || true)
 real_opencode=$(command -v opencode || true)
+real_command_code=$(command -v command-code || true)
 n=0 fail=0
 ok() { n=$((n + 1)); }
 bad() { n=$((n + 1)); fail=$((fail + 1)); echo "FAIL: $*" >&2; }
@@ -33,12 +34,14 @@ inst() { # inst [args]: run the installer; stdout in $tmp/out, stderr in $tmp/er
 }
 
 # Client stubs ignore `mcp` calls (logging them), except in the one case that sets
-# real_<cli>, where each stub hands the call to the real binary.
+# real_<cli>, where each stub hands the call to the real binary. The variable name
+# for a hyphenated client replaces the hyphen with an underscore.
 mkdir -p "$tmp/bin"
-for cli in claude codex grok codewhale agy opencode; do
+for cli in claude codex grok codewhale agy opencode command-code; do
+  var="real_${cli//-/_}"
   cat >"$tmp/bin/$cli" <<SH
 #!/usr/bin/env bash
-var=real_$cli
+var=$var
 [ -n "\${!var:-}" ] && exec "\${!var}" "\$@"
 echo "$cli \$*" >>"\${STUB_MCP_LOG:-/dev/null}"
 case "\$2" in
@@ -85,13 +88,14 @@ for s in analyst counter-analyst coder designer librarian manager reviewer team;
   is "skill agentboard-$s frontmatter matches" grep -qE "^name: agentboard-$s$" "$repo/skills/agentboard-$s/SKILL.md"
   is "skill agentboard-$s is not manually linked" test ! -e "$home/.agents/skills/agentboard-$s"
 done
-has "skills CLI receives all deduplicated agents and tracking opt-out" "bunx skills@1.9.0 add $repo -g -a codex claude-code universal antigravity opencode -s * -y | DO_NOT_TRACK=1" "$tmp/skills.log"
-has "skills CLI success summary" "skills: bunx skills@1.9.0 add $repo -a codex claude-code universal antigravity opencode" "$tmp/out"
+has "skills CLI receives all deduplicated agents and tracking opt-out" "bunx skills@1.9.0 add $repo -g -a codex claude-code universal antigravity opencode command-code -s * -y | DO_NOT_TRACK=1" "$tmp/skills.log"
+has "skills CLI success summary" "skills: bunx skills@1.9.0 add $repo -a codex claude-code universal antigravity opencode command-code" "$tmp/out"
 has "codex add argv" "codex mcp add agentboard --url http://127.0.0.1:8765/mcp --bearer-token-env-var AGENTBOARD_ACTOR" "$tmp/mcp.log"
 has "claude remove argv" "claude mcp remove -s user agentboard" "$tmp/mcp.log"
 has "claude add argv" 'claude mcp add-json -s user agentboard {"type": "http", "url": "http://127.0.0.1:8765/mcp", "headers": {"Authorization": "Bearer ${AGENTBOARD_ACTOR}"}}' "$tmp/mcp.log"
 has "grok add argv" 'grok mcp add -s user --transport http agentboard http://127.0.0.1:8765/mcp -H Authorization: Bearer ${AGENTBOARD_ACTOR}' "$tmp/mcp.log"
 has "codewhale add argv" "codewhale mcp add agentboard --url http://127.0.0.1:8765/mcp --bearer-token-env-var AGENTBOARD_ACTOR" "$tmp/mcp.log"
+has "command-code add argv" 'command-code mcp add-json -s user agentboard {"transport": "http", "url": "http://127.0.0.1:8765/mcp", "headers": {"Authorization": "Bearer ${AGENTBOARD_ACTOR}"}}' "$tmp/mcp.log"
 has "agy remove argv" "agy mcp remove agentboard" "$tmp/mcp.log"
 has "agy add argv names the shim" "agy mcp add agentboard $repo/seats/agy/agentboard-stdio" "$tmp/mcp.log"
 has "opencode add argv uses actor header substitution" 'opencode mcp add --global --url http://127.0.0.1:8765/mcp --header Authorization=Bearer {env:AGENTBOARD_ACTOR} agentboard' "$tmp/mcp.log"
@@ -156,8 +160,8 @@ inst --skip-binary --force
 is "force replaces unit link" test "$(readlink "$home/.config/systemd/user/agentboard.service")" = "$unit"
 
 # --- skills CLI: each selected client maps to the planned agent target -------------
-declare -A skill_target=( [codex]=codex [claude]=claude-code [grok]=universal [codewhale]=universal [agy]=antigravity [opencode]=opencode )
-for agent in codex grok codewhale claude agy opencode; do
+declare -A skill_target=( [codex]=codex [claude]=claude-code [grok]=universal [codewhale]=universal [agy]=antigravity [opencode]=opencode [command-code]=command-code )
+for agent in codex grok codewhale claude agy opencode command-code; do
   newhome
   : >"$tmp/skills.log"
   inst --agent "$agent" --skip-binary; code=$?
@@ -315,6 +319,33 @@ else
   echo "SKIP: opencode cases need opencode"
 fi
 
+# --- command-code: global MCP registration is idempotent through the real CLI --
+if [ -n "$real_command_code" ]; then
+  export real_command_code
+  newhome
+  seed() { HOME="$home" PATH="$tmp/bin:$PATH" "$@" >/dev/null 2>&1; }
+  seed "$real_command_code" mcp add-json -s user keep '{"transport":"http","url":"http://127.0.0.1:9/keep"}'
+  command_code_shape() {
+    HOME="$home" python3 - <<'PY'
+import json, os
+servers = json.load(open(os.path.join(os.environ["HOME"], ".commandcode", "mcp.json")))["mcpServers"]
+assert [k for k in servers if k == "agentboard"] == ["agentboard"]
+entry = servers["agentboard"]
+assert entry["url"] == "http://127.0.0.1:8765/mcp", entry
+assert entry["headers"]["Authorization"] == "Bearer ${AGENTBOARD_ACTOR}", entry
+assert "keep" in servers
+PY
+  }
+  for run in first second; do
+    inst --agent command-code --skip-binary; code=$?
+    is "command-code $run install exits 0" test "$code" -eq 0
+    is "command-code $run install keeps one agentboard entry and the unrelated entry" command_code_shape
+  done
+  unset real_command_code
+else
+  echo "SKIP: command-code cases need command-code"
+fi
+
 # --- agy: one stdio-shim entry, replacing any earlier one, through the real CLI ---
 if [ -n "$real_agy" ]; then
   export real_agy
@@ -354,7 +385,7 @@ for args in -h --help; do
   inst $args; code=$?
   is "$args exits 0" test "$code" -eq 0
   has "$args shows usage" 'usage: install.py [-h] [--agent AGENT[,AGENT...]] [--force] [--skip-binary]' "$tmp/out"
-  has "$args lists client names" 'codex,codewhale,claude,grok,agy,opencode' "$tmp/out"
+  has "$args lists client names" 'codex,codewhale,claude,grok,agy,opencode,command-code' "$tmp/out"
   is "$args writes nothing" test ! -e "$home/.agents" -a ! -e "$home/.local/bin"
 done
 for flag in --grok-only --skip-grok '--codewhale-provider custom' --bogus; do

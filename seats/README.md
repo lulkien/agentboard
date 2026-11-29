@@ -32,7 +32,9 @@ else written. `--skip-binary` skips the build. It requires `bunx` or `npx` on
   (after `claude mcp remove -s user agentboard`, since Claude refuses a second add),
   `codex mcp add --url ... --bearer-token-env-var AGENTBOARD_ACTOR`,
   `grok mcp add -s user --transport http ... -H 'Authorization: Bearer ${AGENTBOARD_ACTOR}'`,
-  `codewhale mcp add --url ... --bearer-token-env-var AGENTBOARD_ACTOR`, and
+  `codewhale mcp add --url ... --bearer-token-env-var AGENTBOARD_ACTOR`,
+  `command-code mcp add-json -s user agentboard '{"transport":"http","url":...,
+  "headers":{"Authorization":"Bearer ${AGENTBOARD_ACTOR}"}}'`, and
   `opencode mcp add --global --url ... --header 'Authorization=Bearer {env:AGENTBOARD_ACTOR}' agentboard`.
   OpenCode sends `Bearer` with no token if `AGENTBOARD_ACTOR` is unset or empty, which
   the daemon rejects with HTTP 400; always set it for each seat. A rerun
@@ -73,6 +75,36 @@ terms and data-use screen, which stops a seat at "Finish setup"), and make sure 
 working directory is in `trustedWorkspaces` in `~/.gemini/antigravity-cli/settings.json`,
 or agy asks to trust it. The installer writes neither.
 
+### Command Code (`command-code`, alias `cmd`)
+
+Command Code reads skills from `~/.commandcode/skills`, so the `skills` CLI target is
+`command-code`. Its global MCP entry lives in `~/.commandcode/mcp.json`; the installer
+registers it with `command-code mcp add-json -s user agentboard`, which resolves
+`${AGENTBOARD_ACTOR}` in the `Authorization` header at launch and replaces an existing
+`agentboard` entry instead of adding a second one.
+
+Command Code is hc only: herdr has no `command-code` agent kind. It takes its entry
+prompt as a positional argument and submits it at startup, so no typing helper runs.
+Launch a seat as its board actor:
+
+    hc run --bg --name <seat> --cwd "$REPO" -- env AGENTBOARD_ACTOR=<seat> command-code \
+      --skip-onboarding --trust --dangerously-skip-permissions
+
+The first prompt is the seat skill and the row, sent with `hc send --wait` like the
+Claude seats:
+
+    hc send --wait analyst '/agentboard-analyst T<id>'
+
+`--trust` skips the project-trust prompt for the seat's working directory, and
+`--dangerously-skip-permissions` is Command Code's unattended mode. Seats use the
+client's configured default model; pin one with `--model <id> --effort <level>` when
+the human names it, since the accepted effort values depend on the model
+(`claude-*` takes `low|medium|high|xhigh|max`, others differ).
+
+`agentboard-manager command-code` starts the manager the same way with
+`/agentboard-manager`; an optional prompt follows `--` and is passed with the skill
+invocation as one argument.
+
 ### Leftovers from older installers
 
 Earlier installers built per-role homes at
@@ -90,7 +122,7 @@ the global config.
 
 From a herdr pane or an hc terminal at its shell prompt, run:
 
-    agentboard-manager {codex|grok|codewhale|claude|agy|opencode} [-- <prompt>]
+    agentboard-manager {codex|grok|codewhale|claude|agy|opencode|command-code} [-- <prompt>]
 
 The optional prompt follows `--`; multiple arguments are joined with spaces and
 passed as one argument after the manager skill invocation. `agentboard-manager -h`

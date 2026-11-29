@@ -198,7 +198,7 @@ workspace, and the manager keeps its own. Every worker gets a terminal of its ow
 named after the seat.
 
 To start the manager in the current hc terminal, run the installed
-`agentboard-manager codex|grok|codewhale|claude|agy|opencode [-- <prompt>]` helper from its shell prompt. It
+`agentboard-manager codex|grok|codewhale|claude|agy|opencode|command-code [-- <prompt>]` helper from its shell prompt. It
 replaces that shell with the selected manager, so the manager's address is
 `$HC_TERMINAL_ID`; `seats/README.md` documents its prerequisites.
 
@@ -251,8 +251,12 @@ hc run --bg --name <seat> --cwd "$REPO" -- env AGENTBOARD_ACTOR=<seat> \
 hc run --bg --name <seat> --cwd "$REPO" -- env AGENTBOARD_ACTOR=<seat> codewhale \
   --skip-onboarding --fresh --disable subagents --approval-policy never
 
+# Command Code seats (hc only); --trust skips the project-trust prompt
+hc run --bg --name <seat> --cwd "$REPO" -- env AGENTBOARD_ACTOR=<seat> command-code \
+  --skip-onboarding --trust --dangerously-skip-permissions
+
 # The first prompt is the seat skill and the row: /agentboard-<seat> T<id> for
-# Claude, Grok and Codewhale; $agentboard-<seat> T<id> for Codex. A terminal that
+# Claude, Grok, Codewhale and Command Code; $agentboard-<seat> T<id> for Codex. A terminal that
 # has not reported yet is working, so wait for each seat before its first prompt.
 hc wait analyst
 hc wait counter-analyst
@@ -277,8 +281,12 @@ start working. The manager's later wake prompts go without `--wait` (it never
 blocks) and are checked with `hc read --lines 40 <seat>`. If a prompt does not turn
 the agent busy, read the terminal before sending again.
 
-Codewhale seats run under hc only; herdr has no agent kind for them. Completion is
-authoritative on the board (`agentboard wait`), not the terminal.
+Codewhale and Command Code seats run under hc only; herdr has no agent kind for
+them. hc reads a seat's status only from OSC 7501, and Command Code does not emit it
+(unlike an agy or Claude seat), so hc reports no status for a Command Code seat and
+`hc wait <seat>` / `hc send --wait` wait for exit rather than for a turn to end. Wait
+on the board for those seats. Completion is authoritative on the board
+(`agentboard wait`), not the terminal.
 
 Seats start hidden. No `--label` goes on `hc run` unless the human asks to watch
 that seat; the recipes above carry none. The opt-in is one line:
@@ -296,6 +304,7 @@ launch recipes above; install and the registered entries are in `seats/README.md
 | Claude | five core; designer on demand; librarian interactive | herdr `env AGENTBOARD_ACTOR=<seat> herdr agent start <seat> --kind claude`; hc `hc run --bg --name <seat> -- env AGENTBOARD_ACTOR=<seat> claude`; manager via `agentboard-manager claude` in either | global `agentboard` entry (`claude mcp add-json -s user`), header `Bearer ${AGENTBOARD_ACTOR}` | `--dangerously-skip-permissions` | `/agentboard-<seat>` |
 | Codex | five core; designer on demand; librarian interactive | herdr and hc as for Claude with `--kind codex` / `codex --no-daemon`; manager via `agentboard-manager codex` in either | global `[mcp_servers.agentboard]` (`codex mcp add`), `bearer_token_env_var = "AGENTBOARD_ACTOR"` | `--dangerously-bypass-approvals-and-sandbox` | `$agentboard-<seat>` |
 | Codewhale | five core; designer on demand; librarian interactive; hc only | `agentboard-manager codewhale`; hc `hc run --bg --name <seat> -- env AGENTBOARD_ACTOR=<seat> codewhale --skip-onboarding --fresh --disable subagents --approval-policy never` | global `mcp.json` entry (`codewhale mcp add`), `bearer_token_env_var` | `--approval-policy never` | `/agentboard-<seat>` |
+| Command Code | five core; designer on demand; librarian interactive; hc only | `agentboard-manager command-code`; hc `hc run --bg --name <seat> -- env AGENTBOARD_ACTOR=<seat> command-code --skip-onboarding --trust --dangerously-skip-permissions` | global `~/.commandcode/mcp.json` entry (`command-code mcp add-json -s user`), header `Bearer ${AGENTBOARD_ACTOR}` | `--dangerously-skip-permissions` | `/agentboard-<seat>` |
 | Grok | five core; designer on demand; librarian interactive | herdr `env AGENTBOARD_ACTOR=<seat> herdr agent start <seat> --kind grok`; manager via `agentboard-manager grok` | global entry (`grok mcp add -s user`), header `Bearer ${AGENTBOARD_ACTOR}` | `--trust --always-approve` | `/agentboard-<seat>` |
 | agy | five core; designer on demand; librarian interactive | herdr `env AGENTBOARD_ACTOR=<seat> herdr agent start <seat> --kind agy`; hc `hc run --bg --name <seat> -- env AGENTBOARD_ACTOR=<seat> agy`; manager via `agentboard-manager agy`; first prompt in `-i`, no typing helper | global stdio entry `seats/agy/agentboard-stdio` (`agy mcp add`), which reads `AGENTBOARD_ACTOR` from the launch environment | `--dangerously-skip-permissions` | `/agentboard-<seat>` |
 | OpenCode | five core; designer on demand; librarian interactive; `--standalone` required | See OpenCode recipe above; manager via `agentboard-manager opencode` | See `seats/README.md` | `--auto` | See launch recipe |

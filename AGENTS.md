@@ -44,8 +44,8 @@ and uses scratch boards; the daemon suites start their own loopback listeners.
 | `python3 tests/daemon.py` | `daemon: 340/340 passed (http, lmdb)` (scratch boards, loopback port 0) |
 | `bash tests/race.sh` | `ok: 8 processes claimed 24 tasks, 24 distinct, 24 claimed events` |
 | `bash tests/migrate.sh` | `migrate: 31/31 passed (scratch LMDB, stepwise)`; or `SKIP migrate: Python lmdb unavailable offline (use uv run --with lmdb)` |
-| `bash tests/install.sh` | `177/177 passed (installer)` or `181/181 passed (installer)` (the latter includes optional real OpenCode CLI cases; isolated homes; cargo and skills CLI stubbed; no board writes) |
-| `bash tests/agentboard-manager.sh` (stub herdr and hc; no live pane or terminal) | `199/199 passed (manager launcher)` |
+| `bash tests/install.sh` | `186/186 passed (installer)` or `190/190 passed (installer)` (the latter includes optional real OpenCode CLI cases; isolated homes; cargo and skills CLI stubbed; no board writes) |
+| `bash tests/agentboard-manager.sh` (stub herdr and hc; no live pane or terminal) | `216/216 passed (manager launcher)` |
 | `bash tests/counter-loop.sh` (scratch board, real binary; the analyst/counter-analyst protocol) | `30/30 passed (counter loop)` |
 | `python3 scripts/sync-tool-count.py --check` | `MCP router: 12 tools; published counts match` |
 | `python3 tests/doc-names.py` | `doc-names: 17 pages, 154 CLI names, 211 MCP names passed` |
@@ -198,7 +198,8 @@ screenshots from the coder report because browser use is not verified in the san
 
 - `skills/agentboard-team` — running a team: launcher, wake commands, roles,
   workflow. `./install.py` delegates installation to `bunx`/`npx skills@1.9.0`;
-  Codex, Grok and Codewhale read `~/.agents/skills` directly. The CLI manages
+  Codex, Grok and Codewhale read `~/.agents/skills` directly, and Command Code reads
+  `~/.commandcode/skills`. The CLI manages
   installed skill copies; rerun `./install.py --skip-binary` after repo skill edits.
 - `PROTOCOL.md` — the wire surface: twelve tools, cursors, refusals, exit codes.
 - `skills/agentboard-{manager,analyst,counter-analyst,coder,reviewer,designer,librarian}/` — one seat entry point each

@@ -20,7 +20,7 @@ import sys
 import json
 
 SEATS = ["analyst", "coder", "manager", "reviewer"]
-AGENTS = ("codex", "codewhale", "claude", "grok", "agy", "opencode")
+AGENTS = ("codex", "codewhale", "claude", "grok", "agy", "opencode", "command-code")
 CLAUDE_MARK = "agentboardGenerated"
 BEGIN = b"# BEGIN AGENTBOARD RULES"
 END = b"# END AGENTBOARD RULES"
@@ -78,6 +78,7 @@ SKILLS_PACKAGE = "skills@1.9.0"
 SKILLS_AGENTS = {
     "codex": "codex", "claude": "claude-code", "grok": "universal",
     "codewhale": "universal", "agy": "antigravity", "opencode": "opencode",
+    "command-code": "command-code",
 }
 
 
@@ -154,6 +155,9 @@ GLOBAL_MCP_ADD = {
              "-H", "Authorization: Bearer ${AGENTBOARD_ACTOR}"],
     "codewhale": ["codewhale", "mcp", "add", "agentboard", "--url", GLOBAL_MCP_URL,
                   "--bearer-token-env-var", "AGENTBOARD_ACTOR"],
+    "command-code": ["command-code", "mcp", "add-json", "-s", "user", "agentboard", json.dumps(
+        {"transport": "http", "url": GLOBAL_MCP_URL,
+         "headers": {"Authorization": "Bearer ${AGENTBOARD_ACTOR}"}})],
     # agy expands no variable in an entry, so it gets the stdio shim, which inherits the launch env.
     "agy": ["agy", "mcp", "add", "agentboard", os.path.join(os.path.dirname(os.path.abspath(__file__)), "seats/agy/agentboard-stdio")],
     "opencode": ["opencode", "mcp", "add", "--global", "--url", GLOBAL_MCP_URL,
@@ -219,7 +223,7 @@ def main():
     src = os.path.join(repo, "seats")
     home = os.environ["HOME"]
     selective = selected_agents is not None
-    agents = [name for name in ("codex", "claude", "grok", "codewhale", "agy", "opencode") if not selective or name in selected_agents]
+    agents = [name for name in ("codex", "claude", "grok", "codewhale", "agy", "opencode", "command-code") if not selective or name in selected_agents]
 
     runner = find_skills_runner()
     if runner is None:

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-USAGE='usage: agentboard-manager {codex|grok|codewhale|claude|agy|opencode} [-- <prompt>]'
+USAGE='usage: agentboard-manager {codex|grok|codewhale|claude|agy|opencode|command-code} [-- <prompt>]'
 usage() {
   echo "$USAGE" >&2
   exit 1
@@ -16,7 +16,7 @@ Start the manager seat as the board actor "manager" (AGENTBOARD_ACTOR=manager; t
 client reads the global agentboard MCP entry that install.py registers). Inside herdr (HERDR_ENV=1)
 it renames this tab to "manager" and starts the client in this pane; inside hc
 (any HC_* variable, with HC_TERMINAL_ID) it starts the client in this terminal.
-Codewhale is hc only.
+Codewhale is hc only. Command Code is hc only.
 OpenCode runs standalone with automatic approval and the manager skill prompt.
 Pass an optional initial prompt as -- <prompt>; remaining words are joined with spaces.
 EOF
@@ -24,7 +24,7 @@ EOF
 fi
 KIND=$1
 case "$KIND" in
-  claude|codex|grok|codewhale|agy|opencode) ;;
+  claude|codex|grok|codewhale|agy|opencode|command-code) ;;
   *) usage ;;
 esac
 shift
@@ -53,8 +53,8 @@ fi
 # variable means hc: start a new terminal. Else refuse. herdr wins when both are
 # present, as in the manual.
 if [[ ${HERDR_ENV:-} == 1 ]]; then
-  if [[ $KIND == codewhale ]]; then
-    echo 'agentboard-manager: herdr has no codewhale agent kind; run codewhale under hc' >&2
+  if [[ $KIND == codewhale || $KIND == command-code ]]; then
+    echo "agentboard-manager: herdr has no $KIND agent kind; run $KIND under hc" >&2
     exit 1
   fi
   world=herdr needs=(herdr jq setsid)
@@ -96,6 +96,9 @@ case "$KIND" in
     ;;
   codewhale)
     argv=(env -u CODEX_HOME -u CLAUDE_CONFIG_DIR -u GROK_HOME -u CODEWHALE_HOME AGENTBOARD_ACTOR=manager codewhale --skip-onboarding --fresh --disable subagents --approval-policy never)
+    ;;
+  command-code)
+    argv=(env -u CODEX_HOME -u CLAUDE_CONFIG_DIR -u GROK_HOME -u CODEWHALE_HOME AGENTBOARD_ACTOR=manager command-code --skip-onboarding --trust --dangerously-skip-permissions "$entry")
     ;;
   opencode)
     argv=(env -u CODEX_HOME -u CLAUDE_CONFIG_DIR -u GROK_HOME -u CODEWHALE_HOME -u OPENCODE_CONFIG -u OPENCODE_CONFIG_DIR -u OPENCODE_CONFIG_CONTENT 'OPENCODE_CONFIG_CONTENT={"model":"opencode/deepseek-v4.1-flash-free"}' AGENTBOARD_ACTOR=manager opencode --standalone --auto --prompt "$opencode_prompt")

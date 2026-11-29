@@ -53,7 +53,7 @@ cat >"$tmp/bin/sleep" <<'SH'
 exit 0
 SH
 # each client records how it was exec'd: argv, its role-home variable and its pid
-for client in claude codex grok codewhale agy opencode; do
+for client in claude codex grok codewhale agy opencode command-code; do
   cat >"$tmp/bin/$client" <<'SH'
 #!/usr/bin/env bash
 {
@@ -108,6 +108,7 @@ run_kind codex 'EXEC codex <--no-daemon> <--model> <gpt-6-sol> <-c> <model_reaso
 run_kind grok 'EXEC grok <--trust> <--always-approve>'
 run_kind agy 'EXEC agy <--dangerously-skip-permissions> <--model> <gemini-4-neon-medium> <-i> </agentboard-manager>'
 run_kind codewhale 'EXEC codewhale <--skip-onboarding> <--fresh> <--disable> <subagents> <--approval-policy> <never>'
+run_kind command-code 'EXEC command-code <--skip-onboarding> <--trust> <--dangerously-skip-permissions> </agentboard-manager>'
 run_kind opencode 'EXEC opencode <--standalone> <--auto> <--prompt> <Use skill agentboard-manager. Read the board and manage the manager workflow.>'
 exact "$CLIENT_LOG" 'OPEN CONFIG= DIR= CONTENT={"model":"opencode/deepseek-v4.1-flash-free"}' 'opencode gets isolated manager config and model'
 # exec replaces the launcher: the client is the process the shell started
@@ -144,6 +145,11 @@ has "$tmp/err" 'herdr' 'herdr refusal names herdr'
 has "$tmp/err" 'codewhale' 'herdr refusal names codewhale'
 is 'herdr refusal never calls herdr' test ! -s "$HERDR_LOG"
 is 'herdr refusal never calls hc' test ! -s "$STUB_HC_LOG"
+: >"$HERDR_LOG"; : >"$STUB_HC_LOG"
+if (export HERDR_ENV=1 HERDR_PANE_ID=pane-7 HERDR_TAB_ID=tab-3; "$repo/seats/agentboard-manager" command-code) >"$tmp/out" 2>"$tmp/err"; then bad 'command-code under herdr unexpectedly succeeded'; else ok; fi
+has "$tmp/err" 'herdr has no command-code agent kind' 'herdr refusal names command-code'
+is 'herdr refusal never calls herdr for command-code' test ! -s "$HERDR_LOG"
+is 'herdr refusal never calls hc for command-code' test ! -s "$STUB_HC_LOG"
 
 run_neither() {
   : >"$STUB_HC_LOG"
@@ -255,15 +261,15 @@ run_missing_herdr
 if "$repo/seats/agentboard-manager" >"$tmp/out" 2>"$tmp/no-kind"; then bad 'no kind unexpectedly succeeded'; else
   is 'no kind exits 1' test "$?" -eq 1
 fi
-has "$tmp/no-kind" 'usage: agentboard-manager {codex|grok|codewhale|claude|agy|opencode}' 'no kind reports usage'
+has "$tmp/no-kind" 'usage: agentboard-manager {codex|grok|codewhale|claude|agy|opencode|command-code}' 'no kind reports usage'
 is 'unknown kind exits 1' bash -c '"$1" invalid >/dev/null 2>&1; [[ $? -eq 1 ]]' _ "$repo/seats/agentboard-manager"
 if "$repo/seats/agentboard-manager" invalid >"$tmp/out" 2>"$tmp/usage"; then bad 'unknown kind unexpectedly succeeded'; else ok; fi
-has "$tmp/usage" 'usage: agentboard-manager {codex|grok|codewhale|claude|agy|opencode}' 'unknown kind reports usage'
+has "$tmp/usage" 'usage: agentboard-manager {codex|grok|codewhale|claude|agy|opencode|command-code}' 'unknown kind reports usage'
 
 for flag in -h --help; do
   : >"$STUB_HC_LOG"
   if "$repo/seats/agentboard-manager" "$flag" >"$tmp/help" 2>"$tmp/err"; then ok; else bad "$flag exits non-zero"; fi
-  has "$tmp/help" 'usage: agentboard-manager {codex|grok|codewhale|claude|agy|opencode}' "$flag prints usage on stdout"
+  has "$tmp/help" 'usage: agentboard-manager {codex|grok|codewhale|claude|agy|opencode|command-code}' "$flag prints usage on stdout"
   is "$flag starts nothing" test ! -s "$STUB_HC_LOG"
 done
 
@@ -290,6 +296,7 @@ run_kind_prompt codex 'EXEC codex <--no-daemon> <--model> <gpt-6-sol> <-c> <mode
 run_kind_prompt grok 'EXEC grok <--trust> <--always-approve>'
 run_kind_prompt agy 'EXEC agy <--dangerously-skip-permissions> <--model> <gemini-4-neon-medium> <-i> </agentboard-manager focus on T467>'
 run_kind_prompt codewhale 'EXEC codewhale <--skip-onboarding> <--fresh> <--disable> <subagents> <--approval-policy> <never>'
+run_kind_prompt command-code 'EXEC command-code <--skip-onboarding> <--trust> <--dangerously-skip-permissions> </agentboard-manager focus on T467>'
 run_kind_prompt opencode 'EXEC opencode <--standalone> <--auto> <--prompt> <Use skill agentboard-manager. focus on T467>'
 
 run_herdr_kind_prompt() {
