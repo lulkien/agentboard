@@ -505,6 +505,7 @@ attachment. This never happens automatically.
   there is no `implement-4`: the cap returns the row to the analyst.
 - Never push. The manager squash-merges a done row's chain into the working
   branch as one commit and deletes the task branches; the owner pushes.
+- A follow-up that needs a row merged or closed is a sibling with no `parent`; children are only pieces an umbrella waits on while it stays unmerged (workflow.md, `Children and siblings`).
 
 ## Handoff and quota
 

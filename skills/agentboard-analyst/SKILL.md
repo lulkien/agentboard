@@ -44,6 +44,7 @@ as the canonical process instructions.
      proposed child titles, each child's scope and paths, each child's falsifiable
      goal, and the order or dependencies. Never file the children yourself and never
      hand an oversized row to the coder.
+   Children are only pieces of an umbrella row that the parent waits on while it stays unmerged; a follow-up that needs this row merged or closed is filed as a sibling row with no `parent`, and its description names this row. A plan must never make this row's close or merge conditional on such a follow-up, including one whose branch would start from this row's task branch.
    Name the analyst turn: `n` is one more than the plans already on the row (`1`
    for the first); `r` counts your drafts and answers in this turn, from `1`. The
    board refuses a comment over 32768 characters, so keep each one under it and

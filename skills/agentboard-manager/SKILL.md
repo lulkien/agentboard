@@ -99,6 +99,7 @@ seat is a named terminal and `hc send` waits for the program to pause.
    - Closed parent: the board refuses with `reopen it before reopening`. Reopen
      the closed ancestors from the highest down (`todo`, or `implementing` when you
      hold it), then reopen and assign the row.
+   File a follow-up that needs this row's merge or close as a sibling row with no `parent`, naming this row in its description; children are only pieces an umbrella row waits on while it stays unmerged. A follow-up whose branch must start from this row's task branch is the same case: wait for the merge, then file it as a sibling from the working branch. If a passed row refuses close with `epic T<id> has N open children` because a follow-up was filed as a child, detach that child with `task_update(id, if_revision, clear_parent=true)` (CLI `agentboard update ID --if-revision N --clear-parent`, with `force` and a non-empty `reason` when another seat holds it), then send the parent back to the reviewer to close on its own goal.
 4. For work you are authorized to manage in this session, wake, then wait. You
    are the only wake. The board stores state and blocks on it;
    it never schedules, dispatches or wakes anyone. A seat does its row, reports it

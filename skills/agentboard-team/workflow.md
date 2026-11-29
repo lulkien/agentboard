@@ -72,6 +72,10 @@ not canceled and not handed to a coder. The manager closes it only when
 `task_epic` shows every direct child terminal; the board refuses a close while
 one is open. Closing the umbrella lands no branch of its own.
 
+## Children and siblings
+
+Children are only pieces of an umbrella row that the parent waits on while it stays unmerged. A follow-up that needs its parent merged or closed is filed as a sibling with no `parent`, and its description names the parent; a plan must never make a row's close or merge conditional on a row that itself needs that merge. The same rule applies when the follow-up's branch would start from the parent's task branch: file it as a sibling from the working branch after the parent's merge. The board refuses to close an epic with an open child (`epic T<id> has N open children`); when this happens, the manager detaches the follow-up with `clear_parent` and the reviewer closes the parent on its own passed goal.
+
 ## The counter-analyst
 
 Every plan and every split plan from the analyst is challenged by the counter-analyst

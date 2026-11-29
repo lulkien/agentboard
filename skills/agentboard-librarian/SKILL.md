@@ -18,5 +18,5 @@ When you discover an issue, resolve its project explicitly with `agentboard
 project ls`: use the project whose registered path matches the current directory,
 or project `0` (`standalone`) if none matches. File it with `task_add` as
 `status="todo"`, `assignee="manager"`, and that project ID. The manager decides
-whether and when to dispatch it. Do not claim implementation rows, poll, or wait
+whether and when to dispatch it. A discovered follow-up that needs an existing row merged or closed is filed as a sibling with no `parent`, naming that row in its description. Do not claim implementation rows, poll, or wait
 for further work.

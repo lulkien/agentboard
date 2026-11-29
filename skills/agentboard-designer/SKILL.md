@@ -17,6 +17,7 @@ spec and links in a `task_comment`; there is no designer report field. Give the
 manager the design row ID and comment cursor so it can cite them in any dependent
 coder row's description. The coder can read the comment with
 `board_feed(task=<design-row>, kind="commented", full=true)`.
+A dependent row that needs a parent row merged or closed is a sibling with no `parent`, not a child; name the parent row in its description.
 
 Hand the row to `reviewer` in `reviewing` when it names a reviewer. Otherwise mark
 it `done` with evidence. If a requirement is missing, ask one narrow question in a

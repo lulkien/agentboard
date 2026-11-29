@@ -41,6 +41,8 @@ verification requirements.
    Never open `implement-4`. The cap sends the row back to the analyst; if a fourth
    attempt reaches you, comment that the cap is reached and stop for the manager.
 
+   A follow-up needed after this row merges is a sibling row with no `parent`; ask the manager to file it and never file it yourself or branch it from this row's unmerged task branch.
+
    Commit exactly once on the branch, message `T<id>: <summary>`. If another edit
    is needed before handoff, amend that commit; never add a second one, because the
    reviewer reads the last commit only. Never push, never merge into the working

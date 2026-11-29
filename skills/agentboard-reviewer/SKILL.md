@@ -49,8 +49,7 @@ acting. You read and judge; the row is your work product.
    `partial` (reopen) or `blocked` (needs the human or manager). For every check,
    use the applicable `read`, `re-ran`, or `probed` form from **Verdict**; a rerun
    mismatch with coder output is a blocker. A task with children is an epic, and
-   the board refuses to close one while a child is open; report that refusal and
-   never work around it.
+   the board refuses to close one while a child is open (`epic T<id> has N open children`); report that refusal to the manager and never detach the child yourself. Close on the passed goal alone: a follow-up that needs this row merged or closed is a sibling, not a reason to hold this row open. If the manager detaches the child with `clear_parent`, re-read the revision and close this row on its own goal.
 
    For one-shot subagent mode, follow `agentboard-team/SKILL.md`; write the verdict
    in the reviewer report and move to `done`, `implementing`/`coder`, or

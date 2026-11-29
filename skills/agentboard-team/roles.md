@@ -179,6 +179,10 @@ Never:
 - write or rewrite the analyst report, or move a row to the coder or the manager
 - file or close a row, or `task_claim`
 
+## Children and siblings
+
+A child is a piece an umbrella waits on while it stays unmerged; a follow-up that needs its parent merged or closed is a sibling with no `parent`, named in its description. No analyst plan may make a row's close or merge wait on such a follow-up, the counter-analyst rejects that as `Blocking`, the reviewer closes on the row's own goal, and the manager uses `clear_parent` to detach a wrongly filed child.
+
 ## Talking between seats
 
 There is no direct message channel. Everything goes on the row:

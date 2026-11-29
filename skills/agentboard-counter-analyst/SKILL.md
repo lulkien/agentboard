@@ -36,6 +36,7 @@ Follow the shared process and counter-analyst role in
 3. Research the row yourself in the tree: the files and callers the brief touches,
    the goal's proof command, what the draft leaves out. Do not take the draft's
    claims on trust; each finding is a command and the line it printed.
+   Reject as `Blocking` any draft that files a follow-up under the planned row with `parent`, or that makes the parent's close or merge wait on a row that needs the parent merged first; a child blocks its parent's close with `epic T<id> has N open children`, so the follow-up must be a sibling with no `parent`. Apply the same objection when the follow-up's branch would start from the parent's unmerged task branch.
 4. Argue against the draft in one comment. The board refuses a comment over 32768
    characters, so split a longer one across consecutive comments.
    - `counter-analyst <n>.<r>: objections`, then numbered items, each marked
