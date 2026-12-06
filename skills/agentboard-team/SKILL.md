@@ -25,13 +25,18 @@ Each seat has a one-page entry skill of its own: `agentboard-manager`, `agentboa
 
 - One directory per board: `$AGENTBOARD_DB`, else
   `~/.local/state/agentboard/lmdb`. `agentboard path` prints the resolved one.
-- A seat writes as its name: CLI uses `AGENTBOARD_ACTOR` or `--actor`; MCP uses
-  the `Authorization: Bearer <seat>` header, filled from `AGENTBOARD_ACTOR`.
-- Names identify a seat; they are not a credential. A name enters the roster when
-  it first writes, and pointing a row at an unseen name needs `new_actor`, so a
-  typo cannot invent a person.
-- One live process per name. The board cannot tell two processes with one name
-  apart, so they share one identity and the revision guard is the only brake.
+- A seat writes as its canonical key: CLI uses `AGENTBOARD_ACTOR` or `--actor`;
+  MCP uses the `Authorization: Bearer <seat>` header, filled from
+  `AGENTBOARD_ACTOR`. The seven canonical keys are `manager`, `coder`,
+  `reviewer`, `analyst`, `counter-analyst`, `librarian`, and `designer`.
+- Names identify a seat; they are not a credential. Unrecognized actor names
+  are refused by CLI mutations and the MCP bearer/path endpoints.
+- Multiple concurrent sessions for one role may use distinct `hc`/`herdr`
+  session names (for example `analyst-t671`), but their `AGENTBOARD_ACTOR` and
+  bearer token must remain the canonical role key. The manager assigns at most
+  one active `T<id>` per live worker session, and each worker claims/works only
+  its explicitly assigned `T<id>` (never id-less `task_claim`) so `if_revision`
+  and `held by <actor>` prevent concurrent write conflicts.
 - Every CLI seat and the daemon point at the same `AGENTBOARD_DB`. Different
   directories are different boards that cannot see each other.
 - Stop the daemon before `agentboard reset`, `agentboard grow` or board migration; its lifetime lock

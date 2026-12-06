@@ -207,6 +207,7 @@ impl Status {
 pub enum Error {
     EmptyActor,
     InvalidActor,
+    UnknownActor(String),
     EmptyAssignee,
     InvalidAssignee,
     EmptyTitle,
@@ -250,6 +251,10 @@ impl std::fmt::Display for Error {
             Self::InvalidActor => write!(
                 f,
                 "actor must be trimmed, have no control characters, and be at most {MAX_ACTOR_CHARS} characters"
+            ),
+            Self::UnknownActor(actor) => write!(
+                f,
+                "unknown actor {actor:?}; allowed: manager, coder, reviewer, analyst, counter-analyst, librarian, designer"
             ),
             Self::EmptyAssignee => f.write_str("assignee must be nonempty when set"),
             Self::InvalidAssignee => f.write_str("assignee must be a valid actor name"),
@@ -309,6 +314,16 @@ impl std::fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
+pub const CANONICAL_ACTORS: [&str; 7] = [
+    "manager",
+    "coder",
+    "reviewer",
+    "analyst",
+    "counter-analyst",
+    "librarian",
+    "designer",
+];
+
 pub fn validate_actor(actor: &str) -> Result<(), Error> {
     if actor.trim().is_empty() {
         Err(Error::EmptyActor)
@@ -319,6 +334,15 @@ pub fn validate_actor(actor: &str) -> Result<(), Error> {
         Err(Error::InvalidActor)
     } else {
         Ok(())
+    }
+}
+
+pub fn validate_canonical_actor(actor: &str) -> Result<(), Error> {
+    validate_actor(actor)?;
+    if CANONICAL_ACTORS.contains(&actor) {
+        Ok(())
+    } else {
+        Err(Error::UnknownActor(actor.to_owned()))
     }
 }
 
@@ -1581,5 +1605,23 @@ mod tests {
         assert_eq!(Priority::from_stored(i32::MAX), Priority::P3);
         assert!(!Priority::P2.is_parked());
         assert!(Priority::P3.is_parked());
+    }
+
+    #[test]
+    fn canonical_actors_accept_seven_and_refuse_others() {
+        for actor in CANONICAL_ACTORS {
+            assert_eq!(validate_canonical_actor(actor), Ok(()));
+        }
+        assert_eq!(validate_canonical_actor(""), Err(Error::EmptyActor));
+        for bad in ["analyst-7", "alice"] {
+            let err = validate_canonical_actor(bad).unwrap_err();
+            assert_eq!(err, Error::UnknownActor(bad.into()));
+            assert_eq!(
+                err.to_string(),
+                format!(
+                    "unknown actor {bad:?}; allowed: manager, coder, reviewer, analyst, counter-analyst, librarian, designer"
+                )
+            );
+        }
     }
 }

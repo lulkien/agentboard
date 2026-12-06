@@ -290,6 +290,9 @@ impl Board {
     ) -> Result<CallToolResult, ErrorData> {
         let scope = request_scope(&extensions)?;
         let actor = scope.actor.clone();
+        if let Some(ref target) = args.assignee {
+            crate::domain::validate_canonical_actor(target).map_err(|e| err(e.to_string()))?;
+        }
         let status = match args.status.as_deref() {
             Some(raw) => Status::parse(raw).map_err(|e| err(e.to_string()))?,
             None => Status::Todo,
@@ -417,6 +420,9 @@ impl Board {
         };
         let assignee = crate::domain::set_or_clear("assignee", args.assignee, args.clear_assignee)
             .map_err(|error| err(error.to_string()))?;
+        if let Some(Some(ref target)) = assignee {
+            crate::domain::validate_canonical_actor(target).map_err(|e| err(e.to_string()))?;
+        }
         let parent = crate::domain::set_or_clear("parent", args.parent, args.clear_parent)
             .map_err(|error| err(error.to_string()))?;
         let project = crate::domain::set_or_clear("project", args.project, args.clear_project)

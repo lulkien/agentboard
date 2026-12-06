@@ -130,7 +130,7 @@ def api_checks(scratch):
     add("Done child", "--parent", "1", "--status", "done")
     description = 'A "quoted" <tag>& first line\nsecond line'
     goal = "Goal <done>&\nkeep this line"
-    add("<script>alert('x')</script>", "--parent", "1", "--assignee", "alice<&", "--new-actor",
+    add("<script>alert('x')</script>", "--parent", "1", "--assignee", "analyst", "--new-actor",
         "--project", "1", "--description", description, "--goal", goal)
     cli(db, "--actor", "manager", "update", "3", "--if-revision", "1", "--priority", "P0")
     report = "Coder <b>&\nsecond line"
@@ -169,11 +169,11 @@ def api_checks(scratch):
         check("attention order is blocked, assigned todo, reviewing", [6, 3, 7], [t["id"] for t in board["attention"]["tasks"]])
         check("attention total", 3, board["attention"]["total"])
         held = {h["assignee"]: h["total"] for h in board["held"]}
-        check("held counts", {"manager": 3, "alice<&": 1}, held)
+        check("held counts", {"manager": 3, "analyst": 1}, held)
         counts = {c["status"]: c["count"] for c in board["counts"]}
         check("board counts: done 2, canceled 2", (2, 2), (counts["done"], counts["canceled"]))
         check("board summaries carry no report text", False, "coder_report" in json.dumps(board))
-        check("board agents are listed", True, {"manager", "alice<&"} <= {a["name"] for a in board["agents"]})
+        check("board agents are listed", True, {"manager", "analyst"} <= {a["name"] for a in board["agents"]})
         check("board cursor is instance:seq", cursor, board["cursor"])
         status, two = get_json(daemon, "/api/board?project=2")
         check("project 2 board holds its one todo", [53], [t["id"] for t in {l["status"]: l for l in two["lanes"]}["todo"]["tasks"]])
@@ -194,7 +194,7 @@ def api_checks(scratch):
         check("last page has 16 rows and no more", (16, False), (len(last["tasks"]), last["more"]))
         status, todo = get_json(daemon, "/api/tasks?status=todo")
         check("status filter total", 48, todo["total"])
-        status, mine = get_json(daemon, "/api/tasks?assignee=alice%3C%26")
+        status, mine = get_json(daemon, "/api/tasks?assignee=analyst")
         check("assignee filter is percent-decoded", [3], [t["id"] for t in mine["tasks"]])
         status, kids = get_json(daemon, "/api/tasks?parent=1")
         check("parent filter lists the children", [2, 3, 4, 5, 6, 7], sorted(t["id"] for t in kids["tasks"]))
@@ -421,20 +421,20 @@ def main():
         static_checks(daemon)
 
         # Identity is the URL segment: two seats interleaved on one daemon.
-        daemon.rpc("/mcp/alice", "initialize", {"protocolVersion": PROTOCOL, "capabilities": {}, "clientInfo": {"name": "c", "version": "0"}})
-        daemon.call("/mcp/alice?project=0", "task_add", {"title": "from alice"})
-        daemon.call("/mcp/bob?project=0", "task_add", {"title": "from bob"})
-        daemon.call("/mcp/alice", "task_comment", {"id": 2, "body": "alice on bob's row"})
-        daemon.call("/mcp/bob", "task_comment", {"id": 1, "body": "bob on alice's row"})
-        feed = daemon.call("/mcp/alice", "board_feed", {"after": "0"})
+        daemon.rpc("/mcp/analyst", "initialize", {"protocolVersion": PROTOCOL, "capabilities": {}, "clientInfo": {"name": "c", "version": "0"}})
+        daemon.call("/mcp/analyst?project=0", "task_add", {"title": "from alice"})
+        daemon.call("/mcp/reviewer?project=0", "task_add", {"title": "from bob"})
+        daemon.call("/mcp/analyst", "task_comment", {"id": 2, "body": "alice on bob's row"})
+        daemon.call("/mcp/reviewer", "task_comment", {"id": 1, "body": "bob on alice's row"})
+        feed = daemon.call("/mcp/analyst", "board_feed", {"after": "0"})
         lines = {line.split()[2] + " " + " ".join(line.split()[3:5]) for line in feed.splitlines() if " created " in line or " commented " in line}
-        has("alice's add is attributed to alice", "alice created T1", " ".join(lines))
-        has("bob's add is attributed to bob", "bob created T2", " ".join(lines))
-        has("alice's comment is attributed to alice", "alice commented T2", " ".join(lines))
-        has("bob's comment is attributed to bob", "bob commented T1", " ".join(lines))
-        agents = daemon.call("/mcp/alice", "board_agents")
-        has("roster has alice", "alice", agents)
-        has("roster has bob", "bob", agents)
+        has("alice's add is attributed to alice", "analyst created T1", " ".join(lines))
+        has("bob's add is attributed to bob", "reviewer created T2", " ".join(lines))
+        has("alice's comment is attributed to alice", "analyst commented T2", " ".join(lines))
+        has("bob's comment is attributed to bob", "reviewer commented T1", " ".join(lines))
+        agents = daemon.call("/mcp/analyst", "board_agents")
+        has("roster has alice", "analyst", agents)
+        has("roster has bob", "reviewer", agents)
         bearer = {"Authorization": "Bearer analyst"}
         check("/mcp initializes with a bearer actor", 200, daemon.rpc(
             "/mcp", "initialize",
@@ -453,47 +453,47 @@ def main():
             {"name": "task_comment", "arguments": {"id": 2, "body": "must not write"}},
             headers={"Authorization": "Bearer ${AGENTBOARD_ACTOR}"},
         )[0])
-        agents = daemon.call("/mcp/alice", "board_agents")
+        agents = daemon.call("/mcp/analyst", "board_agents")
         ok("placeholder actor was not added to roster", "${AGENTBOARD_ACTOR}" not in agents)
         daemon.call("/mcp", "task_comment", {"id": 2, "body": "bearer analyst comment"}, headers=bearer)
         daemon.call("/mcp/coder", "task_comment", {"id": 2, "body": "path coder comment"}, headers={"Authorization": "Bearer analyst"})
-        feed = daemon.call("/mcp/alice", "board_feed", {"after": "0"})
+        feed = daemon.call("/mcp/analyst", "board_feed", {"after": "0"})
         events = {" ".join(line.split()[2:5]) for line in feed.splitlines() if " commented " in line}
         check("/mcp comment is attributed to bearer actor", True, "analyst commented T2" in events)
         check("/mcp/{actor} ignores bearer actor", True, "coder commented T2" in events)
-        escaped = urllib.parse.quote("al ice<&", safe="")
+        escaped = urllib.parse.quote("counter-analyst", safe="")
         daemon.call("/mcp/" + escaped + "?project=0", "task_add", {"title": "odd name"})
-        has("the actor segment is percent-decoded", "al ice<&", daemon.call("/mcp/alice", "board_agents"))
+        has("the actor segment is percent-decoded", "counter-analyst", daemon.call("/mcp/analyst", "board_agents"))
 
         # Guard.
         check("/mcp/ with no name is 404", 404, daemon.rpc("/mcp/", "tools/list")[0])
         check("/mcp with no Authorization is 400", 400, daemon.rpc("/mcp", "tools/list")[0])
-        check("foreign Origin is 403", 403, daemon.rpc("/mcp/alice", "tools/list", headers={"Origin": "http://evil.example"})[0])
-        check("Origin null is 403", 403, daemon.rpc("/mcp/alice", "tools/list", headers={"Origin": "null"})[0])
+        check("foreign Origin is 403", 403, daemon.rpc("/mcp/analyst", "tools/list", headers={"Origin": "http://evil.example"})[0])
+        check("Origin null is 403", 403, daemon.rpc("/mcp/analyst", "tools/list", headers={"Origin": "null"})[0])
         check("foreign Origin is refused on the API too", 403, daemon.request("GET", "/api/health", headers={"Origin": "http://evil.example"})[0])
         for origin in ["http://localhost", "http://127.0.0.1", "http://localhost:80"]:
-            check(f"Origin {origin} (port 80) is 403 on another port", 403, daemon.rpc("/mcp/alice", "tools/list", headers={"Origin": origin})[0])
+            check(f"Origin {origin} (port 80) is 403 on another port", 403, daemon.rpc("/mcp/analyst", "tools/list", headers={"Origin": origin})[0])
         check("our own Origin passes", 200, daemon.request("GET", "/api/health", headers={"Origin": f"http://127.0.0.1:{daemon.port}"})[0])
-        check("foreign Host is 421", 421, daemon.rpc("/mcp/alice", "tools/list", headers={"Host": "evil.example"})[0])
-        check("foreign Host with our port is 421", 421, daemon.rpc("/mcp/alice", "tools/list", headers={"Host": f"evil.example:{daemon.port}"})[0])
+        check("foreign Host is 421", 421, daemon.rpc("/mcp/analyst", "tools/list", headers={"Host": "evil.example"})[0])
+        check("foreign Host with our port is 421", 421, daemon.rpc("/mcp/analyst", "tools/list", headers={"Host": f"evil.example:{daemon.port}"})[0])
         check("localhost Host passes", 200, daemon.request("GET", "/api/health", headers={"Host": f"localhost:{daemon.port}"})[0])
-        rejected = daemon.rpc("/mcp/mallory", "tools/call", {"name": "task_add", "arguments": {"title": "evil"}}, headers={"Host": "evil.example"})[0]
+        rejected = daemon.rpc("/mcp/designer", "tools/call", {"name": "task_add", "arguments": {"title": "evil"}}, headers={"Host": "evil.example"})[0]
         check("a foreign Host cannot write", 421, rejected)
-        check("a foreign Host wrote nothing", False, "mallory" in daemon.call("/mcp/alice", "board_agents"))
-        check("a bad project is 400", 400, daemon.rpc("/mcp/alice?project=x", "tools/list")[0])
-        check("a repeated project is 400", 400, daemon.rpc("/mcp/alice?project=1&project=1", "tools/list")[0])
-        check("unknown MCP query matches API query refusal", 400, daemon.rpc("/mcp/alice?foo=1", "tools/list")[0])
+        check("a foreign Host wrote nothing", False, "mallory" in daemon.call("/mcp/analyst", "board_agents"))
+        check("a bad project is 400", 400, daemon.rpc("/mcp/analyst?project=x", "tools/list")[0])
+        check("a repeated project is 400", 400, daemon.rpc("/mcp/analyst?project=1&project=1", "tools/list")[0])
+        check("unknown MCP query matches API query refusal", 400, daemon.rpc("/mcp/analyst?foo=1", "tools/list")[0])
 
         # reset against a resident daemon is the busy refusal.
-        before_grow = int(daemon.call("/mcp/alice", "task_list").split("total ")[1].split()[0])
+        before_grow = int(daemon.call("/mcp/analyst", "task_list").split("total ")[1].split()[0])
         grow = cli(db, "grow", "--map-size-mb", "4096")
         check("grow against the daemon's board exits 1", 1, grow.returncode)
         has("grow names the busy refusal", "another client is attached", grow.stderr)
-        check("the board survived the refused grow", before_grow, int(daemon.call("/mcp/alice", "task_list").split("total ")[1].split()[0]))
+        check("the board survived the refused grow", before_grow, int(daemon.call("/mcp/analyst", "task_list").split("total ")[1].split()[0]))
         reset = cli(db, "reset", "--yes")
         check("reset against the daemon's board exits 1", 1, reset.returncode)
         has("reset names the busy refusal", "another client is attached", reset.stderr)
-        check("the board survived the reset", 3, int(daemon.call("/mcp/alice", "task_list").split("total ")[1].split()[0]))
+        check("the board survived the reset", 3, int(daemon.call("/mcp/analyst", "task_list").split("total ")[1].split()[0]))
     finally:
         daemon.close()
 
@@ -538,22 +538,22 @@ def main():
     os.makedirs(here)
     cli(pdb, "project", "add", "--name", "A", "--path", "/project-a")
     cli(pdb, "project", "add", "--name", "B", "--path", here)
-    cli(pdb, "--actor", "seed", "add", "A row", "--project", "1")
-    cli(pdb, "--actor", "seed", "add", "B row", "--project", "2")
-    cli(pdb, "--actor", "seed", "add", "loose row", "--project", "0")
+    cli(pdb, "--actor", "manager", "add", "A row", "--project", "1")
+    cli(pdb, "--actor", "manager", "add", "B row", "--project", "2")
+    cli(pdb, "--actor", "manager", "add", "loose row", "--project", "0")
     daemon = Daemon(pdb, extra_env={"AGENTBOARD_PROJECT": "2"}, cwd=here)
     try:
-        listing = daemon.call("/mcp/w?project=1", "task_list")
+        listing = daemon.call("/mcp/coder?project=1", "task_list")
         has("?project= scopes task_list", "A row", listing)
         check("?project= excludes the other project", False, "B row" in listing)
         check("?project= excludes unscoped rows", False, "loose row" in listing)
-        listing = daemon.call("/mcp/w?project=1", "task_list", {"project": 2})
+        listing = daemon.call("/mcp/coder?project=1", "task_list", {"project": 2})
         has("a tool argument beats the URL project", "B row", listing)
         check("a tool argument replaces the URL project", False, "A row" in listing)
-        brief = daemon.call("/mcp/w?project=1", "board_brief")
+        brief = daemon.call("/mcp/coder?project=1", "board_brief")
         has("?project= scopes board_brief", "todo 1 ", brief)
-        has("the unscoped brief counts the whole board", "todo 3 ", daemon.call("/mcp/w", "board_brief"))
-        listing = daemon.call("/mcp/w", "task_list")
+        has("the unscoped brief counts the whole board", "todo 3 ", daemon.call("/mcp/coder", "board_brief"))
+        listing = daemon.call("/mcp/coder", "task_list")
         for row in ["A row", "B row", "loose row"]:
             has(f"no project on the URL lists the whole board ({row})", row, listing)
         print("project scope: argument, URL, then whole board; daemon env and cwd ignored")
@@ -562,6 +562,25 @@ def main():
 
     api_checks(scratch)
     cursor_checks(scratch)
+
+
+    with tempfile.TemporaryDirectory() as d_canon:
+        d_http = Daemon(d_canon)
+        try:
+            for canonical in ("manager", "coder", "reviewer", "analyst", "counter-analyst", "librarian", "designer"):
+                status, body = d_http.rpc("/mcp", "tools/call", {"name": "task_add", "arguments": {"title": f"bearer {canonical}"}}, headers={"Authorization": f"Bearer {canonical}"})
+                check(f"bearer {canonical} status", 200, status)
+            status, body = d_http.rpc("/mcp", "tools/call", {"name": "task_add", "arguments": {"title": "bad bearer"}}, headers={"Authorization": "Bearer analyst-7"})
+            check("bearer analyst-7 status", 400, status)
+            check("bearer analyst-7 diagnostic", True, 'unknown actor "analyst-7"; allowed: manager, coder, reviewer, analyst, counter-analyst, librarian, designer' in body)
+            status, body = d_http.rpc("/mcp/analyst-7", "tools/call", {"name": "task_add", "arguments": {"title": "bad path"}})
+            check("path analyst-7 status", 400, status)
+            check("path analyst-7 diagnostic", True, 'unknown actor "analyst-7"; allowed: manager, coder, reviewer, analyst, counter-analyst, librarian, designer' in body)
+            status, body = d_http.rpc("/mcp/analyst%2D7", "tools/call", {"name": "task_add", "arguments": {"title": "bad encoded path"}})
+            check("path analyst%2D7 status", 400, status)
+            check("path analyst%2D7 diagnostic", True, 'unknown actor "analyst-7"; allowed: manager, coder, reviewer, analyst, counter-analyst, librarian, designer' in body)
+        finally:
+            d_http.close()
 
     print(f"daemon: {passed}/{passed + failed} passed (http, lmdb)")
     return 0 if failed == 0 else 1

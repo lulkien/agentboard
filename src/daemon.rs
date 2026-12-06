@@ -179,6 +179,9 @@ async fn mcp_request(
     if actor.trim().is_empty() {
         return StatusCode::NOT_FOUND.into_response();
     }
+    if let Err(err) = crate::domain::validate_canonical_actor(&actor) {
+        return (StatusCode::BAD_REQUEST, err.to_string()).into_response();
+    }
     mcp_request_as(State(app), actor, request).await
 }
 
@@ -195,10 +198,10 @@ async fn mcp_header_request(State(app): State<App>, request: Request) -> Respons
         )
             .into_response();
     };
-    if crate::domain::validate_actor(actor).is_err() {
+    if let Err(err) = crate::domain::validate_canonical_actor(actor) {
         return (
             StatusCode::BAD_REQUEST,
-            "invalid AGENTBOARD_ACTOR; send Authorization: Bearer <actor>",
+            format!("invalid AGENTBOARD_ACTOR: {err}; send Authorization: Bearer <actor>"),
         )
             .into_response();
     }

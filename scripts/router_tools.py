@@ -32,7 +32,7 @@ def tool_names(binary):
                 if not notification:
                     seq += 1
                     message["id"] = seq
-                conn.request("POST", "/mcp/doc", json.dumps(message), {
+                conn.request("POST", "/mcp/manager", json.dumps(message), {
                     "Content-Type": "application/json",
                     "Accept": "application/json, text/event-stream",
                 })

@@ -21,7 +21,7 @@ done
 pids=()
 for w in $(seq 1 "$WORKERS"); do
   (
-    export AGENTBOARD_ACTOR="worker-$w"
+    export AGENTBOARD_ACTOR="coder"
     while :; do
       out=$("$B" claim 2>&1); code=$?
       if [ "$code" -eq 3 ]; then break; fi

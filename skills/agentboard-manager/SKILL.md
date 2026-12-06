@@ -48,9 +48,16 @@ seat is a named terminal and `hc send` waits for the program to pause.
    global MCP entry sends it as a bearer token. The
    manual's launch sections have the exact commands and preferred-model table
    (Claude Opus/Sonnet 5.5;
-   Codex Sol with model and effort passed as flags). There are five core seats:
-   manager, analyst, counter-analyst, coder and reviewer; designer and librarian
-   are optional situational seats. Launch the counter-analyst like the
+   Codex Sol with model and effort passed as flags). The seven canonical
+   `AGENTBOARD_ACTOR` / MCP bearer keys are: `manager`, `coder`, `reviewer`,
+   `analyst`, `counter-analyst`, `librarian`, `designer`. Never invent ad-hoc
+   roster names (such as `analyst-2` or `counter-analyst-3`). Multiple
+   concurrent sessions for one role are allowed by varying the `hc`/`herdr`
+   session name (for example `analyst-t671`) while keeping
+   `AGENTBOARD_ACTOR=<canonical-seat>`. Assign at most one active `T<id>` per
+   live worker session and pass that explicit `T<id>` in its prompt so concurrent
+   sessions sharing a canonical key do not collide on `if_revision` or `held by`.
+   Launch the counter-analyst like the
    analyst, with the seat name and skill swapped (`AGENTBOARD_ACTOR=counter-analyst`,
    entry prompt `/agentboard-counter-analyst T<id>`, `$agentboard-counter-analyst`
    under Codex), and only when a row is going through the analyst.

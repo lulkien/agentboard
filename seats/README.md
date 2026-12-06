@@ -61,8 +61,8 @@ or onboarding state. `python3 tests/agy_shim.py` proves the shim against a scrat
 Launch an agy seat as its board actor, with the entry prompt in `-i` (so no typing
 helper runs):
 
-    env AGENTBOARD_ACTOR=<seat> herdr agent start <seat> --kind agy --pane "$PANE" -- --dangerously-skip-permissions --model <seat-model> -i '/agentboard-<seat> T<id>'
-    hc run --bg --name <seat> --cwd "$REPO" -- env AGENTBOARD_ACTOR=<seat> agy --dangerously-skip-permissions --model <seat-model> -i '/agentboard-<seat> T<id>'
+    env AGENTBOARD_ACTOR=<canonical-seat> herdr agent start <session-name> --kind agy --pane "$PANE" -- --dangerously-skip-permissions --model <seat-model> -i '/agentboard-<canonical-seat> T<id>'
+    hc run --bg --name <session-name> --cwd "$REPO" -- env AGENTBOARD_ACTOR=<canonical-seat> agy --dangerously-skip-permissions --model <seat-model> -i '/agentboard-<canonical-seat> T<id>'
 
 Model by seat: analyst, counter-analyst, reviewer, designer and librarian use `gemini-4-neon-medium`; coder uses `gemini-4-hydrogen-low`; manager remains on `gemini-4-neon-medium`.
 
@@ -184,7 +184,10 @@ window, so it also runs on a headless machine.
   `board_feed`, `board_brief`, `board_agents`, `board_project_delete`,
   `board_agent_delete`.
 - Tool names, never home paths: `git` and `ferris-search` resolve on the seat's `PATH`.
-- Worker launches are `env AGENTBOARD_ACTOR=<seat> <client>` plus model, effort and
+- Worker launches are `env AGENTBOARD_ACTOR=<canonical-seat> <client>` plus model, effort and
+  (with `<session-name>` allowed to include a task suffix such as `analyst-t671`,
+  while `AGENTBOARD_ACTOR` stays one of the 7 canonical keys: `manager`, `coder`,
+  `reviewer`, `analyst`, `counter-analyst`, `librarian`, `designer`).
   the client's unattended flag; `skills/agentboard-team/SKILL.md` and
   `skills/agentboard-manager/SKILL.md` carry the recipes. No seat gets a home
   variable, sandbox profile or deny flag.

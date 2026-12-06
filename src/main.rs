@@ -57,10 +57,12 @@ fn actor_name(actor: Option<String>) -> Option<String> {
 }
 
 fn need_actor(actor: Option<String>) -> Result<String, String> {
-    actor.ok_or_else(|| {
+    let name = actor.ok_or_else(|| {
         "actor required: pass --actor or set AGENTBOARD_ACTOR (names are board addresses)"
             .to_owned()
-    })
+    })?;
+    domain::validate_canonical_actor(&name).map_err(|e| e.to_string())?;
+    Ok(name)
 }
 
 fn open(path: &PathBuf) -> agentboard::store::Result<Board> {
@@ -175,6 +177,9 @@ fn run(
             new_actor,
         } => {
             let actor = need_actor(actor)?;
+            if let Some(ref target) = assignee {
+                domain::validate_canonical_actor(target)?;
+            }
             let status = parse_status(status.as_deref())?.unwrap_or(Status::Todo);
             let priority = domain::Priority::parse(&priority)?.to_stored();
             let board = open(&path)?;
@@ -283,6 +288,9 @@ fn run(
                     .map(domain::Priority::to_stored)
             };
             let assignee = domain::set_or_clear("assignee", assignee, clear_assignee)?;
+            if let Some(Some(ref target)) = assignee {
+                domain::validate_canonical_actor(target)?;
+            }
             let parent = domain::set_or_clear("parent", parent, clear_parent)?;
             let project = domain::set_or_clear("project", project, clear_project)?;
             let board = open(&path)?;

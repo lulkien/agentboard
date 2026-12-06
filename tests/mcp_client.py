@@ -136,7 +136,7 @@ def main():
     if not os.path.exists(BIN):
         raise SystemExit(f"no binary at {BIN}; cargo build first")
     scratch = tempfile.mkdtemp(prefix="agentboard-mcp.")
-    server = Server(os.path.join(scratch, "board"), "worker")
+    server = Server(os.path.join(scratch, "board"), "coder")
     try:
         hello = server.start()
         has("initialize names the server", "agentboard", json.dumps(hello))
@@ -161,7 +161,7 @@ def main():
         has("task_add returns the record", "T1 todo", body)
         cursor_match = re.search(r"cursor ([0-9a-f]+:[0-9]+)", body)
         check("task_add returns an instance cursor", True, cursor_match is not None)
-        is_error, body = server.call("task_add", {"title": "unknown assignee", "assignee": "nobody"})
+        is_error, body = server.call("task_add", {"title": "unknown assignee", "assignee": "librarian"})
         check("unknown MCP assignee is refused", True, is_error)
         has("unknown assignee advice matches CLI", 'use new_actor / --new-actor to register the target', body)
         is_error, body = server.call("task_add", {"title": "oversize", "description": "d" * 32769})
@@ -202,7 +202,7 @@ def main():
         check("board_brief reports map usage", True, re.search(r"^map used [0-9]+\.[0-9]% \([0-9]+ of [0-9]+ bytes\)$", body, re.M) is not None)
 
         is_error, body = server.call("board_agents", {})
-        has("board_agents lists the actor", "worker", body)
+        has("board_agents lists the actor", "coder", body)
 
         is_error, body = server.call("task_update", {"id": 1, "if_revision": 1, "title": "stale"})
         check("stale revision is an error", True, is_error)
@@ -284,7 +284,7 @@ def main():
         has("empty report append names the rule", "report body must be nonempty", body)
 
         # A comment with no field change is a comment; claiming your own todo starts it.
-        is_error, body = server.call("task_add", {"title": "own todo", "assignee": "worker", "new_actor": True})
+        is_error, body = server.call("task_add", {"title": "own todo", "assignee": "coder", "new_actor": True})
         has("assigned todo created", "ok", body)
         is_error, body = server.call("task_claim", {"id": 3})
         has("claiming your assigned todo starts it", "implementing", body)
@@ -297,14 +297,14 @@ def main():
 
 
         is_error, body = server.call(
-            "task_update", {"id": 1, "if_revision": 2, "assignee": "bob", "clear_assignee": True}
+            "task_update", {"id": 1, "if_revision": 2, "assignee": "reviewer", "clear_assignee": True}
         )
         check("assignee with clear_assignee is an error", True, is_error)
         has("assignee conflict names the choice", "not both", body)
 
         project_db = os.path.join(scratch, "project-scope")
         unscoped_db = os.path.join(scratch, "unscoped-project-refusals")
-        with Server(unscoped_db, "worker", extra_env={"AGENTBOARD_PROJECT": None}) as unscoped:
+        with Server(unscoped_db, "coder", extra_env={"AGENTBOARD_PROJECT": None}) as unscoped:
             unscoped.start()
             reply = unscoped.send("tools/call", {"name": "task_add", "arguments": {"title": "no project"}})
             check("task_add with no resolved project is JSON-RPC error", -32602, reply.get("error", {}).get("code"))
@@ -321,7 +321,7 @@ def main():
                 text=True,
             )
         with Server(
-            project_db, "worker", extra_env={"AGENTBOARD_PROJECT": "2"}
+            project_db, "coder", extra_env={"AGENTBOARD_PROJECT": "2"}
         ) as scoped:
             scoped.start()
             scoped.call("task_add", {"title": "A scoped row", "status": "reviewing", "project": 1})
@@ -341,7 +341,7 @@ def main():
         delete_db = os.path.join(scratch, "delete")
         for name in ("A", "B"):
             subprocess.run([BIN, "--db", delete_db, "project", "add", "--name", name, "--path", "/" + name], check=True, capture_output=True, text=True)
-        with Server(delete_db, "worker") as deleting:
+        with Server(delete_db, "coder") as deleting:
             deleting.start()
             deleting.call("task_add", {"title": "linked", "project": 1})
             reply = deleting.send("tools/call", {"name": "board_project_delete", "arguments": {"id": 1}})
@@ -356,26 +356,26 @@ def main():
             deleting.call("task_update", {"id": 1, "if_revision": 1, "project": 0})
             error, body = deleting.call("board_project_delete", {"id": 1})
             check("project delete after detach", (False, "deleted project 1"), (error, body))
-            deleting.call("task_add", {"title": "open", "assignee": "bob", "new_actor": True})
-            deleting.call("task_add", {"title": "closed", "assignee": "bob", "status": "done"})
-            reply = deleting.send("tools/call", {"name": "board_agent_delete", "arguments": {"name": "bob"}})
+            deleting.call("task_add", {"title": "open", "assignee": "reviewer", "new_actor": True})
+            deleting.call("task_add", {"title": "closed", "assignee": "reviewer", "status": "done"})
+            reply = deleting.send("tools/call", {"name": "board_agent_delete", "arguments": {"name": "reviewer"}})
             check("agent delete open holder is JSON-RPC error", -32602, reply.get("error", {}).get("code"))
-            has("agent delete open count", 'agent \\"bob\\" still holds open tasks (count 1); release or reassign them first', json.dumps(reply))
+            has("agent delete open count", 'agent \\"reviewer\\" still holds open tasks (count 1); release or reassign them first', json.dumps(reply))
             reply = deleting.send("tools/call", {"name": "board_agent_delete", "arguments": {"name": "ghost"}})
             has("agent delete missing", 'agent \\"ghost\\" does not exist', json.dumps(reply))
             deleting.call("task_update", {"id": 2, "if_revision": 1, "clear_assignee": True})
-            error, body = deleting.call("board_agent_delete", {"name": "bob"})
-            check("agent delete success", (False, "deleted agent bob"), (error, body))
+            error, body = deleting.call("board_agent_delete", {"name": "reviewer"})
+            check("agent delete success", (False, "deleted agent reviewer"), (error, body))
             _, body = deleting.call("board_agents")
-            check("agent delete removes roster entry", False, "bob" in body)
+            check("agent delete removes roster entry", False, "reviewer" in body)
             _, body = deleting.call("task_get", {"id": 3})
-            has("agent delete keeps closed holder", "bob", body)
+            has("agent delete keeps closed holder", "reviewer", body)
             reply = deleting.send("tools/call", {"name": "board_agent_delete", "arguments": {}})
             check("agent delete missing argument", True, bool(reply.get("result", {}).get("isError")))
             reply = deleting.send("tools/call", {"name": "board_project_delete", "arguments": {}})
             check("project delete missing argument", True, bool(reply.get("result", {}).get("isError")))
         # CLI and MCP share one snapshot and renderer, with no intervening writes.
-        with Server(os.path.join(scratch, "epics"), "worker") as epics:
+        with Server(os.path.join(scratch, "epics"), "coder") as epics:
             epics.start()
             _, body = epics.call("task_add", {"title": "umbrella", "priority": "P2"})
             for status in ["todo", "done", "canceled"]:
@@ -448,7 +448,7 @@ def main():
         for status in ["done", "canceled"]:
             with Server(os.path.join(scratch, "closed-" + status), "manager") as closed:
                 closed.start()
-                closed.call("task_add", {"title": "held", "status": status, "assignee": "alice", "new_actor": True})
+                closed.call("task_add", {"title": "held", "status": status, "assignee": "analyst", "new_actor": True})
                 _, task_before = closed.call("task_get", {"id": 1})
                 _, feed_before = closed.call("board_feed", {"after": "0"})
                 text = status + " task cannot change assignee; reopen it with an open status in the same update"
@@ -581,6 +581,21 @@ def main():
             print("typed store errors: refusal -32602, map full -32603")
     finally:
         server.close()
+
+
+        for canonical in ("manager", "coder", "reviewer", "analyst", "counter-analyst", "librarian", "designer"):
+            with tempfile.TemporaryDirectory() as d_canon, Server(d_canon, actor=canonical) as s_actor:
+                is_err, body = s_actor.call("task_add", {"title": f"by {canonical}"})
+                check(f"canonical mcp actor {canonical} accepted", False, is_err)
+                check(f"canonical mcp actor {canonical} body", True, f"by {canonical}" in body)
+        with tempfile.TemporaryDirectory() as d_bad, Server(d_bad, actor="manager") as s_bad:
+            is_err, body = s_bad.call("task_add", {"title": "bad assignee", "assignee": "analyst-7", "new_actor": True})
+            check("non-canonical assignee refused", True, is_err)
+            check(
+                "non-canonical assignee diagnostic",
+                True,
+                "unknown actor" in body and "analyst-7" in body and "manager, coder, reviewer, analyst, counter-analyst, librarian, designer" in body,
+            )
 
     print(f"{passed}/{passed + failed} passed (mcp, lmdb)")
     return 0 if failed == 0 else 1

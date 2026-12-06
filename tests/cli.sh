@@ -73,12 +73,12 @@ has "actor refusal names the fix" "AGENTBOARD_ACTOR" "$out"
 out=$("$B" add "bad status" --status queued 2>&1); code=$?
 check "unknown status exit" 1 "$code"
 has "unknown status names the value" 'unknown task status: "queued"' "$out"
-out=$("$B" add "unknown assignee" --assignee nobody 2>&1); code=$?
+out=$("$B" add "unknown assignee" --assignee librarian 2>&1); code=$?
 check "unknown assignee exit" 1 "$code"
 has "unknown assignee text" "unknown assignee" "$out"
 has "unknown assignee advice is adapter-neutral" 'use new_actor / --new-actor to register the target' "$out"
-out=$("$B" add "stranger" --assignee nobody --new-actor)
-has "new actor registers the name" "nobody" "$out"
+out=$("$B" add "stranger" --assignee librarian --new-actor)
+has "new actor registers the name" "librarian" "$out"
 
 # --- truncation, full text, comments -------------------------------------
 fresh d
@@ -197,20 +197,20 @@ out=$("$B" feed --after 0)
 first=$(printf '%s\n' "$out" | head -1)
 has "after 0 starts at the oldest event" "created" "$first"
 check "after 0 replays both creations" 2 "$(printf '%s\n' "$out" | rtk rg -c ' created  T')"
-out=$("$B" update 1 --if-revision 1 --assignee bob --clear-assignee 2>&1); code=$?
+out=$("$B" update 1 --if-revision 1 --assignee reviewer --clear-assignee 2>&1); code=$?
 check "assignee and clear-assignee conflict exit" 1 "$code"
 has "assignee and clear-assignee conflict text" "not both" "$out"
 
 # --- workflow statuses: planning, legacy input names ---------------------
 fresh p
 "$B" add "staged" >/dev/null
-out=$("$B" update 1 --if-revision 1 --status planning --assignee alice --new-actor 2>&1); code=$?
+out=$("$B" update 1 --if-revision 1 --status planning --assignee analyst --new-actor 2>&1); code=$?
 check "planning with a holder exit" 0 "$code"
 has "planning prints its own name" "T1 planning" "$out"
-out=$("$B" update 1 --if-revision 2 --status review --actor alice 2>&1); code=$?
+out=$("$B" update 1 --if-revision 2 --status review --actor analyst 2>&1); code=$?
 check "legacy review input exit" 0 "$code"
 has "legacy review input prints reviewing" "T1 reviewing" "$out"
-out=$("$B" update 1 --if-revision 3 --status in_progress --actor alice 2>&1); code=$?
+out=$("$B" update 1 --if-revision 3 --status in_progress --actor analyst 2>&1); code=$?
 has "legacy in_progress input prints implementing" "T1 implementing" "$out"
 "$B" add "planning needs a holder" >/dev/null
 out=$("$B" update 2 --if-revision 1 --status planning 2>&1); code=$?
@@ -220,14 +220,14 @@ has "planning without an assignee text" "planning requires an assignee" "$out"
 # --- revision guard and a forced take-over -------------------------------
 fresh e
 "$B" add "guarded" >/dev/null
-out=$("$B" update 1 --if-revision 1 --status implementing --assignee alice --new-actor)
+out=$("$B" update 1 --if-revision 1 --status implementing --assignee analyst --new-actor)
 has "update moves status" "implementing" "$out"
 out=$("$B" update 1 --if-revision 1 --title "stale" 2>&1); code=$?
 check "stale revision exit" 1 "$code"
 has "stale revision names both numbers" "stale task revision 1" "$out"
 out=$("$B" update 1 --if-revision 2 --title "stolen" 2>&1); code=$?
 check "foreign holder exit" 1 "$code"
-has "foreign holder names the holder" "held by alice" "$out"
+has "foreign holder names the holder" "held by analyst" "$out"
 out=$("$B" update 1 --if-revision 2 --title "forced" --force 2>&1); code=$?
 check "force without reason exit" 1 "$code"
 has "force without reason text" "reason" "$out"
@@ -246,26 +246,26 @@ has "second claim takes the next one" "low" "$out"
 out=$("$B" claim); code=$?
 check "no work exit" 3 "$code"
 check "no work text" "no ready tasks" "$out"
-out=$(AGENTBOARD_ACTOR=other "$B" claim 1 2>&1); code=$?
+out=$(AGENTBOARD_ACTOR=counter-analyst "$B" claim 1 2>&1); code=$?
 check "claim of a held task exit" 1 "$code"
 has "claim refusal names the holder" "held by manager" "$out"
 
 # --- feed: filters, cursors, foreign boards ------------------------------
 fresh g
 "$B" add "feed task" >/dev/null
-"$B" update 1 --if-revision 1 --assignee alice --new-actor >/dev/null
+"$B" update 1 --if-revision 1 --assignee analyst --new-actor >/dev/null
 out=$("$B" feed --kind created)
 has "kind filter finds the creation" "created" "$out"
-out=$("$B" feed --recipient alice)
-has "recipient filter finds the handoff" "-> alice" "$out"
+out=$("$B" feed --recipient analyst)
+has "recipient filter finds the handoff" "-> analyst" "$out"
 cursor=$(printf '%s\n' "$out" | rtk rg '^cursor ' | sed 's/^cursor //')
 out=$("$B" feed --after "$cursor")
 check "resumed feed has no events" "" "$(printf '%s\n' "$out" | rtk rg '^[0-9]+ ' || true)"
-out=$("$B" feed --after "other-board:1" 2>&1); code=$?
+out=$("$B" feed --after "counter-analyst-board:1" 2>&1); code=$?
 check "foreign cursor exit" 1 "$code"
 has "foreign cursor text" "different board" "$out"
 out=$("$B" feed --limit 1 --kind created --after "0:0" 2>&1); code=$?
-check "cursor from another instance exit" 1 "$code"
+check "cursor from ancounter-analyst instance exit" 1 "$code"
 
 # --- claim rules and comment-only updates --------------------------------
 fresh i
@@ -288,7 +288,7 @@ out=$("$B" update 3 --if-revision 1 --comment "a note without a field change")
 has "comment-only update succeeds" "ok" "$out"
 has "comment-only update leaves the revision" "revision 1" "$out"
 has "comment-only update lands as a comment" "a note without a field change" "$("$B" feed --kind commented)"
-out=$(AGENTBOARD_ACTOR=other "$B" update 3 --if-revision 1 --comment "still notes")
+out=$(AGENTBOARD_ACTOR=counter-analyst "$B" update 3 --if-revision 1 --comment "still notes")
 has "a foreign holder can still comment" "ok" "$out"
 out=$("$B" update 3 --if-revision 1 --comment hi --force --reason x 2>&1); code=$?
 check "comment-only discarded force/reason exit" 1 "$code"
@@ -302,7 +302,7 @@ has "no field and no comment text" "task update has no field changes" "$out"
 out=$("$B" feed --wait 1)
 has "a no-cursor wait answers a page" "cursor " "$out"
 check "a no-cursor wait returns no events" 0 "$(printf '%s\n' "$out" | grep -cE '^[0-9]+ ' || true)"
-out=$(AGENTBOARD_ACTOR=bob "$B" update 3 --if-revision 1 --title "bob on a blocked row" 2>&1); code=$?
+out=$(AGENTBOARD_ACTOR=reviewer "$B" update 3 --if-revision 1 --title "reviewer on a blocked row" 2>&1); code=$?
 check "protected status still needs force" 1 "$code"
 has "protected status refusal" "held by" "$out"
 
@@ -404,7 +404,7 @@ done
 # --- a closed task refuses an owner change; reopening and assigning is one write ---
 for status in done canceled; do
     fresh "closed-$status"
-    "$B" add held --status "$status" --assignee alice --new-actor >/dev/null
+    "$B" add held --status "$status" --assignee analyst --new-actor >/dev/null
     want="agentboard: $status task cannot change assignee; reopen it with an open status in the same update"
     before=$("$B" ls --all; "$B" get 1; "$B" feed --after 0)
     for args in "--assignee coder --new-actor" "--clear-assignee" "--assignee coder --new-actor --force --reason quota"; do
@@ -425,8 +425,8 @@ for status in done canceled; do
     has "$status claim after reopen status" "T1 implementing" "$out"
 done
 fresh closing
-"$B" add working --status implementing --assignee alice --new-actor >/dev/null
-out=$(AGENTBOARD_ACTOR=alice "$B" update 1 --if-revision 1 --status done --assignee coder --new-actor 2>&1); code=$?
+"$B" add working --status implementing --assignee analyst --new-actor >/dev/null
+out=$(AGENTBOARD_ACTOR=analyst "$B" update 1 --if-revision 1 --status done --assignee coder --new-actor 2>&1); code=$?
 check "close and hand over exit" 1 "$code"
 has "close and hand over text" "done task cannot change assignee" "$out"
 
@@ -479,7 +479,7 @@ check "wait is a read and appends nothing" 2 "$("$B" feed --after 0 | grep -c ' 
 writer=$!
 out=$("$B" wait 2 --timeout 5); code=$?
 wait "$writer"
-check "wait on a row another process moves exit" 0 "$code"
+check "wait on a row ancounter-analyst process moves exit" 0 "$code"
 has "wait sees the move" "matched: 1 of 1 watched in done,canceled" "$out"
 has "wait shows the moved row's new status" "T2 done" "$out"
 has "wait prints the event that moved it" "updated  T2" "$out"
@@ -576,12 +576,12 @@ wait "$writer"
 check "wait without assignee ignores a handoff exit" 3 "$code"
 has "wait without assignee times out on status" "timeout: 0 of 1 watched in blocked,reviewing,done" "$out"
 
-handoff_row wait-assignee-other
+handoff_row wait-assignee-counter-analyst
 handoff_later
 out=$("$B" wait 1 --status reviewing,done,blocked --assignee reviewer --timeout 1); code=$?
 wait "$writer"
-check "wait assignee for another seat exit" 3 "$code"
-has "wait assignee for another seat times out" "timeout: 0 of 1 watched" "$out"
+check "wait assignee for ancounter-analyst seat exit" 3 "$code"
+has "wait assignee for ancounter-analyst seat times out" "timeout: 0 of 1 watched" "$out"
 
 handoff_row wait-assignee-named
 handoff_later
@@ -603,14 +603,14 @@ fresh release
 "$B" add "held by a dead seat" >/dev/null
 "$B" update 1 --if-revision 1 --status implementing --assignee coder --new-actor >/dev/null
 out=$("$B" update 1 --if-revision 2 --release --force --reason "the coder seat hit its quota" \
-      --comment "back in the pool for another seat"); code=$?
+      --comment "back in the pool for ancounter-analyst seat"); code=$?
 check "forced release exit" 0 "$code"
 check "forced release starts with ok" "ok" "$(printf '%s\n' "$out" | head -1)"
 check "forced release prints the todo record" \
     "T1 todo         prio P2 -          held by a dead seat" "$(printf '%s\n' "$out" | sed -n '2p')"
 has "forced release bumps the revision" "revision 3" "$out"
 has "forced release prints a cursor" "cursor " "$out"
-has "forced release shows the comment in the feed" "back in the pool for another seat" "$("$B" feed --task 1 --kind updated)"
+has "forced release shows the comment in the feed" "back in the pool for ancounter-analyst seat" "$("$B" feed --task 1 --kind updated)"
 check "forced release leaves no assignee on the row" "T1 todo         prio P2 -          held by a dead seat" "$("$B" ls | rtk rg '^T1 ')"
 
 "$B" add "holder releases itself" >/dev/null
@@ -634,7 +634,7 @@ check "done row release text" "agentboard: task T3 is done; nothing to release" 
 out=$("$B" update 4 --if-revision 2 --release --status todo 2>&1); code=$?
 check "--release with --status exit" 1 "$code"
 has "--release with --status text" "choose release or a field change, not both" "$out"
-out=$("$B" update 4 --if-revision 2 --release --assignee bob 2>&1); code=$?
+out=$("$B" update 4 --if-revision 2 --release --assignee reviewer 2>&1); code=$?
 check "--release with --assignee exit" 1 "$code"
 out=$("$B" update 4 --if-revision 2 --release --priority P1 2>&1); code=$?
 check "--release with --priority exit" 1 "$code"
@@ -647,7 +647,7 @@ check "--release with --title exit" 1 "$code"
 check "--release with --title text" "agentboard: choose release or a field change, not both" "$out"
 check "--release with --title changes nothing" \
     "T4 implementing prio P2 coder      still held" "$("$B" ls | rtk rg '^T4 ')"
-out=$(AGENTBOARD_ACTOR=other "$B" update 4 --if-revision 2 --title "stolen" 2>&1); code=$?
+out=$(AGENTBOARD_ACTOR=counter-analyst "$B" update 4 --if-revision 2 --title "stolen" 2>&1); code=$?
 check "foreign write on a live holder exit" 1 "$code"
 has "held refusal names both recoverable paths" \
     "held by coder; force with a reason takes it, or release with force and a reason returns it to todo" "$out"
@@ -729,36 +729,36 @@ out=$("$B" project delete 2>&1); code=$?
 check "missing project id usage" 2 "$code"
 
 fresh delete-agent
-"$B" add one --assignee bob --new-actor >/dev/null
-"$B" add two --assignee bob --status reviewing >/dev/null
-"$B" add closed --assignee bob --status done >/dev/null
-out=$("$B" agents delete bob 2>&1); code=$?
+"$B" add one --assignee reviewer --new-actor >/dev/null
+"$B" add two --assignee reviewer --status reviewing >/dev/null
+"$B" add closed --assignee reviewer --status done >/dev/null
+out=$("$B" agents delete reviewer 2>&1); code=$?
 check "open holder deletion exit" 1 "$code"
-has "open holder deletion count" 'agent "bob" still holds open tasks (count 2); release or reassign them first' "$out"
-has "refused agent remains" "bob" "$("$B" agents)"
+has "open holder deletion count" 'agent "reviewer" still holds open tasks (count 2); release or reassign them first' "$out"
+has "refused agent remains" "reviewer" "$("$B" agents)"
 "$B" update 1 --if-revision 1 --clear-assignee >/dev/null
 "$B" update 2 --if-revision 1 --clear-assignee --force --reason cleanup >/dev/null
-out=$("$B" agents delete bob); code=$?
+out=$("$B" agents delete reviewer); code=$?
 check "agent deletion exit" 0 "$code"
-check "agent deletion text" "deleted agent bob" "$out"
-lacks "deleted agent leaves roster" "bob" "$("$B" agents)"
-has "closed row retains deleted name" "bob" "$("$B" get 3)"
-has "assignee index retains closed row" "closed" "$("$B" ls --assignee bob --all)"
-has "recipient history retains deleted name" "bob" "$("$B" feed --recipient bob --after 0)"
+check "agent deletion text" "deleted agent reviewer" "$out"
+lacks "deleted agent leaves roster" "reviewer" "$("$B" agents)"
+has "closed row retains deleted name" "reviewer" "$("$B" get 3)"
+has "assignee index retains closed row" "closed" "$("$B" ls --assignee reviewer --all)"
+has "recipient history retains deleted name" "reviewer" "$("$B" feed --recipient reviewer --after 0)"
 out=$("$B" update 3 --if-revision 1 --title edited); code=$?
 check "closed row edit after agent delete" 0 "$code"
 out=$("$B" update 3 --if-revision 2 --status todo 2>&1); code=$?
 check "reopen deleted holder exit" 1 "$code"
-has "reopen deleted holder refusal" 'unknown assignee "bob"' "$out"
+has "reopen deleted holder refusal" 'unknown assignee "reviewer"' "$out"
 out=$("$B" update 3 --if-revision 2 --status todo --new-actor); code=$?
 check "reopen with new actor exit" 0 "$code"
-has "new actor restored" "bob" "$("$B" agents)"
+has "new actor restored" "reviewer" "$("$B" agents)"
 out=$("$B" agents delete ghost 2>&1); code=$?
 check "unknown agent delete exit" 1 "$code"
 has "unknown agent delete text" 'agent "ghost" does not exist' "$out"
 out=$("$B" agents delete 2>&1); code=$?
 check "missing agent name usage" 2 "$code"
-has "bare agents still lists" "bob" "$("$B" agents)"
+has "bare agents still lists" "reviewer" "$("$B" agents)"
 
 
 fresh project-brief
@@ -869,6 +869,25 @@ check "P0..P3 order first" "T3" "$(printf '%s\n' "$ls_out" | sed -n '1p' | awk '
 check "P0..P3 order second" "T4" "$(printf '%s\n' "$ls_out" | sed -n '2p' | awk '{print $1}')"
 check "P0..P3 order third" "T2" "$(printf '%s\n' "$ls_out" | sed -n '3p' | awk '{print $1}')"
 rm -rf "$prio_db"
+
+
+canon_db=$(mktemp -d)
+for canonical_actor in manager coder reviewer analyst counter-analyst librarian designer; do
+  out=$(AGENTBOARD_DB="$canon_db" "$B" --actor "$canonical_actor" add "canonical $canonical_actor" 2>&1); code=$?
+  check "canonical actor $canonical_actor exit" "0" "$code"
+done
+out=$(AGENTBOARD_DB="$canon_db" "$B" --actor analyst-7 add "bad actor" 2>&1); code=$?
+check "non-canonical --actor exit" "1" "$code"
+has "non-canonical --actor diagnostic" 'unknown actor "analyst-7"; allowed: manager, coder, reviewer, analyst, counter-analyst, librarian, designer' "$out"
+out=$(AGENTBOARD_DB="$canon_db" AGENTBOARD_ACTOR=analyst-7 "$B" add "bad env actor" 2>&1); code=$?
+check "non-canonical env actor exit" "1" "$code"
+has "non-canonical env actor diagnostic" 'unknown actor "analyst-7"; allowed: manager, coder, reviewer, analyst, counter-analyst, librarian, designer' "$out"
+out=$(AGENTBOARD_DB="$canon_db" "$B" --actor manager add "bad assignee" --assignee analyst-7 --new-actor 2>&1); code=$?
+check "non-canonical --assignee exit" "1" "$code"
+has "non-canonical --assignee diagnostic" 'unknown actor "analyst-7"; allowed: manager, coder, reviewer, analyst, counter-analyst, librarian, designer' "$out"
+out=$(AGENTBOARD_DB="$canon_db" "$B" ls 2>&1); code=$?
+check "read-only ls without actor exit" "0" "$code"
+rm -rf "$canon_db"
 
 echo "$pass/$n passed (cli, lmdb)"
 [ "$fail" -eq 0 ]

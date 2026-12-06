@@ -67,8 +67,10 @@ invocations.
 
 ## Actor
 
-Task mutations are attributed to a name: `--actor` or `$AGENTBOARD_ACTOR`. A
-missing or empty name is a refusal that says how to fix it. Registry deletion
+Task mutations are attributed to a canonical seat key (`--actor` or
+`$AGENTBOARD_ACTOR`): `manager`, `coder`, `reviewer`, `analyst`,
+`counter-analyst`, `librarian`, or `designer`. Any other actor name is refused.
+A missing or empty name is a refusal that says how to fix it. Registry deletion
 does not need an actor. Names are board addresses on a trusted team, not authentication.
 
 A name joins the roster on its first accepted mutation, either as the caller or as
