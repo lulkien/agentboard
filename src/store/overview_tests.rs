@@ -91,27 +91,18 @@ fn overview_groups_lanes_attention_and_seats_with_caps() {
     let board = board(&scratch);
     let a = project(&board, "a");
     let b = project(&board, "b");
-    let late = add(
-        &board,
-        "late",
-        Status::Blocked,
-        10,
-        Some("zoe"),
-        None,
-        a,
-        30,
-    );
+    let late = add(&board, "late", Status::Blocked, 2, Some("zoe"), None, a, 30);
     let early = add(
         &board,
         "early",
         Status::Blocked,
-        -1,
+        1,
         Some("amy"),
         None,
         a,
         10,
     );
-    let todo = add(&board, "todo", Status::Todo, 5, Some("amy"), None, a, 5);
+    let todo = add(&board, "todo", Status::Todo, 2, Some("amy"), None, a, 5);
     let review = add(
         &board,
         "review",
@@ -127,7 +118,7 @@ fn overview_groups_lanes_attention_and_seats_with_caps() {
         &board,
         "foreign",
         Status::Blocked,
-        -10,
+        0,
         Some("amy"),
         None,
         b,
@@ -277,7 +268,7 @@ fn epics_read_model_matches_brief_and_counts_one_task_walk() {
             &board,
             "child",
             status,
-            5 - i as i32,
+            (5 - i as i32).clamp(0, 3),
             status.requires_assignee().then_some("manager"),
             Some(epic_a),
             p1,

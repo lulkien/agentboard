@@ -18,7 +18,7 @@ pub const MAX_TEXT_CHARS: usize = 32_768;
 pub const MAX_REPORT_CHARS: usize = 262_144;
 pub const STANDALONE_PROJECT_ID: u64 = 0;
 pub const STANDALONE_PROJECT_NAME: &str = "standalone";
-pub const DEFAULT_PRIORITY: i32 = 100;
+pub const DEFAULT_PRIORITY: i32 = 2;
 
 /// Task priority level. Stored on `Task` as an `i32` for backward compatibility.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -32,11 +32,14 @@ pub enum Priority {
 impl Priority {
     pub fn parse(value: &str) -> Result<Self, Error> {
         match value {
-            "P0" => Ok(Self::P0),
-            "P1" => Ok(Self::P1),
-            "P2" => Ok(Self::P2),
-            "P3" => Ok(Self::P3),
-            _ => Err(Error::UnknownPriority(value.to_owned())),
+            "0" | "P0" => Ok(Self::P0),
+            "1" | "P1" => Ok(Self::P1),
+            "2" | "P2" => Ok(Self::P2),
+            "3" | "P3" => Ok(Self::P3),
+            _ => match value.parse::<i32>() {
+                Ok(n) => Err(Error::InvalidPriority(n)),
+                Err(_) => Err(Error::UnknownPriority(value.to_owned())),
+            },
         }
     }
 
@@ -51,19 +54,20 @@ impl Priority {
 
     pub const fn from_stored(n: i32) -> Self {
         match n {
-            i32::MIN => Self::P0,
+            0 | i32::MIN => Self::P0,
+            1 => Self::P1,
             x if x == i32::MIN + 1 => Self::P1,
-            i32::MAX => Self::P3,
+            3 | i32::MAX => Self::P3,
             _ => Self::P2,
         }
     }
 
     pub const fn to_stored(self) -> i32 {
         match self {
-            Self::P0 => i32::MIN,
-            Self::P1 => i32::MIN + 1,
+            Self::P0 => 0,
+            Self::P1 => 1,
             Self::P2 => DEFAULT_PRIORITY,
-            Self::P3 => i32::MAX,
+            Self::P3 => 3,
         }
     }
 
@@ -116,6 +120,14 @@ pub struct Project {
 pub struct NewProject {
     pub project_name: String,
     pub project_path: String,
+}
+
+pub fn validate_priority(value: i32) -> Result<i32, Error> {
+    if (0..=3).contains(&value) {
+        Ok(value)
+    } else {
+        Err(Error::InvalidPriority(value))
+    }
 }
 
 pub fn validate_project(name: &str, path: &str) -> Result<(), Error> {
@@ -219,6 +231,7 @@ pub enum Error {
     },
     UnknownStatus(String),
     UnknownPriority(String),
+    InvalidPriority(i32),
     EmptyReport,
     SelfParent,
     MissingAssignee(Status),
@@ -268,8 +281,15 @@ impl std::fmt::Display for Error {
             }
             Self::UnknownStatus(value) => write!(f, "unknown task status: {value:?}"),
             Self::UnknownPriority(value) => {
-                write!(f, "unknown priority {value:?}; expected P0, P1, P2, P3")
+                write!(
+                    f,
+                    "unknown priority {value:?}; expected 0..3 or P0, P1, P2, P3"
+                )
             }
+            Self::InvalidPriority(value) => write!(
+                f,
+                "priority {value} out of range 0..3; expected 0..3 (P0, P1, P2, P3)"
+            ),
             Self::EmptyReport => f.write_str("report body must be nonempty when appending"),
             Self::UnknownEventKind(value) => write!(f, "unknown event kind: {value:?}"),
             Self::SelfParent => f.write_str("task cannot be its own parent"),
@@ -390,6 +410,7 @@ pub struct NewTask {
 impl Task {
     pub fn new(id: u64, actor: &str, input: NewTask, now_ms: i64) -> Result<Self, Error> {
         validate_actor(actor)?;
+        validate_priority(input.priority)?;
         check_len("description", &input.description, MAX_TEXT_CHARS)?;
         check_len("goal", &input.goal, MAX_TEXT_CHARS)?;
         let project_id = input.project_id.ok_or(Error::MissingProject)?;
@@ -499,6 +520,9 @@ impl Task {
         now_ms: i64,
     ) -> Result<Applied, Error> {
         validate_actor(actor)?;
+        if let Some(priority) = patch.priority {
+            validate_priority(priority)?;
+        }
         if expected_revision != self.revision {
             return Err(Error::StaleRevision {
                 expected: expected_revision,
@@ -726,7 +750,7 @@ mod tests {
             description: "".into(),
             goal: "exactly one winner".into(),
             status: Status::Todo,
-            priority: 100,
+            priority: DEFAULT_PRIORITY,
             assignee: None,
             parent_id: None,
             project_id: Some(0),
@@ -1404,20 +1428,56 @@ mod tests {
     }
 
     #[test]
-    fn display_limits_and_priority_extremes_are_accepted() {
+    fn display_limits_and_priority_range_are_accepted() {
         let mut input = draft();
         input.title = "界".repeat(MAX_TITLE_CHARS);
-        input.priority = i32::MIN;
+        input.priority = 0;
         let task = Task::new(1, &"界".repeat(MAX_ACTOR_CHARS), input, 0).unwrap();
         assert_eq!(task.title.chars().count(), MAX_TITLE_CHARS);
         assert_eq!(task.reporter.chars().count(), MAX_ACTOR_CHARS);
-        assert_eq!(task.priority, i32::MIN);
+        assert_eq!(task.priority, 0);
         let mut input = draft();
-        input.priority = i32::MAX;
-        assert_eq!(
-            Task::new(2, "manager", input, 0).unwrap().priority,
-            i32::MAX
-        );
+        input.priority = 3;
+        assert_eq!(Task::new(2, "manager", input, 0).unwrap().priority, 3);
+        let task = Task::new(3, "manager", draft(), 0).unwrap();
+        for (value, expected) in [(0, 0), (3, 3)] {
+            let applied = task
+                .apply(
+                    "manager",
+                    1,
+                    &TaskPatch {
+                        priority: Some(value),
+                        ..TaskPatch::default()
+                    },
+                    false,
+                    None,
+                    1,
+                )
+                .unwrap();
+            assert_eq!(applied.task.priority, expected);
+        }
+        for value in [-1, 4, i32::MIN, i32::MAX] {
+            let mut input = draft();
+            input.priority = value;
+            assert_eq!(
+                Task::new(4, "manager", input, 0),
+                Err(Error::InvalidPriority(value))
+            );
+            assert_eq!(
+                task.apply(
+                    "manager",
+                    1,
+                    &TaskPatch {
+                        priority: Some(value),
+                        ..TaskPatch::default()
+                    },
+                    false,
+                    None,
+                    1
+                ),
+                Err(Error::InvalidPriority(value))
+            );
+        }
     }
 
     #[test]
@@ -1592,14 +1652,37 @@ mod tests {
         assert_eq!(Priority::parse("P1"), Ok(Priority::P1));
         assert_eq!(Priority::parse("P2"), Ok(Priority::P2));
         assert_eq!(Priority::parse("P3"), Ok(Priority::P3));
-        for bad in ["P4", "p0", "urgent", "5", "-3", ""] {
+        for value in 0..=3 {
+            let label = format!("{value}");
+            let named = format!("P{value}");
+            assert_eq!(Priority::parse(&label).unwrap().to_stored(), value);
+            assert_eq!(Priority::parse(&named).unwrap().to_stored(), value);
+        }
+        for bad in ["p0", "urgent", "", "2147483648"] {
             let err = Priority::parse(bad).unwrap_err();
             assert_eq!(err, Error::UnknownPriority(bad.into()));
-            assert!(err.to_string().contains("P0, P1, P2, P3"));
+            assert!(err.to_string().contains("0..3 or P0, P1, P2, P3"));
         }
+        for bad in ["-1", "4", "5", "-3"] {
+            let expected = bad
+                .parse::<i32>()
+                .map(Error::InvalidPriority)
+                .unwrap_or_else(|_| Error::UnknownPriority(bad.into()));
+            assert_eq!(Priority::parse(bad), Err(expected));
+            assert!(
+                Priority::parse(bad)
+                    .unwrap_err()
+                    .to_string()
+                    .contains("out of range 0..3")
+            );
+        }
+        assert_eq!(Priority::from_stored(0), Priority::P0);
+        assert_eq!(Priority::from_stored(1), Priority::P1);
+        assert_eq!(Priority::from_stored(2), Priority::P2);
+        assert_eq!(Priority::from_stored(3), Priority::P3);
         assert_eq!(Priority::from_stored(i32::MIN), Priority::P0);
         assert_eq!(Priority::from_stored(i32::MIN + 1), Priority::P1);
-        for legacy in [-7, -1, 0, 1, 8, 12, 100] {
+        for legacy in [-7, -1, 8, 12, 100] {
             assert_eq!(Priority::from_stored(legacy), Priority::P2);
         }
         assert_eq!(Priority::from_stored(i32::MAX), Priority::P3);

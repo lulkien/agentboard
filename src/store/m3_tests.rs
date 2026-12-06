@@ -209,7 +209,7 @@ fn claim_walks_the_index_and_skips_foreign_rows() {
     let held = board
         .add(
             "manager",
-            draft("held by alice", Status::Todo, -10, Some("alice")),
+            draft("held by alice", Status::Todo, 0, Some("alice")),
             true,
             0,
         )
@@ -427,7 +427,7 @@ fn holder_releases_a_row_to_todo_in_one_write() {
     let task = board
         .add(
             "manager",
-            draft("work", Status::Todo, 5, Some("alice")),
+            draft("work", Status::Todo, 2, Some("alice")),
             true,
             0,
         )
@@ -500,7 +500,7 @@ fn foreign_release_without_force_refuses_and_changes_nothing() {
     let task = board
         .add(
             "manager",
-            draft("work", Status::Todo, 5, Some("alice")),
+            draft("work", Status::Todo, 2, Some("alice")),
             true,
             0,
         )
@@ -535,7 +535,7 @@ fn forced_release_records_the_reason() {
     let task = board
         .add(
             "manager",
-            draft("work", Status::Todo, 5, Some("alice")),
+            draft("work", Status::Todo, 2, Some("alice")),
             true,
             0,
         )
@@ -602,7 +602,7 @@ fn blocked_row_with_a_holder_releases_to_todo() {
     let task = board
         .add(
             "manager",
-            draft("stuck", Status::Blocked, 5, Some("alice")),
+            draft("stuck", Status::Blocked, 2, Some("alice")),
             true,
             0,
         )
@@ -638,14 +638,14 @@ fn terminal_and_holderless_rows_refuse_a_release_without_writing() {
     let closed = board
         .add(
             "manager",
-            draft("closed", Status::Done, 5, Some("manager")),
+            draft("closed", Status::Done, 2, Some("manager")),
             false,
             0,
         )
         .unwrap()
         .task;
     let free = board
-        .add("manager", draft("free", Status::Todo, 4, None), false, 1)
+        .add("manager", draft("free", Status::Todo, 2, None), false, 1)
         .unwrap()
         .task;
     let before_meta = board.metadata().unwrap();
@@ -744,18 +744,18 @@ fn list_filters_pages_and_brief_counts() {
     let low = board
         .add(
             "manager",
-            draft("low", Status::Todo, -5, Some("alice")),
+            draft("low", Status::Todo, 0, Some("alice")),
             true,
             0,
         )
         .unwrap()
         .task;
     let middle = board
-        .add("manager", draft("middle", Status::Todo, 0, None), false, 1)
+        .add("manager", draft("middle", Status::Todo, 1, None), false, 1)
         .unwrap()
         .task;
     let closed = board
-        .add("manager", draft("closed", Status::Done, -9, None), false, 2)
+        .add("manager", draft("closed", Status::Done, 0, None), false, 2)
         .unwrap()
         .task;
     let review = board
@@ -768,7 +768,7 @@ fn list_filters_pages_and_brief_counts() {
         .unwrap()
         .task;
     let child = board
-        .add("manager", draft("child", Status::Todo, 1, None), false, 4)
+        .add("manager", draft("child", Status::Todo, 0, None), false, 4)
         .unwrap()
         .task;
     let parent = TaskPatch {
@@ -795,7 +795,7 @@ fn list_filters_pages_and_brief_counts() {
     assert_eq!(open.total, 4);
     assert_eq!(
         open.tasks.iter().map(|task| task.id).collect::<Vec<_>>(),
-        vec![low.id, middle.id, review.id, child.id]
+        vec![low.id, review.id, child.id, middle.id]
     );
     filter.include_terminal = true;
     filter.limit = 2;
@@ -804,7 +804,7 @@ fn list_filters_pages_and_brief_counts() {
     assert_eq!(page.total, 5);
     assert_eq!(
         page.tasks.iter().map(|task| task.id).collect::<Vec<_>>(),
-        vec![low.id, middle.id]
+        vec![closed.id, review.id]
     );
     assert!(page.more);
     filter.offset = 0;
@@ -897,7 +897,7 @@ fn epic_rollup_is_direct_unpaged_and_read_only() {
     let scratch = Scratch::new();
     let board = Board::open_with_options(scratch.path(), options()).unwrap();
     let root = board
-        .add("manager", draft("root", Status::Todo, 10, None), false, 0)
+        .add("manager", draft("root", Status::Todo, 2, None), false, 0)
         .unwrap()
         .task;
     let mut children = Vec::new();
@@ -1516,7 +1516,7 @@ fn feed_pages_without_gaps_and_keeps_recipient_history() {
         board
             .add(
                 "manager",
-                draft(&format!("task {index}"), Status::Todo, index, None),
+                draft(&format!("task {index}"), Status::Todo, index % 3, None),
                 false,
                 index as i64,
             )
@@ -1848,7 +1848,7 @@ fn eight_processes_claim_each_task_exactly_once() {
         board
             .add(
                 "manager",
-                draft(&format!("task {index}"), Status::Todo, index, None),
+                draft(&format!("task {index}"), Status::Todo, index % 3, None),
                 false,
                 index as i64,
             )
@@ -1965,7 +1965,7 @@ fn claim_latency_over_one_thousand_tasks() {
         board
             .add(
                 "manager",
-                draft(&format!("task {index}"), Status::Todo, index, None),
+                draft(&format!("task {index}"), Status::Todo, index % 3, None),
                 false,
                 index as i64,
             )
@@ -2162,7 +2162,7 @@ fn filtered_feed_without_a_cursor_returns_the_newest_match() {
         board
             .add(
                 "manager",
-                draft(&format!("filler {index}"), Status::Todo, index, None),
+                draft(&format!("filler {index}"), Status::Todo, index % 4, None),
                 false,
                 index as i64 + 2,
             )
@@ -2208,7 +2208,7 @@ fn task_filtered_feed_walks_only_that_tasks_event_index() {
         board
             .add(
                 "manager",
-                draft(&format!("unrelated {index}"), Status::Todo, index, None),
+                draft(&format!("unrelated {index}"), Status::Todo, index % 4, None),
                 false,
                 index as i64 + 3,
             )

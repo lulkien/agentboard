@@ -151,7 +151,7 @@ fn draft(assignee: Option<&str>) -> NewTask {
         description: "Issue context".into(),
         goal: "One reviewed result".into(),
         status: Status::Todo,
-        priority: 10,
+        priority: 2,
         assignee: assignee.map(str::to_owned),
         parent_id: None,
         project_id: Some(0),
@@ -1387,7 +1387,7 @@ fn release_with_field_change_is_refused_before_writing() {
         .unwrap()
         .task;
     let patch = TaskPatch {
-        priority: Some(5),
+        priority: Some(1),
         ..TaskPatch::default()
     };
     let error = board
@@ -1878,11 +1878,11 @@ fn indexed_claim_probe_skips_foreign_assignee_and_preserves_order() {
     let scratch = Scratch::new();
     let board = Board::open_with_options(scratch.path(), options()).unwrap();
     let mut alice = draft(Some("alice"));
-    alice.priority = -10;
+    alice.priority = 0;
     board.add("manager", alice, true, 0).unwrap();
     assert_eq!(board.next_claimable_id("bob").unwrap(), None);
     let mut bob = draft(Some("bob"));
-    bob.priority = -5;
+    bob.priority = 1;
     board.add("manager", bob, true, 1).unwrap();
     board.add("manager", draft(None), false, 2).unwrap();
     assert_eq!(board.next_claimable_id("alice").unwrap(), Some(1));
@@ -1963,5 +1963,120 @@ fn report_handoff_lands_in_one_revision_with_a_lean_event_marker() {
     assert_eq!(
         second.event.payload["reports"]["coder_report"]["new_chars"],
         second.task.coder_report.chars().count()
+    );
+}
+
+#[test]
+fn add_and_update_accept_only_priorities_zero_through_three() {
+    let scratch = Scratch::new();
+    let board = Board::open_with_options(scratch.path(), options()).unwrap();
+    for priority in [0, 3] {
+        let mut input = draft(None);
+        input.title = format!("stored {priority}");
+        input.priority = priority;
+        assert_eq!(
+            board
+                .add("manager", input, false, priority as i64)
+                .unwrap()
+                .task
+                .priority,
+            priority
+        );
+    }
+    for priority in [-1, 4] {
+        let mut input = draft(None);
+        input.priority = priority;
+        let error = board.add("manager", input, false, 0).unwrap_err();
+        assert!(error.is_refusal(), "{error}");
+        assert!(error.to_string().contains("0..3"), "{error}");
+    }
+    let to_zero = TaskPatch {
+        priority: Some(0),
+        ..TaskPatch::default()
+    };
+    board
+        .update(UpdateInput {
+            id: 2,
+            actor: "manager",
+            expected_revision: 1,
+            patch: &to_zero,
+            release: false,
+            force: false,
+            force_reason: None,
+            new_actor: false,
+            comment: None,
+            now_ms: 2,
+        })
+        .unwrap();
+    let task = board.get(2).unwrap().unwrap();
+    for priority in [3, 0] {
+        let revision = board.get(task.id).unwrap().unwrap().revision;
+        let patch = TaskPatch {
+            priority: Some(priority),
+            ..TaskPatch::default()
+        };
+        let updated = board
+            .update(UpdateInput {
+                id: task.id,
+                actor: "manager",
+                expected_revision: revision,
+                patch: &patch,
+                release: false,
+                force: false,
+                force_reason: None,
+                new_actor: false,
+                comment: None,
+                now_ms: 2,
+            })
+            .unwrap();
+        assert_eq!(updated.task.priority, priority);
+    }
+    for priority in [-1, 4] {
+        let revision = board.get(task.id).unwrap().unwrap().revision;
+        let patch = TaskPatch {
+            priority: Some(priority),
+            ..TaskPatch::default()
+        };
+        let error = board
+            .update(UpdateInput {
+                id: task.id,
+                actor: "manager",
+                expected_revision: revision,
+                patch: &patch,
+                release: false,
+                force: false,
+                force_reason: None,
+                new_actor: false,
+                comment: None,
+                now_ms: 3,
+            })
+            .unwrap_err();
+        assert!(error.is_refusal(), "{error}");
+        assert!(error.to_string().contains("0..3"), "{error}");
+    }
+}
+
+#[test]
+fn legacy_raw_priority_rows_remain_readable_without_rewrite() {
+    let scratch = Scratch::new();
+    let board = Board::open_with_options(scratch.path(), options()).unwrap();
+    let added = board.add("manager", draft(None), false, 1).unwrap();
+    let mut legacy = added.task;
+    legacy.priority = i32::MIN;
+    let mut txn = board.env.write_txn().unwrap();
+    board
+        .tasks
+        .put(
+            &mut txn,
+            &super::keys::task(legacy.id),
+            &serde_json::to_vec(&legacy).unwrap(),
+        )
+        .unwrap();
+    txn.commit().unwrap();
+    let read = board.get(legacy.id).unwrap().unwrap();
+    assert_eq!(read.priority, i32::MIN);
+    assert_eq!(
+        crate::domain::Priority::from_stored(read.priority),
+        crate::domain::Priority::P0
     );
 }

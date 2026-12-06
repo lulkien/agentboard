@@ -552,11 +552,36 @@ def main():
             has("planning prints its own name", "planning", body)
             is_error, body = releases.call("task_update", {"id": 2, "if_revision": 1, "status": "review", "force": True, "reason": "test legacy input"})
             has("legacy review input prints reviewing", "reviewing", body)
-            for bad_prio in ["P4", "urgent", "5", 5]:
+            for bad_prio in ["P4", "urgent", "5", 5, "-1", -1, 4, "4"]:
                 reply = releases.send("tools/call", {"name": "task_add", "arguments": {"title": "bad prio", "priority": bad_prio}})
                 check(f"invalid priority {bad_prio!r} code", -32602, reply.get("error", {}).get("code"))
-                has(f"invalid priority {bad_prio!r} names P0..P3", "P0, P1, P2, P3", reply.get("error", {}).get("message", ""))
+                if isinstance(bad_prio, str) and bad_prio in {"P4", "urgent", "5"}:
+                    has(f"invalid priority {bad_prio!r} names P0..P3", "P0, P1, P2, P3", reply.get("error", {}).get("message", ""))
+                else:
+                    has(f"invalid priority {bad_prio!r} names 0..3", "0..3", reply.get("error", {}).get("message", ""))
+            for value, label in [(0, "P0"), (3, "P3"), ("0", "P0"), ("3", "P3")]:
+                is_error, body = releases.call("task_add", {"title": f"priority {value}", "priority": value})
+                check(f"priority {value!r} accepted", False, is_error)
+                has(f"priority {value!r} renders {label}", f"prio {label}", body)
             print("task_update release: todo record, -32602 held and holder-less refusals")
+
+        with Server(os.path.join(scratch, "priority-range"), "manager") as prios:
+            prios.start()
+            is_error, body = prios.call("task_add", {"title": "range target"})
+            check("priority range target added", False, is_error)
+            for value in [-1, 4, "-1", "4"]:
+                reply = prios.send(
+                    "tools/call",
+                    {"name": "task_update", "arguments": {"id": 1, "if_revision": 1, "priority": value}},
+                )
+                check(f"task_update priority {value!r} code", -32602, reply.get("error", {}).get("code"))
+                has(f"task_update priority {value!r} names 0..3", "0..3", reply.get("error", {}).get("message", ""))
+            revision = 1
+            for value, label in [(3, "P3"), (0, "P0"), ("3", "P3"), ("0", "P0")]:
+                is_error, body = prios.call("task_update", {"id": 1, "if_revision": revision, "priority": value})
+                check(f"task_update priority {value!r} accepted", False, is_error)
+                has(f"task_update priority {value!r} renders {label}", f"prio {label}", body)
+                revision += 1
 
         fault_env = {"AGENTBOARD_MAP_SIZE_MB": "1"}
         with Server(os.path.join(scratch, "typed-errors"), "manager", extra_env=fault_env) as faults:

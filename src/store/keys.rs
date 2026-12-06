@@ -49,25 +49,27 @@ pub fn assignee(task: &Task) -> Option<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::{NewTask, Task};
+    use crate::domain::Task;
 
     fn task(id: u64, status: Status, priority: i32, assignee: Option<&str>) -> Task {
-        Task::new(
+        Task {
             id,
-            "manager",
-            NewTask {
-                title: "work".into(),
-                description: String::new(),
-                goal: String::new(),
-                status,
-                priority,
-                assignee: assignee.map(str::to_owned),
-                parent_id: None,
-                project_id: Some(0),
-            },
-            0,
-        )
-        .unwrap()
+            title: "work".into(),
+            description: String::new(),
+            goal: String::new(),
+            analyst_report: String::new(),
+            coder_report: String::new(),
+            reviewer_report: String::new(),
+            status,
+            priority,
+            reporter: "manager".into(),
+            assignee: assignee.map(str::to_owned),
+            parent_id: None,
+            project_id: 0,
+            revision: 1,
+            created_at_ms: 0,
+            updated_at_ms: 0,
+        }
     }
 
     #[test]
@@ -106,19 +108,19 @@ mod tests {
         assert!(keys.windows(2).all(|pair| pair[0] < pair[1]));
         assert_eq!(keys[0][0], status_code(Status::Todo));
         assert_eq!(keys[5][0], status_code(Status::Implementing));
-        let ranks: Vec<u8> = [i32::MIN, i32::MIN + 1, -7, 0, 1, 100, i32::MAX]
+        let ranks: Vec<u8> = [i32::MIN, i32::MIN + 1, 0, 1, 2, 3, i32::MAX]
             .into_iter()
             .map(|n| crate::domain::Priority::from_stored(n).rank())
             .collect();
-        assert!(ranks.windows(2).all(|pair| pair[0] <= pair[1]));
+        assert_eq!(ranks, [0, 1, 0, 1, 2, 3, 3]);
     }
 
     #[test]
     fn assignee_index_groups_actor_then_status_and_id() {
-        let alice_1 = task(1, Status::Todo, 100, Some("alice"));
-        let alice_2 = task(2, Status::Todo, 100, Some("alice"));
-        let alice_review = task(3, Status::Reviewing, 100, Some("alice"));
-        let bob = task(1, Status::Todo, 100, Some("bob"));
+        let alice_1 = task(1, Status::Todo, 2, Some("alice"));
+        let alice_2 = task(2, Status::Todo, 2, Some("alice"));
+        let alice_review = task(3, Status::Reviewing, 2, Some("alice"));
+        let bob = task(1, Status::Todo, 2, Some("bob"));
         let keys = [
             assignee(&alice_1).unwrap(),
             assignee(&alice_2).unwrap(),
@@ -126,6 +128,6 @@ mod tests {
             assignee(&bob).unwrap(),
         ];
         assert!(keys.windows(2).all(|pair| pair[0] < pair[1]));
-        assert_eq!(assignee(&task(1, Status::Todo, 100, None)), None);
+        assert_eq!(assignee(&task(1, Status::Todo, 2, None)), None);
     }
 }

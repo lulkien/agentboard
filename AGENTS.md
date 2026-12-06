@@ -36,11 +36,11 @@ and uses scratch boards; the daemon suites start their own loopback listeners.
 | Command | Expected |
 | --- | --- |
 | `cargo fmt --check` | no output |
-| `cargo test --offline --lib` | `test result: ok. 127 passed; 0 failed; 2 ignored` |
+| `cargo test --offline --lib` | `test result: ok. 129 passed; 0 failed; 2 ignored` |
 | `cargo clippy --offline --all-targets -- -D warnings` | no warnings or errors (`Finished` is normal) |
 | `cargo build --release` | `Finished` |
-| `bash tests/cli.sh` | `478/478 passed (cli, lmdb)` |
-| `python3 tests/mcp_client.py` | `261/261 passed (mcp, lmdb)` |
+| `bash tests/cli.sh` | `492/492 passed (cli, lmdb)` |
+| `python3 tests/mcp_client.py` | `294/294 passed (mcp, lmdb)` |
 | `python3 tests/daemon.py` | `daemon: 353/353 passed (http, lmdb)` (scratch boards, loopback port 0) |
 | `bash tests/race.sh` | `ok: 8 processes claimed 24 tasks, 24 distinct, 24 claimed events` |
 | `bash tests/migrate.sh` | `migrate: 31/31 passed (scratch LMDB, stepwise)`; or `SKIP migrate: Python lmdb unavailable offline (use uv run --with lmdb)` |

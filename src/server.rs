@@ -57,6 +57,13 @@ fn parse_priority_value(value: serde_json::Value) -> Result<i32, ErrorData> {
         serde_json::Value::String(s) => domain::Priority::parse(&s)
             .map(domain::Priority::to_stored)
             .map_err(|e| err(e.to_string())),
+        serde_json::Value::Number(n) => match n.as_i64() {
+            Some(raw) if (0..=3).contains(&raw) => Ok(raw as i32),
+            Some(raw) => Err(err(domain::Error::InvalidPriority(raw as i32).to_string())),
+            None => Err(err(
+                domain::Error::UnknownPriority(n.to_string()).to_string()
+            )),
+        },
         other => Err(err(
             domain::Error::UnknownPriority(other.to_string()).to_string()
         )),
@@ -108,7 +115,7 @@ pub struct AddArgs {
     pub status: Option<String>,
     #[schemars(
         with = "Option<String>",
-        description = "P0 (drop everything, do now), P1 (really important, ASAP), P2 (after P0 and P1; default), P3 (parked, only when owner asks)"
+        description = "0/P0 (drop everything, do now), 1/P1 (really important, ASAP), 2/P2 (after P0 and P1; default), 3/P3 (parked, only when owner asks); numeric values must be 0..3"
     )]
     #[serde(default)]
     pub priority: Option<serde_json::Value>,
@@ -205,7 +212,7 @@ pub struct UpdateArgs {
     pub status: Option<String>,
     #[schemars(
         with = "Option<String>",
-        description = "P0 (drop everything, do now), P1 (really important, ASAP), P2 (after P0 and P1; default), P3 (parked, only when owner asks)"
+        description = "0/P0 (drop everything, do now), 1/P1 (really important, ASAP), 2/P2 (after P0 and P1; default), 3/P3 (parked, only when owner asks); numeric values must be 0..3"
     )]
     #[serde(default)]
     pub priority: Option<serde_json::Value>,

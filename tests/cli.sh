@@ -882,6 +882,26 @@ ls_out=$("$B" ls --status todo)
 check "P0..P3 order first" "T3" "$(printf '%s\n' "$ls_out" | sed -n '1p' | awk '{print $1}')"
 check "P0..P3 order second" "T4" "$(printf '%s\n' "$ls_out" | sed -n '2p' | awk '{print $1}')"
 check "P0..P3 order third" "T2" "$(printf '%s\n' "$ls_out" | sed -n '3p' | awk '{print $1}')"
+for bad in -1 4; do
+  out=$("$B" add "bad prio $bad" --priority "$bad" 2>&1); code=$?
+  check "out-of-range priority $bad exit" 1 "$code"
+  has "out-of-range priority $bad names 0..3" "0..3" "$out"
+done
+out=$("$B" add "numeric zero" --priority 0 2>&1); code=$?
+check "numeric priority 0 exit" 0 "$code"
+has "numeric priority 0 renders P0" "prio P0" "$out"
+out=$("$B" add "numeric three" --priority 3 2>&1); code=$?
+check "numeric priority 3 exit" 0 "$code"
+has "numeric priority 3 renders P3" "prio P3" "$out"
+out=$("$B" update 5 --if-revision 1 --priority 3 2>&1); code=$?
+check "update priority 3 exit" 0 "$code"
+has "update priority 3 renders P3" "prio P3" "$out"
+for bad in -1 4; do
+  rev=$("$B" get 5 --fields revision | sed -n 's/^revision //p')
+  out=$("$B" update 5 --if-revision "$rev" --priority "$bad" 2>&1); code=$?
+  check "update out-of-range priority $bad exit" 1 "$code"
+  has "update out-of-range priority $bad names 0..3" "0..3" "$out"
+done
 rm -rf "$prio_db"
 
 
