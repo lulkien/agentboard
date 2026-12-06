@@ -10,7 +10,7 @@ stale writes, so two agents cannot silently overwrite each other.
 | --- | --- | --- |
 | `todo` | ready, nobody working | manager (creation), or librarian (discovered issue) |
 | `planning` | the analyst or the counter-analyst is planning the row | manager (starts the analyst) |
-| `implementing` | claimed and being worked | the holder (`task_claim`), or the analyst/manager handing to the coder |
+| `implementing` | being worked | analyst uses `task_update` after the counter pass to hand to coder, or designer has claimed its design row |
 | `blocked` | cannot continue, question on the row | the holder |
 | `reviewing` | work finished, waiting on a reviewer | the coder or designer |
 | `done` | verified, evidence on the row | the reviewer, or the coder/designer when the task names no reviewer |
@@ -33,9 +33,8 @@ task-<id>-analyst-<analyst_turn>-implement-<implement_turn>
 - The working branch is the branch the repository is on when the manager files the
   row; the manager names it in the row description. A task branch is never the
   working branch.
-- `analyst_turn` counts the analyst plans on the row: `1` for the first plan, `0`
-  when the row went straight from `todo` to the coder, and one more for each return
-  to the analyst.
+- `analyst_turn` counts the passed analyst plans on the row: `1` for the first
+  passed plan, and one more for each return to the analyst. There is no zero turn.
 - `implement_turn` starts at `1` and rises by one for each reopen. The first branch
   is based on the working branch; every later branch is based on the previous
   implement branch, so it carries exactly one new commit.
@@ -129,10 +128,10 @@ this contract, not a store check.
 | `todo` to `planning` | manager, when it starts the analyst | `task_update(status="planning", assignee="analyst")` |
 | `planning` to `planning` | analyst, handing its draft or its answers to the counter-analyst | `task_update(assignee="counter-analyst")`; the status stays `planning` |
 | `planning` to `planning` | counter-analyst, after a review (`pass` or `objections`) | `task_update(assignee="analyst")`; the status stays `planning` |
-| `planning` to `implementing` | analyst, after the counter-analyst's `pass`; or manager | `task_update(status="implementing", assignee="coder")` |
+| `planning` to `implementing` | analyst, after the counter-analyst's `pass` | `task_update(status="implementing", assignee="coder")` |
 | `planning` to `todo` | analyst, after a `pass`, returning an oversized row | `task_update(status="todo", assignee="manager")` |
 | `planning` to `blocked` | counter-analyst, at the cap of 5 reviews with a Blocking objection left | comment `cap: <disagreement>`, then `task_update(status="blocked")`; the assignee stays `counter-analyst` |
-| `todo` to `implementing` | coder or designer | `task_claim` |
+| `todo` to `implementing` | designer | `task_claim` |
 | `implementing` to `reviewing` | coder or designer, or manager with `force`+`reason` | `task_update(status="reviewing", assignee="reviewer")` |
 | `implementing` to `done` | coder or designer, when no reviewer is named | `task_update(status="done")` |
 | `reviewing` to `done` | reviewer | `task_update(status="done")` |
@@ -154,12 +153,14 @@ design row and librarians remain outside implementation dispatch.
 1. Manager files one row per unit of work: `task_add` with a title, a `description`
    (context, plus the paths the seat may touch and the paths or actions it must
    not), a `goal` (the command and the output line that proves it), and an
-   assignee when the owner is known. If the evidence cannot be named yet, the row
-   does not go to the coder: it goes to the analyst (`planning`; the counter-analyst
-   then challenges the plan) or stays with the
-   manager until the goal is falsifiable.
-2. The seat claims it: `task_claim(id)`. The row now reads `implementing` and that
-   seat's name.
+   assignee when the owner is known. Every implementation row starts `planning`
+   with the analyst once its goal is falsifiable; the counter-analyst challenges
+   each plan. The manager holds a row until that goal exists.
+2. After the counter-analyst passes the plan, the analyst writes it into the
+   analyst report and hands the row to the coder as `implementing`; the coder
+   reads that report before work. A designer claims its separate design row with
+   `task_claim(id)`. A coder whose row has no analyst report comments
+   `missing analyst plan`, sets `blocked`, and stops before claim, branch or edit.
 3. The coder creates its task branch from the base the turn rules name, works on
    it, and commits once. Then it writes the coder report (branch, commit, changed
    files, evidence) and one short comment naming the branch and commit. The report

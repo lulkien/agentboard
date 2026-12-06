@@ -43,7 +43,7 @@ Never:
 Owns implementation rows.
 
 May:
-- `task_claim` its assigned or ready work
+- `task_get` its assigned implementing row and non-empty analyst report before work
 - `task_comment` the short handoff line; long progress and evidence go in its report
 - `task_update` its own row: status, fields, the coder report, and the handoff to review
 - create and switch its task branch, and commit once on that branch
@@ -56,6 +56,8 @@ May:
 
 Never:
 - write to another actor's row without `force`+`reason`
+- claim or work an implementation row without a passed analyst report; comment
+  and block a missing-plan row before branch or edit
 - close its own row when the task names a reviewer
 - push, merge into the working branch, or switch to another task's branch
 - open `implement-4`; the cap returns the row to the analyst

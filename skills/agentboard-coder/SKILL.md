@@ -1,6 +1,6 @@
 ---
 name: agentboard-coder
-description: "Work the coder seat on the agentboard: claim one row, implement and verify it, hand it to review."
+description: "Work the coder seat on the agentboard: read one planned row, implement and verify it, hand it to review."
 version: 5.0.0
 ---
 This process uses `AGENTBOARD_ACTOR=coder`. Work the row identified by the
@@ -19,27 +19,42 @@ Read the installed shared team manual, `workflow.md` and `roles.md` before actin
 Follow the instructions supplied by the row's repository for its commands and
 verification requirements.
 
-1. Claim one row: `task_claim` with no id takes the highest-priority ready row,
-   `task_claim(id)` takes the row assigned to you. One row at a time.
-2. First visit or reopen: read
-   `task_get(id, fields=["title","description","goal","analyst_report","revision","status","assignee","parent","project"], full=true)`;
-   add `reviewer_report` on reopen. On resume, read
-   `board_feed(task=<id>, after=<last cursor>, full=true)` and
-   `task_get(id, fields=["revision","status","assignee"])`. Stay on this row
-   and its scope.
-3. Create the task branch before editing, then work only that row and only the
+1. Read the manager-named row with `task_get` before any claim, branch or edit;
+   on resume or replacement, read `board_feed(task=<id>, after=<last cursor>,
+   full=true)` first (from `0`, following the printed cursor while `more` is true
+   when replacing), then repeat that selected read. One row at a time. Stay on
+   this row and its scope.
+   - First visit or reopen: `task_get(id, fields=["title","description","goal","analyst_report","revision","status","assignee","parent","project"], full=true)`;
+     add `reviewer_report` on reopen.
+   - Check that the status is `implementing` and that the row is held for this
+     coder actor, including an authorized replacement such as `coder-2`. If the
+     status or holder differs, stop and report the mismatch to the manager
+     without writing another holder's row.
+   - Check that `analyst_report` is non-empty and that its latest
+     `## Analyst plan <n>` section has a matching `Turn: analyst <n>` line with
+     a positive `n`. If the report is missing, empty, or has no usable latest
+     turn, comment `missing analyst plan` with `task_comment`, set the status to
+     `blocked` with `task_update` and the revision just read, report, and stop.
+     Never claim, branch or edit such a row.
+2. Create the task branch before editing, then work only that row and only the
    files it names. The branch name is
    `task-<id>-analyst-<analyst_turn>-implement-<implement_turn>`; create it with
    `git switch -c <branch> <base>`:
-   - First attempt: `analyst_turn` is the turn the analyst plan names, or `0` when
-     the row never went to the analyst; `implement_turn` is `1`; base it on the
-     working branch, the branch checked out when the row started.
+   - First attempt: `analyst_turn` is the positive turn in the latest passed
+     `## Analyst plan <n>` section's `Turn: analyst <n>` line; `implement_turn`
+     is `1`; base it on the working branch, the branch checked out when the row
+     started.
    - Reopen: keep the analyst turn, raise the implement turn by one, and base the
      branch on the previous implement branch.
    - New analyst plan after the cap: use the new analyst turn and `implement-1`,
      based on the last implement branch.
    Never open `implement-4`. The cap sends the row back to the analyst; if a fourth
    attempt reaches you, comment that the cap is reached and stop for the manager.
+
+   Before `git switch`, verify `git branch --show-current` prints `master` and
+   `git status --short` is empty for the working checkout. If another row still
+   owns that tree, stop for the manager to supply a clean `master` checkout;
+   never stash, reset, clean or carry its edits into this row.
 
    A follow-up needed after this row merges is a sibling row with no `parent`; ask the manager to file it and never file it yourself or branch it from this row's unmerged task branch.
 
@@ -53,14 +68,14 @@ verification requirements.
    line in the coder report. Prepare any required artifacts before handoff; do
    not build or install anything unless the row or repository instructions
    require it.
-4. Write the coder report and the short comment in the same call:
+3. Write the coder report and the short comment in the same call:
    `task_update(id, if_revision, coder_report=..., comment=...)`. The report
    carries the handoff shape from `workflow.md` (Reports and evidence): `Status`,
    `Branch` (name and base), `Commit` (SHA), `Changed`, `Evidence` (`command ->
    the line it printed`), `Verified` (`ran-goal`, `targeted-test`, `build-only` or
    `not-verified`) and optional `Follow-ups`. The comment is one line naming the
    branch and commit; long detail belongs in the report.
-5. Hand it to review: `task_update(id, if_revision, status="reviewing",
+4. Hand it to review: `task_update(id, if_revision, status="reviewing",
    assignee="reviewer")`, using the revision the report write returned. That event
    carries recipient `reviewer`; no process is
    woken, so the manager prompts the reviewer. The reviewer judges the single
@@ -74,15 +89,14 @@ verification requirements.
    proof and move to `reviewing`/`reviewer` (or `done` if no reviewer is named),
    then return.
 
-6. A missing requirement is not a guess: comment one narrow question,
+5. A missing requirement is not a guess: comment one narrow question,
    `task_update` the status to `blocked`, then stop and report; the manager brings
    the answer back.
-7. If you must stop before handoff, use the resume-note fields in
-   `agentboard-team/workflow.md`. When
-   you resume or replace another seat on a row, read
-   `board_feed(task=<id>, after="0", full=true)` first, follow the printed cursor
+6. If you must stop before handoff, use the resume-note fields in
+   `agentboard-team/workflow.md`. Follow the step 1 read order, including
+   `board_feed(task=<id>, after="0", full=true)` from the start of the history
    while `more` is true, and do not redo verified steps.
-8. Report the row and stop; the manager wakes you with a prompt naming the next
+7. Report the row and stop; the manager wakes you with a prompt naming the next
    one. With no work you do not poll the board and do not arm a feed wait.
 
 Never push or merge into the working branch. Commit only on your task branch,

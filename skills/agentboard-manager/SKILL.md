@@ -72,10 +72,10 @@ seat is a named terminal and `hc send` waits for the program to pause.
    (context, the working branch, the paths the seat may touch and the paths or
    actions it must not), `goal` (the command and the output line that proves it),
    and `assignee` when the owner is known. File a row only when you can hand it to
-   a seat. If the evidence cannot be named yet, do not hand the row to the coder:
-   assign the analyst (`planning`) or keep it yourself until the goal is
-   falsifiable. Every analyst plan and split plan is challenged by the counter-analyst
-   before it reaches the coder or you; there is no size threshold and no opt-out.
+   a seat. Keep a row until its goal is falsifiable; then file every implementation
+   row as `planning` with the analyst, including children. Every analyst plan and
+   split plan is challenged by the counter-analyst before the analyst hands it to
+   the coder or you; there is no size threshold and no opt-out.
 
    When the analyst returns a row as `todo` with `manager` as assignee and a split
    plan in the analyst report, file the children instead of implementing it:
@@ -85,14 +85,17 @@ seat is a named terminal and `hc send` waits for the program to pause.
      to a coder.
    - close the umbrella only when `task_epic` shows every direct child terminal;
      the board refuses earlier with `epic T<id> has N open children`.
-   - hand each child out on its own; its goal decides whether it starts with the
-     analyst or the coder.
+   - hand each child out on its own; every implementation child starts `planning`
+     with the analyst, while a separate design row can start with designer.
    Before you hand out a row the human names, `task_get` it. If it is `done` or
    `canceled`:
-   - Same objective: reopen and assign in one write,
-     `task_update(id, if_revision, status="todo", assignee=<seat>, comment=<the
-     human's request>)`. The seat's `task_claim` then starts it. The board refuses
-     an assignee change that leaves the row closed (`cannot change assignee`).
+   - Same objective: reopen and assign in one write with
+     `task_update(id, if_revision, status=<stage>, assignee=<seat>, comment=<the
+     human's request>)`. For implementation, reopen as `planning` with `analyst`
+     and require a passed plan before coder dispatch; for a separate design row,
+     reopen as `todo` with `designer` and the designer's `task_claim` starts it.
+     The board refuses an assignee change that leaves the row closed
+     (`cannot change assignee`).
    - Different work: file a new row and name the old one in its description.
    - Unclear which: ask the human before writing anything.
    - `canceled`: revive it only when the human explicitly asks.
@@ -105,8 +108,10 @@ seat is a named terminal and `hc send` waits for the program to pause.
    it never schedules, dispatches or wakes anyone. A seat does its row, reports it
    and stops rather than polling, so every wake after that is yours to give: when a
    seat reports, prompt the seat that holds the next row by name: herdr
-   `herdr agent prompt coder 'claim your assigned row, report, stop'`; hc
-   `hc send coder 'claim your assigned row, report, stop'`.
+   `herdr agent prompt <holder> '/agentboard-<seat> T<id>'`; hc
+   `hc send <holder> '/agentboard-<seat> T<id>'`. Read the row first and prompt
+   the holder it names; an implementation row reaches `coder` only after the
+   counter-analyst passes the analyst report, and a design row goes to `designer`.
 
    A worker stays alive across handoffs and reopens of the same row, and stops
    only when that row reaches `done` or `canceled`; a turn ending is not a reason
@@ -136,8 +141,8 @@ seat is a named terminal and `hc send` waits for the program to pause.
      --force`: exit 9 means the seat is blocked and a person must decide.
    - Watch act-points, not the row's current state. While a coder holds a row,
      watch `done,reviewing,blocked`: `reviewing` is the hand-off and the cue to prompt
-     the reviewer. Including `implementing` here matches the coder's claim, so the
-     watch fires immediately and tells you nothing new.
+     the reviewer. Including `implementing` here matches the existing analyst handoff,
+     so the watch fires immediately and tells you nothing new.
    - While the analyst stage runs (`planning`), the row alternates between the
      analyst and the counter-analyst with the status unchanged, then the analyst's
      hand to the coder moves it to `implementing` with the coder as assignee. Arm
@@ -158,8 +163,9 @@ seat is a named terminal and `hc send` waits for the program to pause.
    - Re-arm every analyst-stage wait with `--after CURSOR`, the `cursor` line the
      previous wait printed, so a handoff that landed between two waits is not lost.
    - Stage the set by phase. Once you have prompted the reviewer, add
-     `implementing` to `done,reviewing,blocked`: the coder has already claimed, so
-     `implementing` now means a reopen that needs the coder prompted again.
+     `implementing` to `done,reviewing,blocked`: `implementing` was set by the
+     analyst handoff, so a later `implementing` event is a reviewer reopen that
+     needs the coder prompted again.
    - Keep one watcher per row. Kill the old arm before arming a new one, because
      two watchers wake you twice for one event. In hc, remove a finished arm with
      `hc rm watch-<id>` (`hc kill` on it answers exit 11 `finished`), and a live one
