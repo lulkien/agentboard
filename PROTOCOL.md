@@ -269,11 +269,15 @@ then `cursor <cursor>`, then `more true` and/or `older true` when applicable.
   `feed cursor belongs to a different board`.
 - With no cursor, the page is the newest page *of matching events*, and `older` says
   whether more matching events sit before it.
-- `wait` (seconds, clamped to 300) blocks until a matching event is written after the
+- `wait` (seconds, clamped to 1800) blocks until a matching event is written after the
   read starts, or the timeout expires. With no cursor it starts *now*: existing history
   is not replayed, so an empty page is the normal first answer. The answer is always a
   normal page with a valid cursor, and a waiter holds no read transaction while it
-  sleeps.
+  sleeps. Both the command-line wait timeout and this feed option take values in the
+  inclusive range 1..=1800 seconds; the command-line timeout is 300 s unless set
+  explicitly. A longer block is built from successive waits of 300, 600, 1200 and
+  1800 s, with 1800 s as the ceiling. A match or a fresh stream restarts the sequence
+  at 300 s, and each next wait carries the cursor returned by the preceding one.
 - `full: true` prints event bodies untruncated.
 
 ### board_brief
