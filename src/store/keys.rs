@@ -106,6 +106,11 @@ mod tests {
         assert!(keys.windows(2).all(|pair| pair[0] < pair[1]));
         assert_eq!(keys[0][0], status_code(Status::Todo));
         assert_eq!(keys[5][0], status_code(Status::Implementing));
+        let ranks: Vec<u8> = [i32::MIN, i32::MIN + 1, -7, 0, 1, 100, i32::MAX]
+            .into_iter()
+            .map(|n| crate::domain::Priority::from_stored(n).rank())
+            .collect();
+        assert!(ranks.windows(2).all(|pair| pair[0] <= pair[1]));
     }
 
     #[test]

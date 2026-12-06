@@ -52,6 +52,17 @@ fn err(message: String) -> ErrorData {
     ErrorData::invalid_params(message, None)
 }
 
+fn parse_priority_value(value: serde_json::Value) -> Result<i32, ErrorData> {
+    match value {
+        serde_json::Value::String(s) => domain::Priority::parse(&s)
+            .map(domain::Priority::to_stored)
+            .map_err(|e| err(e.to_string())),
+        other => Err(err(
+            domain::Error::UnknownPriority(other.to_string()).to_string()
+        )),
+    }
+}
+
 /// Store work is synchronous and LMDB serialises writers, so every call runs off
 /// the async runtime threads.
 impl From<StoreError> for ErrorData {
@@ -95,9 +106,12 @@ pub struct AddArgs {
     /// todo | planning | implementing | blocked | reviewing | done | canceled
     #[serde(default)]
     pub status: Option<String>,
-    #[schemars(description = "Lower values run first.")]
+    #[schemars(
+        with = "Option<String>",
+        description = "P0 (drop everything, do now), P1 (really important, ASAP), P2 (after P0 and P1; default), P3 (parked, only when owner asks)"
+    )]
     #[serde(default)]
-    pub priority: Option<i32>,
+    pub priority: Option<serde_json::Value>,
     #[serde(default)]
     pub assignee: Option<String>,
     #[serde(default)]
@@ -189,9 +203,12 @@ pub struct UpdateArgs {
     pub replace_report: bool,
     #[serde(default)]
     pub status: Option<String>,
-    #[schemars(description = "Lower values run first.")]
+    #[schemars(
+        with = "Option<String>",
+        description = "P0 (drop everything, do now), P1 (really important, ASAP), P2 (after P0 and P1; default), P3 (parked, only when owner asks)"
+    )]
     #[serde(default)]
-    pub priority: Option<i32>,
+    pub priority: Option<serde_json::Value>,
     #[serde(default)]
     pub assignee: Option<String>,
     /// Clear the assignee explicitly
@@ -277,12 +294,16 @@ impl Board {
             Some(raw) => Status::parse(raw).map_err(|e| err(e.to_string()))?,
             None => Status::Todo,
         };
+        let priority = match args.priority {
+            Some(v) => parse_priority_value(v)?,
+            None => domain::DEFAULT_PRIORITY,
+        };
         let mut input = NewTask {
             title: args.title,
             description: args.description,
             goal: args.goal,
             status,
-            priority: args.priority.unwrap_or(100),
+            priority,
             assignee: args.assignee,
             parent_id: args.parent,
             project_id: None,
@@ -400,6 +421,11 @@ impl Board {
             .map_err(|error| err(error.to_string()))?;
         let project = crate::domain::set_or_clear("project", args.project, args.clear_project)
             .map_err(|error| err(error.to_string()))?;
+        let priority = if args.release && args.priority.is_some() {
+            Some(0)
+        } else {
+            args.priority.map(parse_priority_value).transpose()?
+        };
         let patch = TaskPatch {
             title: args.title,
             description: args.description,
@@ -409,7 +435,7 @@ impl Board {
             reviewer_report: args.reviewer_report,
             replace_reports: args.replace_report,
             status,
-            priority: args.priority,
+            priority,
             assignee,
             parent_id: parent,
             project_id: project,

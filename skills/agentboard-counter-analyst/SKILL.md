@@ -67,3 +67,7 @@ Never implement or edit the plan: no product edits, no builds, no commits, no bo
 resets, no filing rows, no closing rows, no `task_claim`, and never write the
 analyst report, which only the analyst writes. If the question cannot be answered
 from the tree, comment one narrow question, set status `blocked`, and stop.
+
+## Priority levels
+
+- `P0` = drop everything, do it right now; `P1` = really important, do as soon as possible; `P2` = do it after every P0 and P1 task is complete (default); `P3` = parked, do only when the owner asks.

@@ -20,3 +20,7 @@ or project `0` (`standalone`) if none matches. File it with `task_add` as
 `status="todo"`, `assignee="manager"`, and that project ID. The manager decides
 whether and when to dispatch it. A discovered follow-up that needs an existing row merged or closed is filed as a sibling with no `parent`, naming that row in its description. Do not claim implementation rows, poll, or wait
 for further work.
+
+## Priority levels
+
+- `P0` = drop everything, do it right now; `P1` = really important, do as soon as possible; `P2` = do it after every P0 and P1 task is complete (default); `P3` = parked, do only when the owner asks.

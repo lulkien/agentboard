@@ -176,6 +176,7 @@ fn run(
         } => {
             let actor = need_actor(actor)?;
             let status = parse_status(status.as_deref())?.unwrap_or(Status::Todo);
+            let priority = domain::Priority::parse(&priority)?.to_stored();
             let board = open(&path)?;
             let project = resolve_project(&board, project)?;
             let input = NewTask {
@@ -272,6 +273,15 @@ fn run(
         } => {
             let actor = need_actor(actor)?;
             let status = parse_status(status.as_deref())?;
+            let priority = if release && priority.is_some() {
+                Some(0)
+            } else {
+                priority
+                    .as_deref()
+                    .map(domain::Priority::parse)
+                    .transpose()?
+                    .map(domain::Priority::to_stored)
+            };
             let assignee = domain::set_or_clear("assignee", assignee, clear_assignee)?;
             let parent = domain::set_or_clear("parent", parent, clear_parent)?;
             let project = domain::set_or_clear("project", project, clear_project)?;

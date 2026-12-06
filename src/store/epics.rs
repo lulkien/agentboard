@@ -60,7 +60,13 @@ impl Board {
             if project.is_some() && Some(task.project_id) != project {
                 continue;
             }
-            children.sort_by_key(|task| (task.priority, task.id));
+            children.sort_by_key(|task| {
+                (
+                    crate::domain::Priority::from_stored(task.priority).rank(),
+                    task.priority,
+                    task.id,
+                )
+            });
             let children_total = children.len();
             children.truncate(child_cap);
             rows.push(EpicRow {
@@ -69,7 +75,13 @@ impl Board {
                 children_total,
             });
         }
-        rows.sort_by_key(|row| (row.epic.task.priority, row.epic.task.id));
+        rows.sort_by_key(|row| {
+            (
+                crate::domain::Priority::from_stored(row.epic.task.priority).rank(),
+                row.epic.task.priority,
+                row.epic.task.id,
+            )
+        });
         Ok(Epics {
             rows,
             #[cfg(test)]

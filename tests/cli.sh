@@ -44,11 +44,11 @@ out=$(cd "$S/no-home" && env -u HOME -u XDG_STATE_HOME -u AGENTBOARD_DB "$B" ls 
 check "missing HOME refuses board default" 1 "$code"
 has "missing HOME names HOME" "HOME" "$out"
 [ ! -e "$S/no-home/.local/state/agentboard/lmdb" ] && ok || bad "missing HOME created a board directory"
-out=$("$B" add "first task" --description "context here" --goal "done when green" --priority 5)
+out=$("$B" add "first task" --description "context here" --goal "done when green" --priority P2)
 has "add prints ok" "ok" "$out"
 has "add prints the record" "T1 todo" "$out"
 has "add prints a cursor" "cursor 1" "$out"
-"$B" add "second task" --priority 1 >/dev/null
+"$B" add "second task" --priority P1 >/dev/null
 out=$("$B" ls)
 has "ls totals" "total 2" "$out"
 check "lowest priority first" "T2" "$(printf '%s\n' "$out" | head -1 | cut -d' ' -f1)"
@@ -190,9 +190,9 @@ has "report refusal names field and limit" "coder_report is 262152 characters; t
 
 # --- a negative priority is a value, and history is reachable -------------
 fresh d3
-"$B" add "urgent" --priority -3 >/dev/null
-has "negative priority stored" "prio   -3" "$("$B" ls)"
-"$B" add "later" --priority 9 >/dev/null
+"$B" add "urgent" --priority P0 >/dev/null
+has "P0 priority stored" "prio P0" "$("$B" ls)"
+"$B" add "later" --priority P2 >/dev/null
 out=$("$B" feed --after 0)
 first=$(printf '%s\n' "$out" | head -1)
 has "after 0 starts at the oldest event" "created" "$first"
@@ -236,8 +236,8 @@ has "forced update bumps the revision" "revision 3" "$out"
 
 # --- claim: lowest priority, then no work, then a held task ---------------
 fresh f
-"$B" add "low" --priority 50 >/dev/null
-"$B" add "high" --priority 10 >/dev/null
+"$B" add "low" --priority P2 >/dev/null
+"$B" add "high" --priority P1 >/dev/null
 out=$("$B" claim)
 has "claim takes the highest priority" "high" "$out"
 has "claim moves it to implementing" "implementing" "$out"
@@ -329,11 +329,11 @@ has "reset leaves an empty board" "total 0" "$out"
 
 # --- derived epics and atomic close refusals -----------------------------
 fresh epic
-"$B" add "umbrella" --priority 20 >/dev/null
+"$B" add "umbrella" --priority P2 >/dev/null
 "$B" add "open child" --parent 1 --status implementing --assignee manager >/dev/null
 "$B" add "done child" --parent 1 --status done >/dev/null
 "$B" add "dropped child" --parent 1 --status canceled >/dev/null
-"$B" add "ordinary active" --status reviewing --priority -1 >/dev/null
+"$B" add "ordinary active" --status reviewing --priority P0 >/dev/null
 out=$(AGENTBOARD_ACTOR= "$B" epic 1); code=$?
 check "epic needs no actor" 0 "$code"
 check "epic has four lines" 4 "$(printf '%s\n' "$out" | wc -l | tr -d ' ')"
@@ -607,11 +607,11 @@ out=$("$B" update 1 --if-revision 2 --release --force --reason "the coder seat h
 check "forced release exit" 0 "$code"
 check "forced release starts with ok" "ok" "$(printf '%s\n' "$out" | head -1)"
 check "forced release prints the todo record" \
-    "T1 todo         prio  100 -          held by a dead seat" "$(printf '%s\n' "$out" | sed -n '2p')"
+    "T1 todo         prio P2 -          held by a dead seat" "$(printf '%s\n' "$out" | sed -n '2p')"
 has "forced release bumps the revision" "revision 3" "$out"
 has "forced release prints a cursor" "cursor " "$out"
 has "forced release shows the comment in the feed" "back in the pool for another seat" "$("$B" feed --task 1 --kind updated)"
-check "forced release leaves no assignee on the row" "T1 todo         prio  100 -          held by a dead seat" "$("$B" ls | rtk rg '^T1 ')"
+check "forced release leaves no assignee on the row" "T1 todo         prio P2 -          held by a dead seat" "$("$B" ls | rtk rg '^T1 ')"
 
 "$B" add "holder releases itself" >/dev/null
 "$B" update 2 --if-revision 1 --status implementing --assignee coder >/dev/null
@@ -636,17 +636,17 @@ check "--release with --status exit" 1 "$code"
 has "--release with --status text" "choose release or a field change, not both" "$out"
 out=$("$B" update 4 --if-revision 2 --release --assignee bob 2>&1); code=$?
 check "--release with --assignee exit" 1 "$code"
-out=$("$B" update 4 --if-revision 2 --release --priority 5 2>&1); code=$?
+out=$("$B" update 4 --if-revision 2 --release --priority P1 2>&1); code=$?
 check "--release with --priority exit" 1 "$code"
 check "--release with --priority text" \
     "agentboard: choose release or a field change, not both" "$out"
 check "--release with --priority changes nothing" \
-    "T4 implementing prio  100 coder      still held" "$("$B" ls | rtk rg '^T4 ')"
+    "T4 implementing prio P2 coder      still held" "$("$B" ls | rtk rg '^T4 ')"
 out=$("$B" update 4 --if-revision 2 --release --title stolen 2>&1); code=$?
 check "--release with --title exit" 1 "$code"
 check "--release with --title text" "agentboard: choose release or a field change, not both" "$out"
 check "--release with --title changes nothing" \
-    "T4 implementing prio  100 coder      still held" "$("$B" ls | rtk rg '^T4 ')"
+    "T4 implementing prio P2 coder      still held" "$("$B" ls | rtk rg '^T4 ')"
 out=$(AGENTBOARD_ACTOR=other "$B" update 4 --if-revision 2 --title "stolen" 2>&1); code=$?
 check "foreign write on a live holder exit" 1 "$code"
 has "held refusal names both recoverable paths" \
@@ -846,6 +846,29 @@ check "disagreeing explicit size refuses" 1 "$code"
 has "explicit size mismatch remains clear" "mismatch" "$out"
 out=$(AGENTBOARD_MAP_SIZE_MB=8 "$B" ls 2>&1); code=$?
 check "matching explicit size opens" 0 "$code"
+
+# P0-P3 priority levels, ordering, refusals, and P3 parked claim behavior
+prio_db=$(mktemp -d)
+export AGENTBOARD_DB="$prio_db"
+export AGENTBOARD_ACTOR=manager
+for bad in P4 urgent 5 -3; do
+  out=$("$B" add "bad prio" --priority "$bad" 2>&1); code=$?
+  check "invalid priority $bad exit" 1 "$code"
+  has "invalid priority $bad names P0..P3" "P0, P1, P2, P3" "$out"
+done
+"$B" add "parked task" --priority P3 >/dev/null
+out=$(AGENTBOARD_ACTOR=coder "$B" claim 2>&1); code=$?
+check "id-less claim skips P3 parked" 3 "$code"
+out=$(AGENTBOARD_ACTOR=coder "$B" claim 1 2>&1); code=$?
+check "explicit claim takes P3 parked" 0 "$code"
+"$B" add "p2 task" --priority P2 >/dev/null
+"$B" add "p0 task" --priority P0 >/dev/null
+"$B" add "p1 task" --priority P1 >/dev/null
+ls_out=$("$B" ls --status todo)
+check "P0..P3 order first" "T3" "$(printf '%s\n' "$ls_out" | sed -n '1p' | awk '{print $1}')"
+check "P0..P3 order second" "T4" "$(printf '%s\n' "$ls_out" | sed -n '2p' | awk '{print $1}')"
+check "P0..P3 order third" "T2" "$(printf '%s\n' "$ls_out" | sed -n '3p' | awk '{print $1}')"
+rm -rf "$prio_db"
 
 echo "$pass/$n passed (cli, lmdb)"
 [ "$fail" -eq 0 ]

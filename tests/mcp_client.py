@@ -150,7 +150,7 @@ def main():
         delete_tools = {"board_project_delete", "board_agent_delete"}
         check("read-only tool annotations", read_tools, {name for name, tool in tools_by_name.items() if tool.get("annotations", {}).get("readOnlyHint") is True})
         check("destructive tool annotations", delete_tools, {name for name, tool in tools_by_name.items() if tool.get("annotations", {}).get("destructiveHint") is True})
-        check("priority argument description", True, "lower" in tools_by_name["task_add"]["inputSchema"]["properties"]["priority"]["description"].lower())
+        check("priority argument description", True, "P0" in tools_by_name["task_add"]["inputSchema"]["properties"]["priority"]["description"] and "P3" in tools_by_name["task_add"]["inputSchema"]["properties"]["priority"]["description"])
         check("after argument description", True, "instance" in tools_by_name["board_feed"]["inputSchema"]["properties"]["after"]["description"] and "0" in tools_by_name["board_feed"]["inputSchema"]["properties"]["after"]["description"])
         check("kind argument values", True, all(value in tools_by_name["board_feed"]["inputSchema"]["properties"]["kind"]["description"] for value in ("created", "updated", "claimed", "commented")))
         reply = server.send("tools/call", {"name": "task_wait", "arguments": {"ids": [1]}})
@@ -377,10 +377,10 @@ def main():
         # CLI and MCP share one snapshot and renderer, with no intervening writes.
         with Server(os.path.join(scratch, "epics"), "worker") as epics:
             epics.start()
-            _, body = epics.call("task_add", {"title": "umbrella", "priority": 20})
+            _, body = epics.call("task_add", {"title": "umbrella", "priority": "P2"})
             for status in ["todo", "done", "canceled"]:
                 epics.call("task_add", {"title": status + " child", "parent": 1, "status": status})
-            epics.call("task_add", {"title": "ordinary", "status": "reviewing", "priority": -1})
+            epics.call("task_add", {"title": "ordinary", "status": "reviewing", "priority": "P0"})
             error, body = epics.call("task_epic", {"id": 1})
             check("task_epic succeeds", False, error)
             check("epic four lines", 4, len(body.splitlines()))
@@ -521,7 +521,7 @@ def main():
             check("forced release is not an error", False, is_error)
             check("forced release prints ok", "ok", body.splitlines()[0])
             has("forced release returns the todo record", "T1 todo", body)
-            has("forced release clears the assignee", "prio  100 -          held by a dead seat", body)
+            has("forced release clears the assignee", "prio P2 -          held by a dead seat", body)
             has("forced release bumps the revision", "revision 3", body)
             has("forced release prints a cursor", "cursor ", body)
             _, feed = releases.call("board_feed", {"kind": "updated", "full": True})
@@ -552,6 +552,10 @@ def main():
             has("planning prints its own name", "planning", body)
             is_error, body = releases.call("task_update", {"id": 2, "if_revision": 1, "status": "review", "force": True, "reason": "test legacy input"})
             has("legacy review input prints reviewing", "reviewing", body)
+            for bad_prio in ["P4", "urgent", "5", 5]:
+                reply = releases.send("tools/call", {"name": "task_add", "arguments": {"title": "bad prio", "priority": bad_prio}})
+                check(f"invalid priority {bad_prio!r} code", -32602, reply.get("error", {}).get("code"))
+                has(f"invalid priority {bad_prio!r} names P0..P3", "P0, P1, P2, P3", reply.get("error", {}).get("message", ""))
             print("task_update release: todo record, -32602 held and holder-less refusals")
 
         fault_env = {"AGENTBOARD_MAP_SIZE_MB": "1"}

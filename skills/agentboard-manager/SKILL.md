@@ -249,3 +249,7 @@ Keep `agentboard-manager` as the slash entry point; do not add a Grok command wi
 the same name as a skill. If a Grok pane or terminal looks idle, inspect its output for an
 approval prompt. Headless `-p` is for probes, not a seat. Avoid project-scoped
 `grok mcp add`, which writes one actor into shared repository configuration.
+
+## Priority levels
+
+- `P0` = drop everything, do it right now; `P1` = really important, do as soon as possible; `P2` = do it after every P0 and P1 task is complete (default); `P3` = parked, do only when the owner asks.

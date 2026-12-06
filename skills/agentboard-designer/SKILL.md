@@ -22,3 +22,7 @@ A dependent row that needs a parent row merged or closed is a sibling with no `p
 Hand the row to `reviewer` in `reviewing` when it names a reviewer. Otherwise mark
 it `done` with evidence. If a requirement is missing, ask one narrow question in a
 comment and move the row to `blocked`. Do not poll for more work.
+
+## Priority levels
+
+- `P0` = drop everything, do it right now; `P1` = really important, do as soon as possible; `P2` = do it after every P0 and P1 task is complete (default); `P3` = parked, do only when the owner asks.

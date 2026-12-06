@@ -179,7 +179,13 @@ impl Board {
             }
             tasks.push(task);
         }
-        tasks.sort_by_key(|task| (task.priority, task.id));
+        tasks.sort_by_key(|task| {
+            (
+                crate::domain::Priority::from_stored(task.priority).rank(),
+                task.priority,
+                task.id,
+            )
+        });
         let total = tasks.len();
         let limit = filter.limit.clamp(1, MAX_LIST_LIMIT);
         let offset = filter.offset.min(total);
@@ -283,9 +289,21 @@ impl Board {
                 active.push(serde_json::from_slice(raw)?);
             }
         }
-        active.sort_by_key(|task| (task.priority, task.id));
+        active.sort_by_key(|task| {
+            (
+                crate::domain::Priority::from_stored(task.priority).rank(),
+                task.priority,
+                task.id,
+            )
+        });
         active.truncate(active_limit);
-        epics.sort_by_key(|epic| (epic.task.priority, epic.task.id));
+        epics.sort_by_key(|epic| {
+            (
+                crate::domain::Priority::from_stored(epic.task.priority).rank(),
+                epic.task.priority,
+                epic.task.id,
+            )
+        });
         Ok(Brief {
             counts: status_counts(&counts),
             epics,

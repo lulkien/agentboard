@@ -15,7 +15,7 @@ unset AGENTBOARD_MAP_SIZE_MB
 
 AGENTBOARD_ACTOR=manager "$B" add "seed" >/dev/null
 for i in $(seq 2 "$TASKS"); do
-  AGENTBOARD_ACTOR=manager "$B" add "task $i" --priority "$i" >/dev/null
+  AGENTBOARD_ACTOR=manager "$B" add "task $i" --priority P2 >/dev/null
 done
 
 pids=()

@@ -132,7 +132,7 @@ def api_checks(scratch):
     goal = "Goal <done>&\nkeep this line"
     add("<script>alert('x')</script>", "--parent", "1", "--assignee", "alice<&", "--new-actor",
         "--project", "1", "--description", description, "--goal", goal)
-    cli(db, "--actor", "manager", "update", "3", "--if-revision", "1", "--priority", "-7")
+    cli(db, "--actor", "manager", "update", "3", "--if-revision", "1", "--priority", "P0")
     report = "Coder <b>&\nsecond line"
     cli(db, "--actor", "manager", "update", "3", "--if-revision", "2", "--coder-report", report)
     comment = 'Comment "quoted" <b>&\nsecond line'
@@ -209,7 +209,7 @@ def api_checks(scratch):
         check("detail keeps description bytes", description, task["description"])
         check("detail keeps goal bytes", goal, task["goal"])
         check("detail keeps report bytes", report, task["coder_report"])
-        check("detail priority", -7, task["priority"])
+        check("detail priority", "P0", task["priority"])
         check("detail has no epic for a leaf", None, detail["epic"])
         kinds = [event["kind"] for event in detail["events"]]
         check("detail events are this task's, oldest first", ["created", "updated", "updated", "commented"], kinds)

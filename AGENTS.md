@@ -36,15 +36,15 @@ and uses scratch boards; the daemon suites start their own loopback listeners.
 | Command | Expected |
 | --- | --- |
 | `cargo fmt --check` | no output |
-| `cargo test --offline --lib` | `test result: ok. 125 passed; 0 failed; 2 ignored` |
+| `cargo test --offline --lib` | `test result: ok. 126 passed; 0 failed; 2 ignored` |
 | `cargo clippy --offline --all-targets -- -D warnings` | no warnings or errors (`Finished` is normal) |
 | `cargo build --release` | `Finished` |
-| `bash tests/cli.sh` | `443/443 passed (cli, lmdb)` |
-| `python3 tests/mcp_client.py` | `237/237 passed (mcp, lmdb)` |
+| `bash tests/cli.sh` | `456/456 passed (cli, lmdb)` |
+| `python3 tests/mcp_client.py` | `245/245 passed (mcp, lmdb)` |
 | `python3 tests/daemon.py` | `daemon: 340/340 passed (http, lmdb)` (scratch boards, loopback port 0) |
 | `bash tests/race.sh` | `ok: 8 processes claimed 24 tasks, 24 distinct, 24 claimed events` |
 | `bash tests/migrate.sh` | `migrate: 31/31 passed (scratch LMDB, stepwise)`; or `SKIP migrate: Python lmdb unavailable offline (use uv run --with lmdb)` |
-| `bash tests/install.sh` | `165/165 passed (installer)` (isolated homes; cargo and skills CLI stubbed; no board writes) |
+| `bash tests/install.sh` | `169/169 passed (installer)` (isolated homes; cargo and skills CLI stubbed; no board writes) |
 | `bash tests/agentboard-manager.sh` (stub herdr and hc; no live pane or terminal) | `193/193 passed (manager launcher)` |
 | `bash tests/counter-loop.sh` (scratch board, real binary; the analyst/counter-analyst protocol) | `30/30 passed (counter loop)` |
 | `python3 scripts/sync-tool-count.py --check` | `MCP router: 12 tools; published counts match` |
@@ -115,8 +115,9 @@ have both adapters call it, so a rule exists once.
   `io.modelcontextprotocol/protocolVersion` and `clientCapabilities` in
   `params._meta`; a plain `initialize` for that version is refused.
 - Give every free-text argv slot `allow_hyphen_values` and numeric slots the same,
-  or `add "- dash title"` and `--priority -3` are rejected as flags. `tests/cli.sh`
-  exists to catch exactly that.
+  or `add "- dash title"` and `--priority -3` are rejected as flags before reaching
+  `Priority::parse` (which refuses `-3` with the named `P0, P1, P2, P3` error).
+  `tests/cli.sh` exists to catch exactly that.
 - A full map fails the write atomically. Stop every client, then use `grow`;
   `AGENTBOARD_MAP_SIZE_MB` matters only when creating a board.
 - `reset` must take the exclusive lock before it scans for unknown files, or a

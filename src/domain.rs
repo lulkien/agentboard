@@ -18,6 +18,68 @@ pub const MAX_TEXT_CHARS: usize = 32_768;
 pub const MAX_REPORT_CHARS: usize = 262_144;
 pub const STANDALONE_PROJECT_ID: u64 = 0;
 pub const STANDALONE_PROJECT_NAME: &str = "standalone";
+pub const DEFAULT_PRIORITY: i32 = 100;
+
+/// Task priority level. Stored on `Task` as an `i32` for backward compatibility.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Priority {
+    P0,
+    P1,
+    P2,
+    P3,
+}
+
+impl Priority {
+    pub fn parse(value: &str) -> Result<Self, Error> {
+        match value {
+            "P0" => Ok(Self::P0),
+            "P1" => Ok(Self::P1),
+            "P2" => Ok(Self::P2),
+            "P3" => Ok(Self::P3),
+            _ => Err(Error::UnknownPriority(value.to_owned())),
+        }
+    }
+
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::P0 => "P0",
+            Self::P1 => "P1",
+            Self::P2 => "P2",
+            Self::P3 => "P3",
+        }
+    }
+
+    pub const fn from_stored(n: i32) -> Self {
+        match n {
+            i32::MIN => Self::P0,
+            x if x == i32::MIN + 1 => Self::P1,
+            i32::MAX => Self::P3,
+            _ => Self::P2,
+        }
+    }
+
+    pub const fn to_stored(self) -> i32 {
+        match self {
+            Self::P0 => i32::MIN,
+            Self::P1 => i32::MIN + 1,
+            Self::P2 => DEFAULT_PRIORITY,
+            Self::P3 => i32::MAX,
+        }
+    }
+
+    pub const fn rank(self) -> u8 {
+        match self {
+            Self::P0 => 0,
+            Self::P1 => 1,
+            Self::P2 => 2,
+            Self::P3 => 3,
+        }
+    }
+
+    pub const fn is_parked(self) -> bool {
+        matches!(self, Self::P3)
+    }
+}
 
 pub(crate) fn deserialize_project_id<'de, D>(deserializer: D) -> Result<u64, D::Error>
 where
@@ -155,6 +217,7 @@ pub enum Error {
         limit: usize,
     },
     UnknownStatus(String),
+    UnknownPriority(String),
     EmptyReport,
     SelfParent,
     MissingAssignee(Status),
@@ -199,6 +262,9 @@ impl std::fmt::Display for Error {
                 write!(f, "{field} is {size} characters; the limit is {limit}")
             }
             Self::UnknownStatus(value) => write!(f, "unknown task status: {value:?}"),
+            Self::UnknownPriority(value) => {
+                write!(f, "unknown priority {value:?}; expected P0, P1, P2, P3")
+            }
             Self::EmptyReport => f.write_str("report body must be nonempty when appending"),
             Self::UnknownEventKind(value) => write!(f, "unknown event kind: {value:?}"),
             Self::SelfParent => f.write_str("task cannot be its own parent"),
@@ -1494,5 +1560,26 @@ mod tests {
         assert_eq!(loaded.analyst_report, "");
         assert_eq!(loaded.coder_report, "");
         assert_eq!(loaded.reviewer_report, "");
+    }
+
+    #[test]
+    fn priority_labels_map_and_parse_strictly() {
+        assert_eq!(Priority::parse("P0"), Ok(Priority::P0));
+        assert_eq!(Priority::parse("P1"), Ok(Priority::P1));
+        assert_eq!(Priority::parse("P2"), Ok(Priority::P2));
+        assert_eq!(Priority::parse("P3"), Ok(Priority::P3));
+        for bad in ["P4", "p0", "urgent", "5", "-3", ""] {
+            let err = Priority::parse(bad).unwrap_err();
+            assert_eq!(err, Error::UnknownPriority(bad.into()));
+            assert!(err.to_string().contains("P0, P1, P2, P3"));
+        }
+        assert_eq!(Priority::from_stored(i32::MIN), Priority::P0);
+        assert_eq!(Priority::from_stored(i32::MIN + 1), Priority::P1);
+        for legacy in [-7, -1, 0, 1, 8, 12, 100] {
+            assert_eq!(Priority::from_stored(legacy), Priority::P2);
+        }
+        assert_eq!(Priority::from_stored(i32::MAX), Priority::P3);
+        assert!(!Priority::P2.is_parked());
+        assert!(Priority::P3.is_parked());
     }
 }

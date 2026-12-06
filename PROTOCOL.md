@@ -56,9 +56,7 @@ older page. Reads never move the event cursor.
 
 ## Ordering
 
-Lists and claim use the same order: `(priority, id)` ascending, priority
-an `i32` (lower runs first). Id-less claim walks the `todo` rows in that order and
-skips tasks assigned to another actor; it never picks up a `reviewing` or `blocked` row.
+Lists and claim use the same order: `P0..P3` (`P0` = drop everything, do right now; `P1` = really important, ASAP; `P2` = after `P0` and `P1` are complete, default; `P3` = parked, only when owner asks), then `id` ascending. Id-less claim walks the `todo` rows in that order, skips `P3` (parked) and tasks assigned to another actor, and never picks up a `reviewing` or `blocked` row.
 
 ## Tasks
 
@@ -93,7 +91,7 @@ asked, and an explicit claim of one refuses by name.
 
 ```json
 {"title": "...", "description": "optional", "goal": "optional",
- "status": "todo", "priority": 100, "assignee": "optional",
+ "status": "todo", "priority": "P2", "assignee": "optional",
  "parent": 3, "project": 1, "new_actor": false}
 ```
 
@@ -162,7 +160,7 @@ refuses `task T7 does not exist`. Reads append no events.
 {"id": 7, "if_revision": 3, "title": "...", "description": "...", "goal": "...",
  "analyst_report": "...", "coder_report": "...", "reviewer_report": "...",
  "replace_report": false,
- "status": "reviewing", "priority": 20, "assignee": "...", "clear_assignee": false,
+ "status": "reviewing", "priority": "P1", "assignee": "...", "clear_assignee": false,
  "parent": 2, "clear_parent": false, "project": 1, "clear_project": false,
  "release": false, "force": false, "reason": "quota", "comment": "optional",
  "new_actor": false}
@@ -235,7 +233,7 @@ Answers `ok`, the record and `cursor <instance>:<seq>`. Rules, each with its own
 {"id": 7}
 ```
 
-With no id, claims the first eligible task in `(priority, id)` order and answers the
+With no id, claims the first eligible non-`P3` task in `P0..P3`, then `id` order and answers the
 work order, or `no ready tasks` when nothing is eligible. With an id, claims that
 task and refuses `held by NAME` when another actor holds it, or `<status> cannot be
 claimed` (for example `blocked cannot be claimed`) when its status does not allow a

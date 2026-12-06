@@ -85,7 +85,7 @@ other's writes as `held by …`.
 
 ```
 agentboard add "title" [--description TEXT] [--goal TEXT] [--status S]
-                      [--priority N] [--assignee NAME] [--parent ID]
+                      [--priority P0|P1|P2|P3] [--assignee NAME] [--parent ID]
                       [--project ID] [--new-actor]
 agentboard ls [--status S] [--assignee NAME] [--parent ID] [--project ID]
               [--all] [--limit N] [--offset N]
@@ -122,8 +122,7 @@ Statuses: `todo`, `planning`, `implementing`, `blocked`, `reviewing`, `done`, `c
 (the old input names `in_progress` and `review` are still accepted).
 
 - `ls` hides `done` and `canceled` unless `--all` is passed or a status is named.
-- Ordering is `(priority, id)` with the lowest number first, so `claim` with no id
-  takes the highest-priority ready task and skips work assigned to someone else.
+- Priority has four levels: `P0` (drop everything, do it right now), `P1` (really important, do as soon as possible), `P2` (do it after every P0 and P1 task is complete; default), and `P3` (parked, do only when the owner asks). Ordering is `P0..P3`, then `id`, and `claim` with no id skips `P3` and work assigned to someone else.
 - `get` truncates long text with `…`; `--full` prints stored text untouched, title
   on its own line, whitespace and newlines preserved.
 - `update` requires `--if-revision`, the revision the caller last read. A stale

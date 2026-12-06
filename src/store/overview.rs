@@ -78,7 +78,13 @@ impl Board {
             .filter(|status| !status.is_terminal())
             .map(|status| {
                 let mut tasks = std::mem::take(&mut lanes[keys::status_code(status) as usize]);
-                tasks.sort_by_key(|task| (task.priority, task.id));
+                tasks.sort_by_key(|task| {
+                    (
+                        crate::domain::Priority::from_stored(task.priority).rank(),
+                        task.priority,
+                        task.id,
+                    )
+                });
                 let total = tasks.len();
                 tasks.truncate(cap);
                 Lane {
@@ -91,7 +97,13 @@ impl Board {
         let mut held: Vec<Held> = held
             .into_iter()
             .map(|(assignee, mut tasks)| {
-                tasks.sort_by_key(|task| (task.priority, task.id));
+                tasks.sort_by_key(|task| {
+                    (
+                        crate::domain::Priority::from_stored(task.priority).rank(),
+                        task.priority,
+                        task.id,
+                    )
+                });
                 let total = tasks.len();
                 tasks.truncate(cap);
                 Held {

@@ -96,3 +96,7 @@ hand a draft to the coder or the manager before the counter-analyst has passed i
 question cannot be answered from the tree, comment one narrow question, set status
 `blocked`, and stop for the manager's response. Never file a second row for the same work, and never close a
 row.
+
+## Priority levels
+
+- `P0` = drop everything, do it right now; `P1` = really important, do as soon as possible; `P2` = do it after every P0 and P1 task is complete (default); `P3` = parked, do only when the owner asks.

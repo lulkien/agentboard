@@ -85,10 +85,10 @@ pub fn truncate(text: &str, width: usize) -> String {
 
 pub fn task_line(task: &Task) -> String {
     format!(
-        "T{} {:<12} prio {:>4} {:<10} {}",
+        "T{} {:<12} prio {} {:<10} {}",
         task.id,
         task.status.as_str(),
-        task.priority,
+        crate::domain::Priority::from_stored(task.priority).as_str(),
         task.assignee.as_deref().unwrap_or("-"),
         truncate(&task.title, TITLE_WIDTH)
     )
@@ -127,7 +127,7 @@ pub fn task_record(task: &Task, full: bool) -> String {
             "T{} {} prio {} {}",
             task.id,
             task.status.as_str(),
-            task.priority,
+            crate::domain::Priority::from_stored(task.priority).as_str(),
             task.assignee.as_deref().unwrap_or("-")
         ));
         lines.push(format!("title {}", task.title));
@@ -183,7 +183,13 @@ pub fn selected_task_record(task: &Task, full: bool, fields: &[TaskField]) -> St
                 false,
             ),
             TaskField::Status => ("status", task.status.as_str().to_owned(), false),
-            TaskField::Priority => ("priority", task.priority.to_string(), false),
+            TaskField::Priority => (
+                "priority",
+                crate::domain::Priority::from_stored(task.priority)
+                    .as_str()
+                    .to_owned(),
+                false,
+            ),
             TaskField::Assignee => (
                 "assignee",
                 task.assignee.clone().unwrap_or_else(|| "-".into()),

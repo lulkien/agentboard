@@ -66,8 +66,8 @@ pub enum Cmd {
         goal: String,
         #[arg(long)]
         status: Option<String>,
-        #[arg(long, default_value_t = 100, allow_hyphen_values = true)]
-        priority: i32,
+        #[arg(long, default_value = "P2", allow_hyphen_values = true)]
+        priority: String,
         #[arg(long)]
         assignee: Option<String>,
         #[arg(long, value_name = "ID")]
@@ -148,7 +148,7 @@ pub enum Cmd {
         #[arg(long)]
         status: Option<String>,
         #[arg(long, allow_hyphen_values = true)]
-        priority: Option<i32>,
+        priority: Option<String>,
         #[arg(long)]
         assignee: Option<String>,
         #[arg(long)]

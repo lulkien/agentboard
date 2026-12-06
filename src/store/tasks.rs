@@ -457,6 +457,9 @@ impl Board {
             if task.status != Status::Todo || keys::status(&task) != key {
                 return Err(Error::Corrupt("status index disagrees with task"));
             }
+            if crate::domain::Priority::from_stored(task.priority).is_parked() {
+                continue;
+            }
             if task
                 .assignee
                 .as_deref()

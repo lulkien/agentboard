@@ -142,3 +142,7 @@ Never edit tracked files, commit, build, install, push, touch another task's bra
 or write to live state. Use only disposable state; leave the working tree untouched,
 stop any server, and close any browser you started. Never close a row you did not
 review, and never accept "it should work" as evidence.
+
+## Priority levels
+
+- `P0` = drop everything, do it right now; `P1` = really important, do as soon as possible; `P2` = do it after every P0 and P1 task is complete (default); `P3` = parked, do only when the owner asks.

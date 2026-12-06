@@ -288,7 +288,7 @@ fn summary(task: &Task) -> Value {
         "id": task.id,
         "title": task.title,
         "status": task.status.as_str(),
-        "priority": task.priority,
+        "priority": crate::domain::Priority::from_stored(task.priority).as_str(),
         "assignee": task.assignee,
         "parent_id": task.parent_id,
         "project_id": task.project_id,

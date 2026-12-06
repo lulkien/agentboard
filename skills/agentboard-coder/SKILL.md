@@ -115,3 +115,7 @@ When the row or its repository instructions require browser evidence, follow
 those instructions for the disposable environment, measurements, screenshots
 and cleanup. Use only scratch locations permitted by the row and report the
 requested URLs, measurements and artifact paths.
+
+## Priority levels
+
+- `P0` = drop everything, do it right now; `P1` = really important, do as soon as possible; `P2` = do it after every P0 and P1 task is complete (default); `P3` = parked, do only when the owner asks.

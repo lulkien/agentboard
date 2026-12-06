@@ -552,3 +552,10 @@ what a replacement must not redo. A replacement reads
 `board_feed(task=ID, after="0", full=true)` (CLI `feed --task ID --after 0
 --full`) before acting, follows the printed cursor while `more` is true, and does
 not redo steps already marked verified.
+
+## Priority levels
+
+- `P0` = drop everything, do it right now
+- `P1` = really important, do as soon as possible
+- `P2` = do it after every P0 and P1 task is complete (default)
+- `P3` = parked, do only when the owner asks
