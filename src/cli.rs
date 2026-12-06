@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use clap::{Parser, Subcommand};
 
-use crate::store::WAIT_MAX_MS;
+use crate::store::{WAIT_DEFAULT_MS, WAIT_MAX_MS};
 
 fn feed_wait_seconds(value: &str) -> Result<u64, String> {
     let seconds = value.parse::<u64>().map_err(|error| error.to_string())?;
@@ -190,7 +190,7 @@ pub enum Cmd {
         #[arg(long, value_name = "PATH")]
         body_file: Option<String>,
     },
-    /// Show the event feed (blocking waits capped at 300 seconds)
+    /// Show the event feed (blocking waits capped at 1800 seconds)
     Feed {
         #[arg(long, value_name = "CURSOR")]
         after: Option<String>,
@@ -205,11 +205,11 @@ pub enum Cmd {
         /// Print whole comment and update text, untruncated
         #[arg(long)]
         full: bool,
-        /// Seconds for a matching event; accepted range 1..=300; omit for a nonblocking read
+        /// Seconds for a matching event; accepted range 1..=1800; omit for a nonblocking read
         #[arg(long, value_parser = feed_wait_seconds)]
         wait: Option<u64>,
     },
-    /// Block until watched rows reach a status (300 seconds maximum)
+    /// Block until watched rows reach a status (1800 seconds maximum)
     Wait {
         /// Task ids to watch
         #[arg(value_name = "ID", required = true, num_args = 1..)]
@@ -229,8 +229,8 @@ pub enum Cmd {
         /// re-armed wait still sees a handoff that landed between two waits
         #[arg(long, value_name = "CURSOR")]
         after: Option<String>,
-        /// Seconds; accepted range 1..=300 to bound manager waits; values outside it are rejected
-        #[arg(long, default_value_t = WAIT_MAX_MS / 1000, value_parser = feed_wait_seconds)]
+        /// Seconds; accepted range 1..=1800 to bound manager waits; values outside it are rejected
+        #[arg(long, default_value_t = WAIT_DEFAULT_MS / 1000, value_parser = feed_wait_seconds)]
         timeout: u64,
     },
     /// Counts by status plus active work
@@ -302,21 +302,21 @@ mod tests {
 
     #[test]
     fn blocking_wait_ceiling() {
-        for (input, expected) in [("1", 1), ("300", 300)] {
+        for (input, expected) in [("1", 1), ("300", 300), ("1800", 1800)] {
             let cli = Cli::try_parse_from(["agentboard", "wait", "1", "--timeout", input]).unwrap();
             let Cmd::Wait { timeout, .. } = cli.cmd else {
                 panic!("expected wait")
             };
             assert_eq!(timeout, expected, "wait --timeout {input}");
         }
-        for (input, expected) in [("1", 1), ("300", 300)] {
+        for (input, expected) in [("1", 1), ("300", 300), ("1800", 1800)] {
             let cli = Cli::try_parse_from(["agentboard", "feed", "--wait", input]).unwrap();
             let Cmd::Feed { wait, .. } = cli.cmd else {
                 panic!("expected feed")
             };
             assert_eq!(wait, Some(expected), "feed --wait {input}");
         }
-        for input in ["0", "301", "1800", "18446744073709551615"] {
+        for input in ["0", "1801", "18446744073709551615"] {
             for args in [
                 vec!["agentboard", "wait", "1", "--timeout", input],
                 vec!["agentboard", "feed", "--wait", input],
@@ -326,15 +326,15 @@ mod tests {
                 assert_ne!(error.exit_code(), 0);
                 let diagnostic = error.to_string();
                 assert!(diagnostic.contains(input), "{diagnostic}");
-                assert!(diagnostic.contains("300"), "{diagnostic}");
-                assert!(diagnostic.contains("1..=300"), "{diagnostic}");
+                assert!(diagnostic.contains("1800"), "{diagnostic}");
+                assert!(diagnostic.contains("1..=1800"), "{diagnostic}");
             }
         }
         let cli = Cli::try_parse_from(["agentboard", "wait", "1"]).unwrap();
         let Cmd::Wait { timeout, .. } = cli.cmd else {
             panic!("expected wait")
         };
-        assert!((1..=300).contains(&timeout));
+        assert_eq!(timeout, 300);
         let cli = Cli::try_parse_from(["agentboard", "feed"]).unwrap();
         assert!(matches!(cli.cmd, Cmd::Feed { wait: None, .. }));
     }

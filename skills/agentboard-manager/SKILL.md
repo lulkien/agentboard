@@ -181,11 +181,14 @@ seat is a named terminal and `hc send` waits for the program to pause.
      two watchers wake you twice for one event. In hc, remove a finished arm with
      `hc rm watch-<id>` (`hc kill` on it answers exit 11 `finished`), and a live one
      with `hc kill watch-<id>; hc rm watch-<id>`.
-   - Use a 300 s long-poll arm (`wait ID --status CSV --timeout 300`, and add
-     `--assignee` when the act-point is a handoff) in the background. Exit 3 means
-     nothing matched; re-arm. Exit 0 means the row reached an act-point. The CLI
-     accepts only 1 to 300 seconds: it refuses `--timeout` above 300 and refuses
-     zero, so zero is no escape hatch.
+   - Start with a 300 s long-poll arm (`wait ID --status CSV --timeout 300`, and
+     add `--assignee` when the act-point is a handoff) in the background. Exit 3
+     means nothing matched; re-arm along 300 -> 600 -> 1200 -> 1800 seconds,
+     clamp further arms at 1800, and reset to 300 for a new row or after a
+     match. Every re-arm keeps `--after CURSOR` from the last verdict. Exit 0
+     means the row reached an act-point. The CLI accepts 1 to 1800 seconds: it
+     refuses `--timeout` above 1800 and refuses zero, so zero is no escape
+     hatch.
    - Never prompt a seat mid-turn. Queue its next row and prompt when the seat
      frees; a live turn is not a mailbox.
 

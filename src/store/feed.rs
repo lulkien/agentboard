@@ -10,8 +10,10 @@ use super::POLL_INTERVAL_MS;
 use super::keys;
 use super::open::{Board, Error, ReadTxn, Result, read_txn};
 
-/// The longest a single `wait` call blocks, per the spec.
-pub const WAIT_MAX_MS: u64 = 300_000;
+/// The longest a single `wait` call blocks.
+pub const WAIT_MAX_MS: u64 = 1_800_000;
+/// The default arm for a plain `wait` call; manager re-arms escalate from here.
+pub const WAIT_DEFAULT_MS: u64 = 300_000;
 const DEFAULT_PAGE: usize = 50;
 const MAX_PAGE: usize = 500;
 

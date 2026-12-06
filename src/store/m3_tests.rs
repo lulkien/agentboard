@@ -10,7 +10,7 @@ use crate::domain::{Error as DomainError, EventKind, NewProject, NewTask, Status
 
 use super::{
     AssigneeMatch, Board, BoardOptions, ClaimOutcome, Error, FeedFilter, ListFilter, UpdateInput,
-    WAIT_MAX_MS, WaitSpec, parse_status_csv,
+    WAIT_DEFAULT_MS, WAIT_MAX_MS, WaitSpec, parse_status_csv,
 };
 
 static NEXT_SCRATCH: AtomicU64 = AtomicU64::new(0);
@@ -1617,7 +1617,8 @@ fn feed_pages_without_gaps_and_keeps_recipient_history() {
 
 #[test]
 fn wait_times_out_then_returns_a_late_event_from_another_process() {
-    assert_eq!(WAIT_MAX_MS, 300_000);
+    assert_eq!(WAIT_MAX_MS, 1_800_000);
+    assert_eq!(WAIT_DEFAULT_MS, 300_000);
     let scratch = Scratch::new();
     let board = Board::open_with_options(scratch.path(), options()).unwrap();
     board
@@ -2474,7 +2475,8 @@ fn feed_wait_still_clamps_a_single_call_to_the_cap() {
     assert_eq!(clamped, Duration::from_millis(10));
     let capped = super::feed::clamp_timeout(WAIT_MAX_MS + 60_000);
     assert_eq!(capped, Duration::from_millis(WAIT_MAX_MS));
-    assert_eq!(WAIT_MAX_MS, 300_000);
+    assert_eq!(WAIT_MAX_MS, 1_800_000);
+    assert_eq!(WAIT_DEFAULT_MS, 300_000);
 }
 
 fn done_and_canceled() -> [Status; 2] {

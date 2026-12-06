@@ -169,7 +169,7 @@ Statuses: `todo`, `planning`, `implementing`, `blocked`, `reviewing`, `done`, `c
 - `feed` is the bus. It answers a page of events plus the cursor to pass as
   `--after`. With no cursor it returns the newest page of *matching* events and
   says `older true` when more matching events sit before it. `--after 0` replays
-  from the first event. `--wait N` blocks up to N seconds (accepted range 1 to 300; omit for a nonblocking read) for a
+  from the first event. `--wait N` blocks up to N seconds (accepted range 1 to 1800; omit for a nonblocking read) for a
   matching event and returns the cursor it stopped at. `--full` prints whole
   comment and update bodies.
 - `wait` blocks until the rows you name reach a status, and answers a verdict
@@ -183,7 +183,7 @@ Statuses: `todo`, `planning`, `implementing`, `blocked`, `reviewing`, `done`, `c
   accepts only a handoff to that actor, and a release is never a handoff.
   `--after CURSOR` takes the `cursor` line the previous wait printed, so a handoff
   that landed between two waits still counts when the manager re-arms.
-  `--timeout` accepts 1 to 300 seconds and defaults to 300.
+  `--timeout` accepts 1 to 1800 seconds and defaults to 300.
   Values outside that range are rejected before waiting to bound manager waits. A match
   exits `0` and prints `matched: …`, a timeout exits `3` and still prints each row
   under `timeout: …`. A row already wanted when the wait began shows its newest

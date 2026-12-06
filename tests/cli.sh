@@ -516,6 +516,20 @@ has "wait empty status text" "wait: --status needs at least one of todo, plannin
 out=$("$B" wait 2>&1); code=$?
 check "wait without ids exit" 2 "$code"
 
+fresh wait-cap
+"$B" add "want todo" >/dev/null
+out=$("$B" wait 1 --status todo --timeout 1800); code=$?
+check "wait accepts the 1800 second cap" 0 "$code"
+has "wait at the cap matches an existing row" "matched: 1 of 1 watched in todo" "$out"
+for value in 1801 0; do
+    out=$("$B" wait 1 --status todo --timeout "$value" 2>&1); code=$?
+    check "wait --timeout $value exit" 2 "$code"
+    has "wait --timeout $value range" "1..=1800" "$out"
+done
+out=$("$B" feed --wait 1801 2>&1); code=$?
+check "feed --wait 1801 exit" 2 "$code"
+has "feed --wait 1801 range" "1..=1800" "$out"
+
 fresh wait-epic
 "$B" add "umbrella" >/dev/null
 "$B" add "child one" --parent 1 --status implementing --assignee manager >/dev/null

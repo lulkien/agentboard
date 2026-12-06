@@ -352,8 +352,11 @@ agentboard feed --after "$CURSOR" --recipient coder --wait 300
 
 - The cursor is `<instance>:<seq>`. Keep the one the feed printed and pass it back;
   `--after 0` replays from the first event.
-- `--wait 300` is the maximum. A timeout is a normal empty page with a valid
-  cursor: print it, re-read the board, arm again.
+- The first CLI `feed --wait` arm is 300 seconds, not a ceiling; accepted range
+  is 1..=1800. A timeout is a normal empty page with a valid cursor: print it,
+  re-read the board, and re-arm along 300 -> 600 -> 1200 -> 1800 seconds,
+  clamping further arms at 1800 and resetting to 300 for a new stream or after
+  a match. Pass `--after CURSOR` on every re-arm.
 - Only an assignment carries `recipient`: `task_update --assignee coder`, or a
   `task_add` that names one. A comment or a status move lands in the feed with no
   recipient, so a waiter filtered by `--recipient` never sees it. Wait unfiltered, or
