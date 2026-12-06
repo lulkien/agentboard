@@ -3,7 +3,7 @@ set -euo pipefail
 bin=$1
 tree=$2
 db=$(mktemp -d /tmp/agentboard/scratch/bench-accept.XXXXXX)
-export AGENTBOARD_DB="$db/board" AGENTBOARD_ACTOR=alice AGENTBOARD_MAP_SIZE_MB=8
+export AGENTBOARD_DB="$db/board" AGENTBOARD_ACTOR=manager AGENTBOARD_PROJECT=0 AGENTBOARD_MAP_SIZE_MB=8
 long=$(python3 -c 'print("x" * 30000)')
 "$bin" brief >"$db/brief-before"
 [[ $(wc -l <"$db/brief-before") -eq 2 ]] || { echo "empty brief did not gain exactly one usage line" >&2; exit 1; }

@@ -3,7 +3,7 @@ set -euo pipefail
 bin=$1
 tree=$2
 db=$(mktemp -d /tmp/agentboard/scratch/bench-accept.XXXXXX)
-export AGENTBOARD_DB="$db/board" AGENTBOARD_ACTOR=alice
+export AGENTBOARD_DB="$db/board" AGENTBOARD_ACTOR=manager AGENTBOARD_PROJECT=0
 "$bin" add 'handoff task' >/dev/null
 "$bin" wait 1 --timeout 1 >"$db/first.out" || [[ $? -eq 3 ]]
 cursor=$(sed -n 's/^cursor //p' "$db/first.out" | tail -n 1)
