@@ -78,27 +78,27 @@ done
 
 case "$KIND" in
   claude)
-    argv=(env -u CODEX_HOME -u CLAUDE_CONFIG_DIR -u GROK_HOME AGENTBOARD_ACTOR=manager claude --model claude-sonnet-5-5 --dangerously-skip-permissions "$entry")
+    argv=(env AGENTBOARD_ACTOR=manager claude --model claude-sonnet-5-5 --dangerously-skip-permissions "$entry")
     hargs=(--model claude-sonnet-5-5 --dangerously-skip-permissions -- "$entry")
     ;;
   codex)
-    argv=(env -u CODEX_HOME -u CLAUDE_CONFIG_DIR -u GROK_HOME AGENTBOARD_ACTOR=manager codex --no-daemon --model gpt-6-sol -c model_reasoning_effort=medium --dangerously-bypass-approvals-and-sandbox "$codex_entry")
+    argv=(env AGENTBOARD_ACTOR=manager codex --no-daemon --model gpt-6-sol -c model_reasoning_effort=medium --dangerously-bypass-approvals-and-sandbox "$codex_entry")
     hargs=(--model gpt-6-sol -c model_reasoning_effort=medium --dangerously-bypass-approvals-and-sandbox -- "$codex_entry")
     ;;
   grok)
-    argv=(env -u CODEX_HOME -u CLAUDE_CONFIG_DIR -u GROK_HOME AGENTBOARD_ACTOR=manager grok --trust --always-approve)
+    argv=(env AGENTBOARD_ACTOR=manager grok --trust --always-approve)
     hargs=(--trust --always-approve)
     ;;
   agy)
     # the first prompt travels in -i, so no typing helper runs for agy
-    argv=(env -u CODEX_HOME -u CLAUDE_CONFIG_DIR -u GROK_HOME AGENTBOARD_ACTOR=manager agy --dangerously-skip-permissions --model gemini-4-neon-medium -i "$entry")
-    hargs=(--dangerously-skip-permissions --model gemini-4-neon-medium -i "$entry")
+    argv=(env AGENTBOARD_ACTOR=manager agy --dangerously-skip-permissions --model gemini-4-hydrogen-medium -i "$entry")
+    hargs=(--dangerously-skip-permissions --model gemini-4-hydrogen-medium -i "$entry")
     ;;
   command-code)
-    argv=(env -u CODEX_HOME -u CLAUDE_CONFIG_DIR -u GROK_HOME AGENTBOARD_ACTOR=manager command-code --skip-onboarding --trust --dangerously-skip-permissions "$entry")
+    argv=(env AGENTBOARD_ACTOR=manager command-code --skip-onboarding --trust --dangerously-skip-permissions "$entry")
     ;;
   opencode)
-    argv=(env -u CODEX_HOME -u CLAUDE_CONFIG_DIR -u GROK_HOME -u OPENCODE_CONFIG -u OPENCODE_CONFIG_DIR -u OPENCODE_CONFIG_CONTENT 'OPENCODE_CONFIG_CONTENT={"model":"opencode/deepseek-v4.1-flash-free"}' AGENTBOARD_ACTOR=manager opencode --standalone --auto --prompt "$opencode_prompt")
+    argv=(env 'OPENCODE_CONFIG_CONTENT={"model":"opencode/deepseek-v4.1-flash-free"}' AGENTBOARD_ACTOR=manager opencode --standalone --auto --prompt "$opencode_prompt")
     hargs=(--standalone --auto --prompt "$opencode_prompt")
     ;;
 esac
