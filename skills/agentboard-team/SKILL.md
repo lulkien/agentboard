@@ -78,7 +78,7 @@ The platform answers this, and the manager reads it once at startup, in this ord
 
 In herdr or hc, use the agent kind the user specified. If the kind is not
 specified, ask; use the launch table's seat-specific model and effort defaults for
-Claude or Codex. No variable of our own chooses the seat system, and `herdr-app
+every client. No variable of our own chooses the seat system, and `herdr-app
 status` only says whether the person's window is open — a question for watching,
 not for picking a workflow.
 
@@ -101,21 +101,21 @@ profile and no deny list: what a seat may and may never do is written in its rol
 skill and `roles.md`, and a seat that ignores them is a contract breach the
 reviewer reopens, not a launch flag.
 
-For Claude, analyst, counter-analyst, reviewer, designer and librarian use Opus at
-medium effort, and coder uses Sonnet at low effort. Designer and librarian use
-the analyst model/effort for each client. Codex takes the model and effort as flags. Swap a model only when
-the human names a different one.
+The table gives every client's model and effort by seat; designer and librarian
+follow the analyst row. Command Code keeps client defaults except for coder, which
+pins `--effort off`. Swap a model only when the human names a different one.
 
 Every OpenCode seat uses `opencode/deepseek-v4.1-flash-free` to save the paid
 Codex, Claude and agy token pools.
 
-| Seat | Claude (`--kind claude`) | Codex (`--kind codex`) |
-| --- | --- | --- |
-| analyst | `--model claude-opus-5-5 --effort medium` | `--model gpt-6-sol -c model_reasoning_effort=medium` |
-| counter-analyst | `--model claude-opus-5-5 --effort medium` | `--model gpt-6-sol -c model_reasoning_effort=medium` |
-| coder | `--model claude-sonnet-5-5 --effort low` | `--model gpt-6-luna -c model_reasoning_effort=low` |
-| reviewer | `--model claude-opus-5-5 --effort medium` | `--model gpt-6-sol -c model_reasoning_effort=medium` |
-| designer, librarian | same as analyst | same as analyst |
+| Seat | Claude (`--kind claude`) | agy (`--kind agy`) | Codex (`--kind codex`) | Command Code (hc only) |
+| --- | --- | --- | --- | --- |
+| manager (via `agentboard-manager`) | `--model claude-sonnet-5-5` | `--model gemini-4-neon-medium` | `--model gpt-6-sol -c model_reasoning_effort=medium` | default model and effort |
+| analyst | `--model claude-opus-5-5 --effort medium` | `--model gemini-4-hydrogen-medium` | `--model gpt-6-sol -c model_reasoning_effort=medium` | default model and effort |
+| counter-analyst | `--model claude-opus-5-5 --effort medium` | `--model gemini-4-hydrogen-medium` | `--model gpt-6-sol -c model_reasoning_effort=medium` | default model and effort |
+| coder | `--model claude-sonnet-5-5 --effort low` | `--model gemini-4-hydrogen-low` | `--model gpt-6-luna -c model_reasoning_effort=low` | default model, `--effort off` |
+| reviewer | `--model claude-sonnet-5-5 --effort medium` | `--model gemini-4-hydrogen-low` | `--model gpt-6-luna -c model_reasoning_effort=medium` | default model and effort |
+| designer, librarian | same as analyst | same as analyst | same as analyst | same as analyst |
 
 ```bash
 export REPO=/path/to/repo
@@ -130,7 +130,7 @@ env AGENTBOARD_ACTOR=counter-analyst herdr agent start counter-analyst --kind cl
 env AGENTBOARD_ACTOR=coder herdr agent start coder --kind claude --pane "$PANE_CODER" -- \
   --model claude-sonnet-5-5 --effort low --dangerously-skip-permissions
 env AGENTBOARD_ACTOR=reviewer herdr agent start reviewer --kind claude --pane "$PANE_REVIEWER" -- \
-  --model claude-opus-5-5 --effort medium --dangerously-skip-permissions
+  --model claude-sonnet-5-5 --effort medium --dangerously-skip-permissions
 
 # Codex seats
 env AGENTBOARD_ACTOR=analyst herdr agent start analyst --kind codex --pane "$PANE_ANALYST" -- \
@@ -140,15 +140,16 @@ env AGENTBOARD_ACTOR=counter-analyst herdr agent start counter-analyst --kind co
 env AGENTBOARD_ACTOR=coder herdr agent start coder --kind codex --pane "$PANE_CODER" -- \
   --model gpt-6-luna -c model_reasoning_effort=low --dangerously-bypass-approvals-and-sandbox
 env AGENTBOARD_ACTOR=reviewer herdr agent start reviewer --kind codex --pane "$PANE_REVIEWER" -- \
-  --model gpt-6-sol -c model_reasoning_effort=medium --dangerously-bypass-approvals-and-sandbox
+  --model gpt-6-luna -c model_reasoning_effort=medium --dangerously-bypass-approvals-and-sandbox
 
 # Grok seats: non-coder seats use Grok's trust and approve flags; coder adds low effort
 env AGENTBOARD_ACTOR=<non-coder-seat> herdr agent start <non-coder-seat> --kind grok --pane "$PANE" -- --trust --always-approve
 env AGENTBOARD_ACTOR=coder herdr agent start coder --kind grok --pane "$PANE_CODER" -- --trust --always-approve --reasoning-effort low
 
 # agy seats: the entry prompt travels in -i, so no herdr agent prompt follows
-# Model by seat: analyst/counter-analyst/reviewer/designer/librarian use gemini-4-neon-medium;
-# coder uses gemini-4-hydrogen-low; manager uses gemini-4-neon-medium.
+# analyst/counter-analyst/designer/librarian use gemini-4-hydrogen-medium;
+# coder and reviewer use gemini-4-hydrogen-low.
+# Manager uses gemini-4-neon-medium.
 env AGENTBOARD_ACTOR=<seat> herdr agent start <seat> --kind agy --pane "$PANE" -- \
   --dangerously-skip-permissions --model <seat-model> -i '/agentboard-<seat> T<id>'
 
@@ -221,7 +222,7 @@ hc run --bg --name counter-analyst --cwd "$REPO" -- env AGENTBOARD_ACTOR=counter
 hc run --bg --name coder --cwd "$REPO" -- env AGENTBOARD_ACTOR=coder claude \
   --model claude-sonnet-5-5 --effort low --dangerously-skip-permissions
 hc run --bg --name reviewer --cwd "$REPO" -- env AGENTBOARD_ACTOR=reviewer claude \
-  --model claude-opus-5-5 --effort medium --dangerously-skip-permissions
+  --model claude-sonnet-5-5 --effort medium --dangerously-skip-permissions
 
 # Grok Build seats: non-coder seats use the two flags; coder adds low effort
 hc run --bg --name <non-coder-seat> --cwd "$REPO" -- env AGENTBOARD_ACTOR=<non-coder-seat> grok --trust --always-approve
@@ -236,11 +237,11 @@ hc run --bg --name counter-analyst --cwd "$REPO" -- env AGENTBOARD_ACTOR=counter
 hc run --bg --name coder --cwd "$REPO" -- env AGENTBOARD_ACTOR=coder codex --no-daemon \
   --model gpt-6-luna -c model_reasoning_effort=low --dangerously-bypass-approvals-and-sandbox
 hc run --bg --name reviewer --cwd "$REPO" -- env AGENTBOARD_ACTOR=reviewer codex --no-daemon \
-  --model gpt-6-sol -c model_reasoning_effort=medium --dangerously-bypass-approvals-and-sandbox
+  --model gpt-6-luna -c model_reasoning_effort=medium --dangerously-bypass-approvals-and-sandbox
 
-# agy seats: gemini-4-neon-medium for analyst, counter-analyst, reviewer,
-# designer and librarian;
-# gemini-4-hydrogen-low for coder; gemini-4-neon-medium for manager.
+# agy seats: analyst, counter-analyst, designer and librarian use
+# gemini-4-hydrogen-medium; coder and reviewer use gemini-4-hydrogen-low;
+# manager stays on gemini-4-neon-medium.
 hc run --bg --name <seat> --cwd "$REPO" -- env AGENTBOARD_ACTOR=<seat> agy \
   --dangerously-skip-permissions --model <seat-model> -i '/agentboard-<seat> T<id>'
 
@@ -252,9 +253,13 @@ hc run --bg --name <seat> --cwd "$REPO" -- env AGENTBOARD_ACTOR=<seat> \
 # Use the literal `Use skill agentboard-<seat>...` prompt form above. The slash
 # form only opens the TUI; `Use the agentboard-<seat> skill...` was not recognized.
 
-# Command Code seats (hc only); --trust skips the project-trust prompt
-hc run --bg --name <seat> --cwd "$REPO" -- env AGENTBOARD_ACTOR=<seat> command-code \
+# Command Code seats (hc only); --trust skips the project-trust prompt.
+# Non-coder seats keep the client's configured model and effort.
+hc run --bg --name <non-coder-seat> --cwd "$REPO" -- env AGENTBOARD_ACTOR=<non-coder-seat> command-code \
   --skip-onboarding --trust --dangerously-skip-permissions
+# Coder pins `--effort off`; every other seat omits `--effort`.
+hc run --bg --name coder --cwd "$REPO" -- env AGENTBOARD_ACTOR=coder command-code \
+  --skip-onboarding --trust --dangerously-skip-permissions --effort off
 
 # The first prompt is the seat skill and the row: /agentboard-<seat> T<id> for
 # Claude, Grok and Command Code; $agentboard-<seat> T<id> for Codex. A terminal that
@@ -310,7 +315,11 @@ launch recipes above; use the agentboard installation procedure for client setup
 | OpenCode | five core; designer on demand; librarian interactive; `--standalone` required | See OpenCode recipe above; manager via `agentboard-manager opencode` | global `agentboard` entry | `--auto` | See launch recipe |
 | Internal subagent | any seat, one-shot | the host's Agent call, when neither `HERDR_ENV=1` nor any `HC_*` variable is set | CLI with `--actor <seat>` (see the subagent section) | the host's | the seat's entry skill, named in the prompt |
 
-Model and effort per seat come from the launch table for Claude and Codex; designer and librarian use the analyst row. Grok coder adds `--reasoning-effort low`. agy takes the effort in the model id: `gemini-4-neon-medium` for analyst, counter-analyst, reviewer, designer, librarian and manager, and `gemini-4-hydrogen-low` for coder.
+Model and effort by seat come from the launch table for Claude, agy, Codex and
+Command Code; designer and librarian follow the analyst row. Grok coder adds
+`--reasoning-effort low`. agy gives analyst, counter-analyst, designer and librarian
+`gemini-4-hydrogen-medium`, coder and reviewer `gemini-4-hydrogen-low`, and manager
+`gemini-4-neon-medium`. Command Code coder pins `--effort off`.
 agy needs a one-time onboarding (terms and data-use screen) done by a human, and its working directory must be listed in `trustedWorkspaces` in `~/.gemini/antigravity-cli/settings.json`; the installer never writes either. Install the shared skills with the agentboard skill installer, then launch seats using the recipes above.
 
 ## Register a seat's MCP server

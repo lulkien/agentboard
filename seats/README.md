@@ -64,7 +64,9 @@ helper runs):
     env AGENTBOARD_ACTOR=<canonical-seat> herdr agent start <session-name> --kind agy --pane "$PANE" -- --dangerously-skip-permissions --model <seat-model> -i '/agentboard-<canonical-seat> T<id>'
     hc run --bg --name <session-name> --cwd "$REPO" -- env AGENTBOARD_ACTOR=<canonical-seat> agy --dangerously-skip-permissions --model <seat-model> -i '/agentboard-<canonical-seat> T<id>'
 
-Model by seat: analyst, counter-analyst, reviewer, designer and librarian use `gemini-4-neon-medium`; coder uses `gemini-4-hydrogen-low`; manager remains on `gemini-4-neon-medium`.
+Model by seat: analyst, counter-analyst, designer and librarian use `gemini-4-hydrogen-medium`; coder and reviewer use `gemini-4-hydrogen-low`.
+
+Manager stays on `gemini-4-neon-medium`.
 
 `agentboard-manager agy` does the same for the manager with `gemini-4-neon-medium` and
 `-i /agentboard-manager`; an optional prompt follows `--` and is passed with the skill
@@ -84,10 +86,13 @@ registers it with `command-code mcp add-json -s user agentboard`, which resolves
 
 Command Code is hc only: herdr has no `command-code` agent kind. It takes its entry
 prompt as a positional argument and submits it at startup, so no typing helper runs.
-Launch a seat as its board actor:
+Launch a seat as its board actor. Non-coder seats keep the configured model and
+effort; coder adds `--effort off`:
 
-    hc run --bg --name <seat> --cwd "$REPO" -- env AGENTBOARD_ACTOR=<seat> command-code \
+    hc run --bg --name <non-coder-seat> --cwd "$REPO" -- env AGENTBOARD_ACTOR=<non-coder-seat> command-code \
       --skip-onboarding --trust --dangerously-skip-permissions
+    hc run --bg --name coder --cwd "$REPO" -- env AGENTBOARD_ACTOR=coder command-code \
+      --skip-onboarding --trust --dangerously-skip-permissions --effort off
 
 The first prompt is the seat skill and the row, sent with `hc send --wait` like the
 Claude seats:
@@ -95,9 +100,9 @@ Claude seats:
     hc send --wait analyst '/agentboard-analyst T<id>'
 
 `--trust` skips the project-trust prompt for the seat's working directory, and
-`--dangerously-skip-permissions` is Command Code's unattended mode. Seats use the
-client's configured default model; pin one with `--model <id> --effort <level>` when
-the human names it, since the accepted effort values depend on the model
+`--dangerously-skip-permissions` is Command Code's unattended mode. Seats keep the
+configured model; only the coder pins effort off. A human can name a model to add
+`--model <id>`, but accepted effort values depend on it
 (`claude-*` takes `low|medium|high|xhigh|max`, others differ).
 
 `agentboard-manager command-code` starts the manager the same way with

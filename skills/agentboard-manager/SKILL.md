@@ -46,9 +46,13 @@ seat is a named terminal and `hc send` waits for the program to pause.
    /api/health`) before launching HTTP seats. Each seat's actor is the
    `AGENTBOARD_ACTOR` it was launched with (`env AGENTBOARD_ACTOR=<seat> ...`); the
    global MCP entry sends it as a bearer token. The
-   manual's launch sections have the exact commands and preferred-model table
-   (Claude Opus/Sonnet 5.5;
-   Codex Sol with model and effort passed as flags). The seven canonical
+   manual's launch sections carry the per-seat models and exact commands:
+   Claude runs manager and reviewer on Sonnet 5.5, analyst and counter at
+   Opus 5.5 medium, and coder at Sonnet 5.5 low; agy uses Hydrogen medium
+   for analysis, Hydrogen low for coding and review, Neon medium for manager;
+   Codex uses Sol medium for manager and analysis, Luna low for coding and
+   Luna medium for review; Command Code keeps client defaults except
+   coder's `--effort off`. The seven canonical
    `AGENTBOARD_ACTOR` / MCP bearer keys are: `manager`, `coder`, `reviewer`,
    `analyst`, `counter-analyst`, `librarian`, `designer`. Never invent ad-hoc
    roster names (such as `analyst-2` or `counter-analyst-3`). Multiple
