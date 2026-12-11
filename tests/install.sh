@@ -16,6 +16,8 @@ real_grok=$(command -v grok || true)
 real_agy=$(command -v agy || true)
 real_opencode=$(command -v opencode || true)
 real_command_code=$(command -v command-code || true)
+real_copilot=$(command -v copilot || true)
+real_freehand=$(command -v freehand || true)
 n=0 fail=0
 ok() { n=$((n + 1)); }
 bad() { n=$((n + 1)); fail=$((fail + 1)); echo "FAIL: $*" >&2; }
@@ -36,7 +38,7 @@ inst() { # inst [args]: run the installer; stdout in $tmp/out, stderr in $tmp/er
 # real_<cli>, where each stub hands the call to the real binary. The variable name
 # for a hyphenated client replaces the hyphen with an underscore.
 mkdir -p "$tmp/bin"
-for cli in claude codex grok agy opencode command-code; do
+for cli in claude codex grok agy opencode command-code copilot freehand; do
   var="real_${cli//-/_}"
   cat >"$tmp/bin/$cli" <<SH
 #!/usr/bin/env bash
@@ -96,6 +98,10 @@ has "grok add argv" 'grok mcp add -s user --transport http agentboard http://127
 has "command-code add argv" 'command-code mcp add-json -s user agentboard {"transport": "http", "url": "http://127.0.0.1:8765/mcp", "headers": {"Authorization": "Bearer ${AGENTBOARD_ACTOR}"}}' "$tmp/mcp.log"
 has "agy remove argv" "agy mcp remove agentboard" "$tmp/mcp.log"
 has "agy add argv names the shim" "agy mcp add agentboard $repo/seats/agy/agentboard-stdio" "$tmp/mcp.log"
+has "copilot remove argv" "copilot mcp remove agentboard" "$tmp/mcp.log"
+has "copilot add argv names the shim" "copilot mcp add agentboard -- $repo/seats/agy/agentboard-stdio" "$tmp/mcp.log"
+has "freehand add argv uses actor header substitution" 'freehand mcp add agentboard --url http://127.0.0.1:8765/mcp --header Authorization=Bearer ${AGENTBOARD_ACTOR}' "$tmp/mcp.log"
+is "freehand is registered with no removal step" bash -c '! grep -q "freehand mcp remove" "$1"' _ "$tmp/mcp.log"
 has "opencode add argv uses actor header substitution" 'opencode mcp add --global --url http://127.0.0.1:8765/mcp --header Authorization=Bearer {env:AGENTBOARD_ACTOR} agentboard' "$tmp/mcp.log"
 is "skills CLI owns skill installation" test ! -e "$home/.gemini/config/skills" -a ! -e "$home/.claude/skills"
 is "no role home is created" test ! -e "$home/.local/share/agentboard"
@@ -167,6 +173,24 @@ for agent in codex grok claude agy opencode command-code; do
   is "--agent $agent leaves launcher and unit alone" test ! -e "$home/.local/bin/agentboard-manager" -a ! -e "$home/.config/systemd/user/agentboard.service"
 done
 
+# copilot is MCP-only: no skills CLI call, one shim entry, and a rerun replaces it
+newhome
+: >"$tmp/skills.log"; : >"$tmp/mcp.log"
+STUB_MCP_LOG="$tmp/mcp.log" inst --agent copilot --skip-binary; code=$?
+is "--agent copilot install succeeds" test "$code" -eq 0
+is "--agent copilot runs no skills CLI" test ! -s "$tmp/skills.log"
+has "--agent copilot removes then adds the shim entry" "copilot mcp add agentboard -- $repo/seats/agy/agentboard-stdio" "$tmp/mcp.log"
+is "--agent copilot leaves launcher and unit alone" test ! -e "$home/.local/bin/agentboard-manager" -a ! -e "$home/.config/systemd/user/agentboard.service"
+
+# freehand is MCP-only: no skills CLI call, one header entry, and `add` replaces it
+newhome
+: >"$tmp/skills.log"; : >"$tmp/mcp.log"
+STUB_MCP_LOG="$tmp/mcp.log" inst --agent freehand --skip-binary; code=$?
+is "--agent freehand install succeeds" test "$code" -eq 0
+is "--agent freehand runs no skills CLI" test ! -s "$tmp/skills.log"
+has "--agent freehand registers the actor header entry" 'freehand mcp add agentboard --url http://127.0.0.1:8765/mcp --header Authorization=Bearer ${AGENTBOARD_ACTOR}' "$tmp/mcp.log"
+is "--agent freehand leaves launcher and unit alone" test ! -e "$home/.local/bin/agentboard-manager" -a ! -e "$home/.config/systemd/user/agentboard.service"
+
 # npx is the fallback when bunx is absent; no runner fails before cargo or writes.
 newhome
 mkdir -p "$tmp/npxonly"
@@ -182,8 +206,9 @@ is "npx fallback succeeds" test "$code" -eq 0
 has "npx fallback uses non-interactive pinned package" "npx -y skills@1.9.0 add $repo -g -a universal -s * -y | DO_NOT_TRACK=1" "$tmp/skills.log"
 newhome
 mkdir -p "$tmp/noskills"
+ln -s "$(command -v python3)" "$tmp/noskills/python3"
 : >"$STUB_CARGO_LOG"
-HOME="$home" PATH="$tmp/noskills:/usr/bin:/bin" ./install.py --agent grok >"$tmp/out" 2>"$tmp/err"; code=$?
+HOME="$home" PATH="$tmp/noskills" ./install.py --agent grok >"$tmp/out" 2>"$tmp/err"; code=$?
 is "missing skills runner refuses before cargo and writes" test "$code" -eq 1 -a ! -s "$STUB_CARGO_LOG" -a ! -e "$home/.agents" -a ! -e "$home/.local/bin/agentboard-manager"
 has "missing skills runner explains requirement" "neither bunx nor npx found on PATH" "$tmp/err"
 newhome
@@ -372,15 +397,81 @@ else
   echo "SKIP: agy cases need agy"
 fi
 
+# --- copilot: one shim entry, replacing any earlier one, through the real CLI ---
+if [ -n "$real_copilot" ]; then
+  export real_copilot
+  newhome
+  export COPILOT_HOME=$home/.copilot
+  shim=$repo/seats/agy/agentboard-stdio
+  seed() { HOME="$home" PATH="$tmp/bin:$PATH" "$@" >/dev/null 2>&1; }
+  seed "$real_copilot" mcp add keep -- /bin/true
+  seed "$real_copilot" mcp add --transport http agentboard http://127.0.0.1:8765/mcp
+  copilot_shape() {
+    python3 - "$COPILOT_HOME/mcp-config.json" "$shim" <<'PY'
+import json, sys
+servers = json.load(open(sys.argv[1]))["mcpServers"]
+assert [k for k in servers if k == "agentboard"] == ["agentboard"]
+entry = servers["agentboard"]
+assert entry["command"] == sys.argv[2] and entry.get("args") == [], entry
+assert "url" not in entry, entry
+assert "keep" in servers
+PY
+  }
+  inst --agent copilot --skip-binary; code=$?
+  is "copilot first install exits 0" test "$code" -eq 0
+  is "copilot first install: one shim entry replaces the http entry, keep survives" copilot_shape
+  inst --agent copilot --skip-binary; code=$?
+  is "copilot second install exits 0" test "$code" -eq 0
+  is "copilot second install: still one shim entry" copilot_shape
+  unset COPILOT_HOME real_copilot
+else
+  echo "SKIP: copilot cases need copilot"
+fi
+
+# --- freehand: one header entry, replacing any earlier one, through the real CLI ---
+if [ -n "$real_freehand" ]; then
+  export real_freehand
+  newhome
+  export FREEHAND_HOME=$home/.freehand
+  seed() { HOME="$home" PATH="$tmp/bin:$PATH" "$@" >/dev/null 2>&1; }
+  seed "$real_freehand" mcp add keep -- /bin/true
+  seed "$real_freehand" mcp add agentboard --url http://127.0.0.1:9999/mcp
+  freehand_shape() {
+    python3 - "$FREEHAND_HOME/config.json" <<'INNER'
+import json, sys
+servers = json.load(open(sys.argv[1]))["mcp_servers"]
+assert [k for k in servers if k == "agentboard"] == ["agentboard"]
+entry = servers["agentboard"]
+assert entry["url"] == "http://127.0.0.1:8765/mcp", entry
+assert entry["headers"] == {"Authorization": "Bearer ${AGENTBOARD_ACTOR}"}, entry
+assert entry.get("command") is None, entry
+assert "keep" in servers
+INNER
+  }
+  inst --agent freehand --skip-binary; code=$?
+  is "freehand first install exits 0" test "$code" -eq 0
+  is "freehand first install: the actor header entry replaces the seed, keep survives" freehand_shape
+  inst --agent freehand --skip-binary; code=$?
+  is "freehand second install exits 0" test "$code" -eq 0
+  is "freehand second install: still one entry" freehand_shape
+  unset FREEHAND_HOME real_freehand
+else
+  echo "SKIP: freehand cases need freehand"
+fi
+
 # --- help and the three-flag surface -----------------------------------------
 newhome
 for args in -h --help; do
   inst $args; code=$?
   is "$args exits 0" test "$code" -eq 0
   has "$args shows usage" 'usage: install.py [-h] [--agent AGENT[,AGENT...]] [--force] [--skip-binary]' "$tmp/out"
-  has "$args lists client names" 'codex,claude,grok,agy,opencode,command-code' "$tmp/out"
+  has "$args lists freehand" 'freehand' "$tmp/out"
   is "$args writes nothing" test ! -e "$home/.agents" -a ! -e "$home/.local/bin"
 done
+# argparse may wrap the help, so the exact published client set is asserted on the refusal line.
+inst --agent nosuchclient; code=$?
+is "an unknown --agent client exits usage 2" test "$code" -eq 2
+has "--agent refuses with the whole client list" 'expects a comma-list of codex,claude,grok,agy,opencode,command-code,copilot,freehand without duplicates' "$tmp/err"
 for flag in --grok-only --skip-grok --bogus; do
   # shellcheck disable=SC2086
   inst $flag; code=$?

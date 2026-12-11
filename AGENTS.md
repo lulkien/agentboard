@@ -44,11 +44,11 @@ and uses scratch boards; the daemon suites start their own loopback listeners.
 | `python3 tests/daemon.py` | `daemon: 353/353 passed (http, lmdb)` (scratch boards, loopback port 0) |
 | `bash tests/race.sh` | `ok: 8 processes claimed 24 tasks, 24 distinct, 24 claimed events` |
 | `bash tests/migrate.sh` | `migrate: 31/31 passed (scratch LMDB, stepwise)`; or `SKIP migrate: Python lmdb unavailable offline (use uv run --with lmdb)` |
-| `bash tests/install.sh` | `169/169 passed (installer)` (isolated homes; cargo and skills CLI stubbed; no board writes) |
+| `bash tests/install.sh` | `195/195 passed (installer)` (isolated homes; cargo and skills CLI stubbed; no board writes) |
 | `bash tests/agentboard-manager.sh` (stub herdr and hc; no live pane or terminal) | `193/193 passed (manager launcher)` |
 | `bash tests/counter-loop.sh` (scratch board, real binary; the analyst/counter-analyst protocol) | `30/30 passed (counter loop)` |
 | `python3 scripts/sync-tool-count.py --check` | `MCP router: 12 tools; published counts match` |
-| `python3 tests/doc-names.py` | `doc-names: 17 pages, 145 CLI names, 213 MCP names passed` |
+| `python3 tests/doc-names.py` | `doc-names: 17 pages, 146 CLI names, 213 MCP names passed` |
 | `python3 scripts/doc-overlap.py` | four zero-count lines, exit 0 |
 | `bash scripts/gate.sh` | `GATES OK: 15 gates passed`; with `--full` `GATES OK: 16 gates passed` |
 | `bash scripts/gate.sh --prebuilt` | `GATES OK: 11 gates passed` (reviewer; venv on PATH) |
@@ -209,5 +209,6 @@ screenshots from the coder report because browser use is not verified in the san
 - `seats/` — the manager launcher and the systemd unit. The one installer is the repository-root `./install.py` (`-h`,
 `--agent`, `--force`, `--skip-binary`): it runs `cargo install --path . --locked`,
 installs skills through `bunx`/`npx skills@1.9.0`, and registers the global MCP
-entry per client; it only names old role homes as leftovers; it writes a default
+entry per client (Copilot and Freehand are MCP-only: the skills CLI has no target for
+them, and Freehand reads its own `~/.freehand/skills`); it only names old role homes as leftovers; it writes a default
 client home only through each client's own `mcp add` (one global `agentboard` entry).

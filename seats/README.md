@@ -33,9 +33,16 @@ else written. `--skip-binary` skips the build. It requires `bunx` or `npx` on
   `codex mcp add --url ... --bearer-token-env-var AGENTBOARD_ACTOR`,
   `grok mcp add -s user --transport http ... -H 'Authorization: Bearer ${AGENTBOARD_ACTOR}'`,
   `command-code mcp add-json -s user agentboard '{"transport":"http","url":...,
-  "headers":{"Authorization":"Bearer ${AGENTBOARD_ACTOR}"}}'`, and
-  `opencode mcp add --global --url ... --header 'Authorization=Bearer {env:AGENTBOARD_ACTOR}' agentboard`.
-  OpenCode sends `Bearer` with no token if `AGENTBOARD_ACTOR` is unset or empty, which
+  "headers":{"Authorization":"Bearer ${AGENTBOARD_ACTOR}"}}'`,
+  `opencode mcp add --global --url ... --header 'Authorization=Bearer {env:AGENTBOARD_ACTOR}' agentboard`,
+  `copilot mcp add agentboard -- <repo>/seats/agy/agentboard-stdio` (after `copilot mcp remove
+  agentboard`; Copilot expands no variable in an entry, so it gets the same stdio shim as agy), and
+  `freehand mcp add agentboard --url ... --header 'Authorization=Bearer ${AGENTBOARD_ACTOR}'`
+  (Freehand expands `${VAR}` in a header from its own environment at each call, and its `add`
+  replaces an entry of the same name, so it needs no removal step).
+  Copilot and Freehand get only this MCP entry: the `skills` CLI has no target for them, so the
+  installer runs no skills CLI for them.
+  OpenCode and Freehand send `Bearer` with no token if `AGENTBOARD_ACTOR` is unset or empty, which
   the daemon rejects with HTTP 400; always set it for each seat. A rerun
   replaces the entry and leaves other servers alone. A client missing from `PATH` gets
   a `note:` line; a failing add exits 1 with the client's output. The entry resolves

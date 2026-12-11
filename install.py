@@ -20,7 +20,7 @@ import sys
 import json
 
 SEATS = ["analyst", "coder", "manager", "reviewer"]
-AGENTS = ("codex", "claude", "grok", "agy", "opencode", "command-code")
+AGENTS = ("codex", "claude", "grok", "agy", "opencode", "command-code", "copilot", "freehand")
 CLAUDE_MARK = "agentboardGenerated"
 BEGIN = b"# BEGIN AGENTBOARD RULES"
 END = b"# END AGENTBOARD RULES"
@@ -142,6 +142,7 @@ def report_leftovers(home, src):
 
 
 GLOBAL_MCP_URL = "http://127.0.0.1:8765/mcp"
+SHIM = os.path.join(os.path.dirname(os.path.abspath(__file__)), "seats/agy/agentboard-stdio")
 GLOBAL_MCP_ADD = {
     "codex": ["codex", "mcp", "add", "agentboard", "--url", GLOBAL_MCP_URL,
               "--bearer-token-env-var", "AGENTBOARD_ACTOR"],
@@ -153,16 +154,22 @@ GLOBAL_MCP_ADD = {
     "command-code": ["command-code", "mcp", "add-json", "-s", "user", "agentboard", json.dumps(
         {"transport": "http", "url": GLOBAL_MCP_URL,
          "headers": {"Authorization": "Bearer ${AGENTBOARD_ACTOR}"}})],
-    # agy expands no variable in an entry, so it gets the stdio shim, which inherits the launch env.
-    "agy": ["agy", "mcp", "add", "agentboard", os.path.join(os.path.dirname(os.path.abspath(__file__)), "seats/agy/agentboard-stdio")],
+    # agy and copilot expand no variable in an entry, so they get the stdio shim, which inherits the launch env.
+    "agy": ["agy", "mcp", "add", "agentboard", SHIM],
+    "copilot": ["copilot", "mcp", "add", "agentboard", "--", SHIM],
     "opencode": ["opencode", "mcp", "add", "--global", "--url", GLOBAL_MCP_URL,
                  "--header", "Authorization=Bearer {env:AGENTBOARD_ACTOR}", "agentboard"],
+    # freehand expands ${VAR} in a header from its own environment at each call, and `add`
+    # replaces an entry of the same name, so no removal step is needed.
+    "freehand": ["freehand", "mcp", "add", "agentboard", "--url", GLOBAL_MCP_URL,
+                 "--header", "Authorization=Bearer ${AGENTBOARD_ACTOR}"],
 }
 
 
 REMOVE_FIRST = {
     "claude": ["claude", "mcp", "remove", "-s", "user", "agentboard"],
     "agy": ["agy", "mcp", "remove", "agentboard"],
+    "copilot": ["copilot", "mcp", "remove", "agentboard"],
 }
 
 
@@ -218,7 +225,7 @@ def main():
     src = os.path.join(repo, "seats")
     home = os.environ["HOME"]
     selective = selected_agents is not None
-    agents = [name for name in ("codex", "claude", "grok", "agy", "opencode", "command-code") if not selective or name in selected_agents]
+    agents = [name for name in AGENTS if not selective or name in selected_agents]
 
     runner = find_skills_runner()
     if runner is None:
@@ -268,7 +275,10 @@ def main():
         os.symlink(s, d)
         print(f"linked: {d} -> {s}")
 
-    install_skills(runner, repo, agents)
+    # copilot and freehand get only the MCP entry here; the skills CLI target map has no row for them.
+    skill_agents = [name for name in agents if name in SKILLS_AGENTS]
+    if skill_agents:
+        install_skills(runner, repo, skill_agents)
     if not selective:
         link(f"{src}/agentboard-manager", f"{home}/.local/bin/agentboard-manager")
         link(f"{src}/systemd/agentboard.service", f"{home}/.config/systemd/user/agentboard.service")
