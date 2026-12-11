@@ -40,8 +40,7 @@ else written. `--skip-binary` skips the build. It requires `bunx` or `npx` on
   `freehand mcp add agentboard --url ... --header 'Authorization=Bearer ${AGENTBOARD_ACTOR}'`
   (Freehand expands `${VAR}` in a header from its own environment at each call, and its `add`
   replaces an entry of the same name, so it needs no removal step).
-  Copilot and Freehand get only this MCP entry: the `skills` CLI has no target for them, so the
-  installer runs no skills CLI for them.
+  Copilot gets only the MCP entry. Freehand gets that entry plus the eight skills linked directly into `~/.freehand/skills`; the `skills` CLI has no Freehand target.
   OpenCode and Freehand send `Bearer` with no token if `AGENTBOARD_ACTOR` is unset or empty, which
   the daemon rejects with HTTP 400; always set it for each seat. A rerun
   replaces the entry and leaves other servers alone. A client missing from `PATH` gets
@@ -125,6 +124,12 @@ block in `~/.codex/rules/default.rules`. The installer no longer reads, writes o
 deletes any of them: they hold sessions and copied credentials. Every run names each
 one in a `note: leftover from an older installer` line; delete them by hand once no
 seat still runs from them. The repo's per-seat cards and profiles are gone.
+
+### Freehand
+
+Install with `./install.py --agent freehand` (or include it in the default install). This registers the global HTTP MCP server and links all eight skills into `~/.freehand/skills`; verify with `freehand skills` and `freehand mcp tools agentboard`. Set `AGENTBOARD_ACTOR` in each Freehand process environment: the manager uses `manager`, workers use their canonical actor. The `freehand` command expands `${AGENTBOARD_ACTOR}` in the Authorization header at each call.
+
+Run a persistent interactive session, then ask Freehand to use `agentboard-manager` (or `/agentboard-manager` if offered by its skill picker). For a worker, launch `env AGENTBOARD_ACTOR=<canonical-seat> freehand`, then ask it to use `agentboard-<canonical-seat> T<id>`. Do not use `freehand -p` for manager or worker seats: it exits after one task. Freehand is run directly in its terminal, not through the herdr/hc launcher; choose the model/provider and permission policy appropriate to the account.
 
 ## Start the manager in the current pane or terminal
 

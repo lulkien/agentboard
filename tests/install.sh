@@ -182,12 +182,15 @@ is "--agent copilot runs no skills CLI" test ! -s "$tmp/skills.log"
 has "--agent copilot removes then adds the shim entry" "copilot mcp add agentboard -- $repo/seats/agy/agentboard-stdio" "$tmp/mcp.log"
 is "--agent copilot leaves launcher and unit alone" test ! -e "$home/.local/bin/agentboard-manager" -a ! -e "$home/.config/systemd/user/agentboard.service"
 
-# freehand is MCP-only: no skills CLI call, one header entry, and `add` replaces it
+# Freehand gets native skill links plus one header entry, and `add` replaces it
 newhome
 : >"$tmp/skills.log"; : >"$tmp/mcp.log"
 STUB_MCP_LOG="$tmp/mcp.log" inst --agent freehand --skip-binary; code=$?
 is "--agent freehand install succeeds" test "$code" -eq 0
 is "--agent freehand runs no skills CLI" test ! -s "$tmp/skills.log"
+for skill in agentboard-team agentboard-analyst agentboard-counter-analyst agentboard-coder agentboard-reviewer agentboard-designer agentboard-librarian agentboard-manager; do
+  is "--agent freehand links $skill" test "$(readlink "$home/.freehand/skills/$skill")" = "$repo/skills/$skill"
+done
 has "--agent freehand registers the actor header entry" 'freehand mcp add agentboard --url http://127.0.0.1:8765/mcp --header Authorization=Bearer ${AGENTBOARD_ACTOR}' "$tmp/mcp.log"
 is "--agent freehand leaves launcher and unit alone" test ! -e "$home/.local/bin/agentboard-manager" -a ! -e "$home/.config/systemd/user/agentboard.service"
 

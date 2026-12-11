@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Install agentboard for every supported client.
 
-Builds the agentboard binary, installs the eight skills with the `skills` CLI, and registers one global `agentboard` MCP entry per
+Builds the agentboard binary, installs skills through the skills CLI or native Freehand links, and registers one global `agentboard` MCP entry per
 selected client through that client's own `mcp add` command. The entry is the same
 for every seat: the seat's name comes from AGENTBOARD_ACTOR in the environment the
 seat is launched with. Role homes and per-seat cards from older installers are never
@@ -199,8 +199,8 @@ def register_global_mcp(agent):
 def main():
     parser = argparse.ArgumentParser(
         prog="install.py",
-        description="Build and install the agentboard binary, install the agentboard skills with "
-        "the skills CLI and register one global agentboard MCP entry per client through its "
+        description="Build and install agentboard, install skills through the skills CLI or Freehand links, "
+        "and register one global MCP entry per client through its "
         "own `mcp add` command. Nothing else is written to the default client homes.",
     )
     parser.add_argument(
@@ -228,7 +228,8 @@ def main():
     agents = [name for name in AGENTS if not selective or name in selected_agents]
 
     runner = find_skills_runner()
-    if runner is None:
+    skill_agents = [name for name in agents if name in SKILLS_AGENTS]
+    if skill_agents and runner is None:
         print("neither bunx nor npx found on PATH; install Bun or Node.js to install skills", file=sys.stderr)
         sys.exit(1)
 
@@ -275,8 +276,24 @@ def main():
         os.symlink(s, d)
         print(f"linked: {d} -> {s}")
 
-    # copilot and freehand get only the MCP entry here; the skills CLI target map has no row for them.
-    skill_agents = [name for name in agents if name in SKILLS_AGENTS]
+    # Freehand reads native skill directories rather than using the skills CLI.
+    if "freehand" in agents:
+        skill_dir = os.path.join(home, ".freehand", "skills")
+        os.makedirs(skill_dir, exist_ok=True)
+        for name in ("agentboard-team", "agentboard-analyst", "agentboard-counter-analyst",
+                     "agentboard-coder", "agentboard-reviewer", "agentboard-designer",
+                     "agentboard-librarian", "agentboard-manager"):
+            source = os.path.join(repo, "skills", name)
+            destination = os.path.join(skill_dir, name)
+            if os.path.islink(destination) and os.readlink(destination) == source:
+                continue
+            if os.path.lexists(destination):
+                if not force or not os.path.islink(destination):
+                    print(f"exists: {destination} (use --force to replace a skill link)", file=sys.stderr)
+                    sys.exit(1)
+                os.unlink(destination)
+            os.symlink(source, destination)
+        print(f"skills: linked eight Freehand skills in {skill_dir}")
     if skill_agents:
         install_skills(runner, repo, skill_agents)
     if not selective:

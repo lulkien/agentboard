@@ -209,6 +209,5 @@ screenshots from the coder report because browser use is not verified in the san
 - `seats/` — the manager launcher and the systemd unit. The one installer is the repository-root `./install.py` (`-h`,
 `--agent`, `--force`, `--skip-binary`): it runs `cargo install --path . --locked`,
 installs skills through `bunx`/`npx skills@1.9.0`, and registers the global MCP
-entry per client (Copilot and Freehand are MCP-only: the skills CLI has no target for
-them, and Freehand reads its own `~/.freehand/skills`); it only names old role homes as leftovers; it writes a default
+entry per client (Copilot is MCP-only; Freehand skills are linked directly to `~/.freehand/skills` because the skills CLI has no target); it only names old role homes as leftovers; it writes a default
 client home only through each client's own `mcp add` (one global `agentboard` entry).

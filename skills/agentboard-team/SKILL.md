@@ -312,6 +312,7 @@ launch recipes above; use the agentboard installation procedure for client setup
 | Command Code | five core; designer on demand; librarian interactive; hc only | `agentboard-manager command-code`; hc `hc run --bg --name <seat> -- env AGENTBOARD_ACTOR=<seat> command-code --skip-onboarding --trust --dangerously-skip-permissions` | global `~/.commandcode/mcp.json` entry (`command-code mcp add-json -s user`), header `Bearer ${AGENTBOARD_ACTOR}` | `--dangerously-skip-permissions` | `/agentboard-<seat>` |
 | Grok | five core; designer on demand; librarian interactive | herdr `env AGENTBOARD_ACTOR=<seat> herdr agent start <seat> --kind grok`; manager via `agentboard-manager grok` | global entry (`grok mcp add -s user`), header `Bearer ${AGENTBOARD_ACTOR}` | `--trust --always-approve` | `/agentboard-<seat>` |
 | agy | five core; designer on demand; librarian interactive | herdr `env AGENTBOARD_ACTOR=<seat> herdr agent start <seat> --kind agy`; hc `hc run --bg --name <seat> -- env AGENTBOARD_ACTOR=<seat> agy`; manager via `agentboard-manager agy`; first prompt in `-i`, no typing helper | global stdio entry (`agy mcp add`), which reads `AGENTBOARD_ACTOR` from the launch environment | `--dangerously-skip-permissions` | `/agentboard-<seat>` |
+| Freehand | interactive sessions; start `env AGENTBOARD_ACTOR=<seat> freehand`, then ask it to use `agentboard-<seat>`; manager: same with `agentboard-manager` | HTTP entry (`freehand mcp add agentboard --url ... --header 'Authorization=Bearer ${AGENTBOARD_ACTOR}'`); native skills in `~/.freehand/skills` | Freehand approval policy | `/agentboard-<seat>` |
 | OpenCode | five core; designer on demand; librarian interactive; `--standalone` required | See OpenCode recipe above; manager via `agentboard-manager opencode` | global `agentboard` entry | `--auto` | See launch recipe |
 | Internal subagent | any seat, one-shot | the host's Agent call, when neither `HERDR_ENV=1` nor any `HC_*` variable is set | CLI with `--actor <seat>` (see the subagent section) | the host's | the seat's entry skill, named in the prompt |
 
@@ -335,7 +336,7 @@ agentboard server; its role skill's first step checks that the board tools answe
 If the CLI uses a custom `AGENTBOARD_DB`, configure the same absolute path for the
 optional systemd user unit, which the installer links but never enables or starts.
 
-The installer delegates global skill installation to the `skills` CLI. The manager
+The installer delegates global skill installation to the `skills` CLI for supported targets and links Freehand skills directly into `~/.freehand/skills`. Freehand should be run interactively; `-p` is one-shot. The manager
 launcher and optional service unit are part of the agentboard installation.
 
 ## Wake loop

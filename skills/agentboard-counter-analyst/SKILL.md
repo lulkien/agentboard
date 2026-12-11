@@ -17,7 +17,7 @@ Startup gate: call `board_brief`. If that tool is unavailable or errors,
 connection and end this turn.
 
 Follow the shared process and counter-analyst role in
-`~/.agents/skills/agentboard-team/`.
+`agentboard-team` skill (Freehand reads it from `~/.freehand/skills/agentboard-team/`; other clients use `~/.agents/skills/agentboard-team/`).
 
 1. Find your row: `board_feed` unfiltered for the newest assignment to
    `counter-analyst`, or `task_list(assignee="counter-analyst")`. Proceed when the

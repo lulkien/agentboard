@@ -5,7 +5,7 @@ version: 1.0.0
 ---
 This process uses `AGENTBOARD_ACTOR=designer`.
 
-Read `~/.agents/skills/agentboard-team/SKILL.md`, `workflow.md` and `roles.md`.
+Read `agentboard-team/SKILL.md`, `workflow.md` and `roles.md` (Freehand skill files are under `~/.freehand/skills/agentboard-team/`; other clients use `~/.agents/skills/agentboard-team/`).
 Follow the Designer contract in `roles.md`.
 
 Startup gate: call `board_brief`. If it fails, report to the manager and stop.

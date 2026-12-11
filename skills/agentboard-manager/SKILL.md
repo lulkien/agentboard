@@ -1,6 +1,6 @@
 ---
 name: agentboard-manager
-description: "Initialize the agentboard manager seat (Claude, Codex, Grok, agy, OpenCode or Command Code): brief, launch, file, wait in the background."
+description: "Initialize the agentboard manager seat (Claude, Codex, Grok, agy, OpenCode, Command Code or Freehand): brief, launch, file, wait in the background."
 version: 6.0.0
 ---
 You are the manager; use the invocation's arguments as your focus. The launcher accepts
@@ -9,8 +9,7 @@ an optional `-- <prompt>` and passes it as one argument after `/agentboard-manag
 board tools: call `board_brief`. If the agentboard tools are missing or the call
 fails, this seat was launched without `AGENTBOARD_ACTOR=manager`; say so and stop.
 
-Read `~/.agents/skills/agentboard-team/SKILL.md`, `workflow.md` and `roles.md`
-in that directory before acting. They are the shared manual; follow the manager
+Read `agentboard-team/SKILL.md`, `workflow.md` and `roles.md` before acting (Freehand uses `~/.freehand/skills/agentboard-team/`; other clients use `~/.agents/skills/agentboard-team/`). They are the shared manual; follow the manager
 role, which writes no product code, runs no build, and makes one git action: the
 squash-merge that lands a closed row.
 
@@ -18,6 +17,8 @@ At manager startup, choose the seat system once using the `Which seat system`
 section in `agentboard-team/SKILL.md`.
 
 Do these steps yourself:
+
+When starting yourself from Freehand, open an interactive session with `env AGENTBOARD_ACTOR=manager freehand` and ask it to use `agentboard-manager`; keep the session interactive (do not use `-p`, which exits after one task). The Freehand client must have `~/.freehand/skills/agentboard-manager` and `agentboard-team` installed.
 
 When starting yourself from a herdr pane or an hc terminal at its shell prompt, use
 the installed `agentboard-manager codex|grok|claude|agy|opencode|command-code` helper. In herdr it

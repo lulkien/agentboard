@@ -91,8 +91,8 @@ case "$KIND" in
     ;;
   agy)
     # the first prompt travels in -i, so no typing helper runs for agy
-    argv=(env AGENTBOARD_ACTOR=manager agy --dangerously-skip-permissions --model gemini-4-hydrogen-medium -i "$entry")
-    hargs=(--dangerously-skip-permissions --model gemini-4-hydrogen-medium -i "$entry")
+    argv=(env AGENTBOARD_ACTOR=manager agy --dangerously-skip-permissions --model gemini-4-neon-medium -i "$entry")
+    hargs=(--dangerously-skip-permissions --model gemini-4-neon-medium -i "$entry")
     ;;
   command-code)
     argv=(env AGENTBOARD_ACTOR=manager command-code --skip-onboarding --trust --dangerously-skip-permissions "$entry")
@@ -104,15 +104,15 @@ case "$KIND" in
 esac
 
 log=${XDG_RUNTIME_DIR:-/tmp}/agentboard-manager-start.log
+# Prevent inherited role homes and client config from changing the manager's identity.
+unset CODEX_HOME CLAUDE_CONFIG_DIR GROK_HOME OPENCODE_CONFIG OPENCODE_CONFIG_DIR OPENCODE_CONFIG_CONTENT
+if [[ $KIND == opencode ]]; then
+  export OPENCODE_CONFIG_CONTENT='{"model":"opencode/deepseek-v4.1-flash-free"}'
+fi
 if [[ $world == herdr ]]; then
   herdr tab rename "$HERDR_TAB_ID" manager
   # the board actor rides in the environment herdr gives the agent
   export AGENTBOARD_ACTOR=manager
-  unset CODEX_HOME CLAUDE_CONFIG_DIR GROK_HOME
-  if [[ $KIND == opencode ]]; then
-    unset OPENCODE_CONFIG OPENCODE_CONFIG_DIR OPENCODE_CONFIG_CONTENT
-    export OPENCODE_CONFIG_CONTENT='{"model":"opencode/deepseek-v4.1-flash-free"}'
-  fi
   setsid bash -c '
     pane=$1 kind=$2 entry=$3
     shift 3

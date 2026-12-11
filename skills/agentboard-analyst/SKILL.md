@@ -18,8 +18,7 @@ Startup gate: call `board_brief` before reading a row. A missing tool or failed
 call means `AGENTBOARD_ACTOR=analyst` was not set; report that to the manager and
 stop because no board is available.
 
-Use the shared workflow and analyst role in `~/.agents/skills/agentboard-team/`
-as the canonical process instructions.
+Use the shared workflow and analyst role from `agentboard-team` (Freehand: `~/.freehand/skills/agentboard-team/`; other clients: `~/.agents/skills/agentboard-team/`) as the canonical process instructions.
 
 1. Find your row: `board_feed` unfiltered for the newest assignment to
    `analyst`, or `task_list(assignee="analyst")`. On a first visit read
