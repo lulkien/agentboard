@@ -37,6 +37,18 @@ One guard runs before every route: `Host` must be the bound address, `localhost`
 403); `/mcp` answers loopback peers only, whatever the bind address (else 403).
 `GET /api/health` answers `{"board": PATH, "instance": ID, "cursor": CURSOR, "map": {"used_bytes": N, "size_bytes": M}}`. Map usage uses LMDB's last used page and page size.
 
+`agentboard mcp-stdio` bridges stdio clients to the daemon's twelve tools without
+opening a board (`--db` has no effect). It reads the actor from `--actor` or
+`AGENTBOARD_ACTOR` and exits `2` on stderr (`agentboard mcp-stdio: set AGENTBOARD_ACTOR`)
+when unset, empty, or whitespace-only. Each non-empty stdin line is forwarded as an
+HTTP/1.1 `POST` to `AGENTBOARD_URL` (default `http://127.0.0.1:8765/mcp`; `http://`
+only, defaulting to port `80` when omitted) with `Authorization: Bearer <actor>`.
+Blank lines are skipped and EOF on stdin exits `0`. 2xx responses (including chunked
+bodies) are flattened onto a single stdout line; invalid or non-`http://` URLs,
+connection or I/O failures, and non-2xx HTTP responses (including daemon HTTP 400
+for a non-canonical actor) return JSON-RPC error `-32603` when the input carries a
+non-null `id`, while notifications and non-JSON lines without an `id` receive no reply.
+
 ### Read-only JSON API
 
 Six GET endpoints, one per dashboard page, behind the same guard: `/api/board`,

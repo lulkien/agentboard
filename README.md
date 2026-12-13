@@ -118,6 +118,7 @@ agentboard project ls
 agentboard project update ID [--name NAME] [--path PATH]
 agentboard project delete ID
 agentboard daemon [IP:PORT] [--allow-non-loopback]
+agentboard mcp-stdio
 ```
 
 Statuses: `todo`, `planning`, `implementing`, `blocked`, `reviewing`, `done`, `canceled`
@@ -254,7 +255,9 @@ replacement edits the same working tree.
 
 MCP is served by `agentboard daemon` at `http://127.0.0.1:8765/mcp` with a bearer
 actor, or `/mcp/<actor>` with the actor in the path. Project scope comes from the tool
-argument or `?project=<id>`.
+argument or `?project=<id>`. Stdio-only clients (or clients without env-var header
+expansion) reach the same twelve tools through `agentboard mcp-stdio` with
+`AGENTBOARD_ACTOR` set (see `PROTOCOL.md`).
 
 | Tool | Answers |
 | --- | --- |
