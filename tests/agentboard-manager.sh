@@ -28,26 +28,6 @@ case $1 in
   wait) echo '{"wait":"exit"}' ;;
 esac
 SH
-cat >"$tmp/bin/herdr" <<'SH'
-#!/usr/bin/env bash
-printf 'CALL' >>"$HERDR_LOG"
-printf ' <%s>' "$@" >>"$HERDR_LOG"
-printf '\n' >>"$HERDR_LOG"
-if [[ $1 == agent && $2 == start && ${3:-} == manager && ${HERDR_ENV:-} == 1 ]]; then
-  printf 'ENV AGENTBOARD_ACTOR=%s CODEX_HOME=%s CLAUDE_CONFIG_DIR=%s GROK_HOME=%s\n' \
-    "${AGENTBOARD_ACTOR:-}" "${CODEX_HOME:-}" "${CLAUDE_CONFIG_DIR:-}" "${GROK_HOME:-}" >>"$HERDR_LOG"
-  if [[ ${5:-} == opencode ]]; then
-    printf 'OPEN CONFIG=%s DIR=%s CONTENT=%s\n' "${OPENCODE_CONFIG:-}" "${OPENCODE_CONFIG_DIR:-}" "${OPENCODE_CONFIG_CONTENT:-}" >>"$HERDR_LOG"
-  fi
-fi
-if [[ $1 == pane && $2 == process-info ]]; then
-  case ${HERDR_MODE:-ready} in
-    ready) echo '{"result":{"process_info":{"foreground_process_group_id":4,"shell_pid":4}}}' ;;
-    missing) echo '{"result":{}}' ;;
-    mismatch) echo '{"result":{"process_info":{"foreground_process_group_id":5,"shell_pid":4}}}' ;;
-  esac
-fi
-SH
 cat >"$tmp/bin/sleep" <<'SH'
 #!/usr/bin/env bash
 if [[ ${1:-} == 0.2 ]]; then exit 0; fi
@@ -70,9 +50,7 @@ for client in claude codex grok agy opencode command-code freehand; do
 SH
 done
 chmod +x "$tmp/bin/"*
-export PATH="$tmp/bin:$PATH" HC_TERMINAL_ID=t4 STUB_HC_LOG="$tmp/hc.log" CLIENT_LOG="$tmp/client.log" HERDR_LOG="$tmp/herdr.log" XDG_RUNTIME_DIR="$tmp"
-# hc cases run outside herdr; the herdr cases set the pane and tab ids themselves
-unset HERDR_PANE_ID HERDR_TAB_ID HERDR_ENV
+export PATH="$tmp/bin:$PATH" HC_TERMINAL_ID=t4 STUB_HC_LOG="$tmp/hc.log" CLIENT_LOG="$tmp/client.log" XDG_RUNTIME_DIR="$tmp"
 # inherited role homes must not reach the client: the launcher drops them
 export CODEX_HOME=/inherited/codex CLAUDE_CONFIG_DIR=/inherited/claude GROK_HOME=/inherited/grok
 export OPENCODE_CONFIG=/inherited/opencode.json OPENCODE_CONFIG_DIR=/inherited/opencode OPENCODE_CONFIG_CONTENT='{"model":"inherited/model"}'
@@ -142,111 +120,40 @@ for kind in grok freehand; do
   is "$kind started:false is not resent" test "$(grep -Fc 'CALL <send>' "$STUB_HC_LOG")" -eq 1
 done
 
-# herdr refuses
-: >"$HERDR_LOG"; : >"$STUB_HC_LOG"
-: >"$HERDR_LOG"; : >"$STUB_HC_LOG"
-if (export HERDR_ENV=1 HERDR_PANE_ID=pane-7 HERDR_TAB_ID=tab-3; "$repo/seats/agentboard-manager" command-code) >"$tmp/out" 2>"$tmp/err"; then bad 'command-code under herdr unexpectedly succeeded'; else ok; fi
-has "$tmp/err" 'herdr has no command-code agent kind' 'herdr refusal names command-code'
-is 'herdr refusal never calls herdr for command-code' test ! -s "$HERDR_LOG"
-is 'herdr refusal never calls hc for command-code' test ! -s "$STUB_HC_LOG"
-: >"$HERDR_LOG"; : >"$STUB_HC_LOG"
-if (export HERDR_ENV=1 HERDR_PANE_ID=pane-7 HERDR_TAB_ID=tab-3; "$repo/seats/agentboard-manager" freehand) >"$tmp/out" 2>"$tmp/err"; then bad 'freehand under herdr unexpectedly succeeded'; else ok; fi
-has "$tmp/err" 'herdr has no freehand agent kind' 'herdr refusal names freehand'
-is 'herdr refusal never calls herdr for freehand' test ! -s "$HERDR_LOG"
-is 'herdr refusal never calls hc for freehand' test ! -s "$STUB_HC_LOG"
-
 run_neither() {
   : >"$STUB_HC_LOG"
-  : >"$HERDR_LOG"
-  if (no_hc; export HERDR_PANE_ID=pane-7 HERDR_TAB_ID=tab-3; "$repo/seats/agentboard-manager" claude) >"$tmp/out" 2>"$tmp/neither"; then
+  if (no_hc; "$repo/seats/agentboard-manager" claude) >"$tmp/out" 2>"$tmp/neither"; then
     bad 'neither environment unexpectedly succeeded'
   else
     is 'neither environment exits 1' test "$?" -eq 1
   fi
-  has "$tmp/neither" 'inside herdr (HERDR_ENV=1) or hc (any HC_* variable set)' 'neither environment says why'
+  has "$tmp/neither" 'run it inside hc (any HC_* variable set)' 'neither environment says why'
   is 'neither environment starts nothing in hc' bash -c '! grep -Fq "CALL <run>" "$1"' _ "$STUB_HC_LOG"
-  is 'neither environment starts nothing in herdr' test ! -s "$HERDR_LOG"
 }
 run_neither
+
+# HERDR_ENV alone is not a supported manager environment.
+cat >"$tmp/bin/herdr" <<'SH'
+#!/usr/bin/env bash
+echo "HERDR $*" >>"$HERDR_LOG"
+SH
+chmod +x "$tmp/bin/herdr"
+export HERDR_LOG="$tmp/herdr.log"
+: >"$HERDR_LOG"; : >"$CLIENT_LOG"; : >"$STUB_HC_LOG"
+if (no_hc; export HERDR_ENV=1 HERDR_PANE_ID=pane-7 HERDR_TAB_ID=tab-3; "$repo/seats/agentboard-manager" claude) >"$tmp/out" 2>"$tmp/herdr-only"; then
+  bad 'HERDR_ENV-only manager unexpectedly launched'
+else
+  is 'HERDR_ENV-only manager exits 1' test "$?" -eq 1
+fi
+has "$tmp/herdr-only" 'run it inside hc (any HC_* variable set)' 'HERDR_ENV-only manager reports hc requirement'
+is 'HERDR_ENV-only manager starts no client or hc/herdr process' test ! -s "$CLIENT_LOG" -a ! -s "$STUB_HC_LOG" -a ! -s "$HERDR_LOG"
+unset HERDR_LOG
 
 # any HC_* variable selects hc, but hc needs HC_TERMINAL_ID to know which terminal
 : >"$STUB_HC_LOG"; : >"$CLIENT_LOG"
 if (no_hc; export HC_OTHER=1; "$repo/seats/agentboard-manager" claude) >"$tmp/out" 2>"$tmp/err"; then bad 'hc without HC_TERMINAL_ID unexpectedly launched'; else ok; fi
 has "$tmp/err" 'HC_TERMINAL_ID is required inside hc' 'hc without a terminal id says why'
 is 'hc without a terminal id starts nothing' test ! -s "$CLIENT_LOG" -a ! -s "$STUB_HC_LOG"
-
-# herdr branch: HERDR_ENV=1 without the pane and tab ids is refused
-run_half_herdr() {
-  : >"$HERDR_LOG"
-  if (no_hc; export HERDR_ENV=1 HERDR_PANE_ID=pane-7; "$repo/seats/agentboard-manager" claude) >"$tmp/out" 2>"$tmp/half"; then
-    bad 'half a herdr environment unexpectedly succeeded'
-  else
-    is 'half a herdr environment exits 1' test "$?" -eq 1
-  fi
-  is 'half a herdr environment starts nothing' test ! -s "$HERDR_LOG"
-}
-run_half_herdr
-
-run_herdr_kind() {
-  local kind=$1 expected=$2
-  : >"$HERDR_LOG"; : >"$STUB_HC_LOG"
-  (no_hc; export HERDR_ENV=1 HERDR_PANE_ID=pane-7 HERDR_TAB_ID=tab-3; "$repo/seats/agentboard-manager" "$kind") >"$tmp/out" 2>"$tmp/err"
-  for _ in {1..50}; do
-    grep -qF 'CALL <agent> <start> <manager>' "$HERDR_LOG" && break
-    /usr/bin/sleep 0.02
-  done
-  exact "$HERDR_LOG" "$expected" "herdr $kind command starts manager"
-  exact "$HERDR_LOG" 'CALL <tab> <rename> <tab-3> <manager>' "herdr $kind renames tab"
-  if [[ $kind == grok ]]; then
-    for _ in {1..50}; do
-      grep -qF 'CALL <agent> <prompt>' "$HERDR_LOG" && break
-      /usr/bin/sleep 0.02
-    done
-    exact "$HERDR_LOG" 'CALL <agent> <prompt> <manager> </agentboard-manager> <--wait>' "herdr $kind sends the first prompt"
-  else
-    is "herdr $kind sends no prompt" bash -c '! grep -Fq "CALL <agent> <prompt>" "$1"' _ "$HERDR_LOG"
-  fi
-  exact "$HERDR_LOG" 'ENV AGENTBOARD_ACTOR=manager CODEX_HOME= CLAUDE_CONFIG_DIR= GROK_HOME=' "herdr $kind gets the manager actor and no home variable"
-  if [[ $kind == opencode ]]; then
-    exact "$HERDR_LOG" 'OPEN CONFIG= DIR= CONTENT={"model":"opencode/deepseek-v4.1-flash-free"}' 'herdr opencode clears inherited config and sets model'
-  fi
-  is "herdr $kind never calls hc" test ! -s "$STUB_HC_LOG"
-}
-run_herdr_kind claude 'CALL <agent> <start> <manager> <--kind> <claude> <--pane> <pane-7> <--> <--model> <claude-sonnet-5-5> <--dangerously-skip-permissions> <--> </agentboard-manager>'
-run_herdr_kind codex 'CALL <agent> <start> <manager> <--kind> <codex> <--pane> <pane-7> <--> <--model> <gpt-6-sol> <-c> <model_reasoning_effort=medium> <--dangerously-bypass-approvals-and-sandbox> <--> <$agentboard-manager>'
-run_herdr_kind grok 'CALL <agent> <start> <manager> <--kind> <grok> <--pane> <pane-7> <--> <--trust> <--always-approve>'
-run_herdr_kind agy 'CALL <agent> <start> <manager> <--kind> <agy> <--pane> <pane-7> <--> <--dangerously-skip-permissions> <--model> <gemini-4-hydrogen-medium> <-i> </agentboard-manager>'
-run_herdr_kind opencode 'CALL <agent> <start> <manager> <--kind> <opencode> <--pane> <pane-7> <--> <--standalone> <--auto> <--prompt> <Use skill agentboard-manager. Read the board and manage the manager workflow.>'
-
-run_herdr_not_ready() {
-  local mode=$1
-  : >"$HERDR_LOG"
-  : >"$XDG_RUNTIME_DIR/agentboard-manager-start.log"
-  (no_hc; export HERDR_ENV=1 HERDR_PANE_ID=pane-7 HERDR_TAB_ID=tab-3 HERDR_MODE=$mode; "$repo/seats/agentboard-manager" claude) >"$tmp/out" 2>&1
-  for _ in {1..100}; do
-    grep -qF 'timed out waiting for shell prompt' "$XDG_RUNTIME_DIR/agentboard-manager-start.log" && break
-    /usr/bin/sleep 0.02
-  done
-  is "herdr $mode info does not start agent" bash -c '! grep -Fq "CALL <agent> <start>" "$1"' _ "$HERDR_LOG"
-  has "$XDG_RUNTIME_DIR/agentboard-manager-start.log" 'timed out waiting for shell prompt' "herdr $mode info times out"
-}
-run_herdr_not_ready missing
-run_herdr_not_ready mismatch
-
-# both environments present: herdr wins, hc is not called
-: >"$HERDR_LOG"; : >"$STUB_HC_LOG"
-(export HERDR_ENV=1 HERDR_PANE_ID=pane-7 HERDR_TAB_ID=tab-3; "$repo/seats/agentboard-manager" claude) >"$tmp/out" 2>&1
-has "$HERDR_LOG" 'CALL <tab> <rename> <tab-3> <manager>' 'both environments pick herdr'
-is 'both environments leave hc alone' test ! -s "$STUB_HC_LOG"
-
-run_missing_herdr() {
-  if (no_hc; export HERDR_ENV=1 HERDR_PANE_ID=pane-7 HERDR_TAB_ID=tab-3; PATH="$tmp/nohc" "$repo/seats/agentboard-manager" claude) >"$tmp/out" 2>"$tmp/no-herdr"; then
-    bad 'missing herdr unexpectedly succeeded'
-  else
-    is 'missing herdr exits 1' test "$?" -eq 1
-  fi
-  has "$tmp/no-herdr" 'required command not found: herdr' 'missing herdr is reported'
-}
 
 run_missing_hc() {
   mkdir "$tmp/nohc"
@@ -260,7 +167,6 @@ run_missing_hc() {
   has "$tmp/no-hc" 'required command not found: hc' 'missing hc is reported'
 }
 run_missing_hc
-run_missing_herdr
 
 if "$repo/seats/agentboard-manager" >"$tmp/out" 2>"$tmp/no-kind"; then bad 'no kind unexpectedly succeeded'; else
   is 'no kind exits 1' test "$?" -eq 1
@@ -303,26 +209,6 @@ run_kind_prompt command-code 'EXEC command-code <--skip-onboarding> <--trust> <-
 run_kind_prompt freehand 'EXEC freehand <>'
 run_kind_prompt opencode 'EXEC opencode <--standalone> <--auto> <--prompt> <Use skill agentboard-manager. focus on T467>'
 
-run_herdr_kind_prompt() {
-  local kind=$1 expected=$2
-  : >"$HERDR_LOG"; : >"$STUB_HC_LOG"
-  (no_hc; export HERDR_ENV=1 HERDR_PANE_ID=pane-7 HERDR_TAB_ID=tab-3; "$repo/seats/agentboard-manager" "$kind" -- "focus on T467") >"$tmp/out" 2>"$tmp/err"
-  for _ in {1..50}; do grep -qF 'CALL <agent> <start> <manager>' "$HERDR_LOG" && break; /usr/bin/sleep 0.02; done
-  exact "$HERDR_LOG" "$expected" "herdr $kind starts with prompt"
-  if [[ $kind == grok ]]; then
-    for _ in {1..50}; do grep -qF 'CALL <agent> <prompt>' "$HERDR_LOG" && break; /usr/bin/sleep 0.02; done
-    exact "$HERDR_LOG" 'CALL <agent> <prompt> <manager> </agentboard-manager focus on T467> <--wait>' 'herdr grok sends combined entry prompt'
-    is 'herdr grok omits prompt from launch args' bash -c '! grep -F "CALL <agent> <start>" "$1" | grep -Fq "focus on T467"' _ "$HERDR_LOG"
-  else
-    is "herdr $kind sends no separate prompt" bash -c '! grep -Fq "CALL <agent> <prompt>" "$1"' _ "$HERDR_LOG"
-  fi
-  is "herdr $kind never calls hc" test ! -s "$STUB_HC_LOG"
-}
-run_herdr_kind_prompt claude 'CALL <agent> <start> <manager> <--kind> <claude> <--pane> <pane-7> <--> <--model> <claude-sonnet-5-5> <--dangerously-skip-permissions> <--> </agentboard-manager focus on T467>'
-run_herdr_kind_prompt codex 'CALL <agent> <start> <manager> <--kind> <codex> <--pane> <pane-7> <--> <--model> <gpt-6-sol> <-c> <model_reasoning_effort=medium> <--dangerously-bypass-approvals-and-sandbox> <--> <$agentboard-manager focus on T467>'
-run_herdr_kind_prompt grok 'CALL <agent> <start> <manager> <--kind> <grok> <--pane> <pane-7> <--> <--trust> <--always-approve>'
-run_herdr_kind_prompt agy 'CALL <agent> <start> <manager> <--kind> <agy> <--pane> <pane-7> <--> <--dangerously-skip-permissions> <--model> <gemini-4-hydrogen-medium> <-i> </agentboard-manager focus on T467>'
-run_herdr_kind_prompt opencode 'CALL <agent> <start> <manager> <--kind> <opencode> <--pane> <pane-7> <--> <--standalone> <--auto> <--prompt> <Use skill agentboard-manager. focus on T467>'
 
 if "$repo/seats/agentboard-manager" agy -- focus on T467 >"$tmp/out" 2>"$tmp/err"; then ok; else bad 'unquoted prompt succeeds'; fi
 exact "$CLIENT_LOG" 'EXEC agy <--dangerously-skip-permissions> <--model> <gemini-4-hydrogen-medium> <-i> </agentboard-manager focus on T467>' 'unquoted words join with spaces'
@@ -334,10 +220,10 @@ is 'quotes, dollar sign and newline remain literal in one argument' bash -c 'gre
 
 run_bad_args() {
   local label=$1; shift
-  : >"$CLIENT_LOG"; : >"$HERDR_LOG"; : >"$STUB_HC_LOG"
+  : >"$CLIENT_LOG"; : >"$STUB_HC_LOG"
   if "$repo/seats/agentboard-manager" "$@" >"$tmp/out" 2>"$tmp/err"; then bad "$label unexpectedly succeeds"; else ok; fi
   has "$tmp/err" '[-- <prompt>]' "$label prints usage"
-  is "$label starts no client" test ! -s "$CLIENT_LOG" -a ! -s "$HERDR_LOG" -a ! -s "$STUB_HC_LOG"
+  is "$label starts no client" test ! -s "$CLIENT_LOG" -a ! -s "$STUB_HC_LOG"
 }
 run_bad_args 'extra kind argument' claude extra
 run_bad_args 'missing prompt' claude --

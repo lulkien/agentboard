@@ -1,7 +1,7 @@
 # skills
 
 `agentboard-team/` is the shared manual (`SKILL.md`, `workflow.md`, `roles.md`,
-plus `references/herdr-mechanics.md` and `references/hc-mechanics.md`). The seven canonical seat directories plus `agentboard-standalone/` are entry points: `agentboard-manager/`, `agentboard-analyst/`, `agentboard-counter-analyst/`, `agentboard-coder/`,
+plus `references/hc-mechanics.md`). The seven canonical seat directories plus `agentboard-standalone/` are entry points: `agentboard-manager/`, `agentboard-analyst/`, `agentboard-counter-analyst/`, `agentboard-coder/`,
 `agentboard-reviewer/`, `agentboard-designer/`, `agentboard-librarian/`, and `agentboard-standalone/`. The standalone skill describes
 a single manager process coordinating internal counter-analyst and reviewer
 subagents; canonical seat skills preserve their startup checks and limits. Claude, Codex, Grok, agy, OpenCode, Command Code and Freehand load these

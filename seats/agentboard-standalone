@@ -13,10 +13,8 @@ if [[ $# -eq 1 && ( $1 == -h || $1 == --help ) ]]; then
 $USAGE
 
 Start the standalone seat as the board actor "manager" (AGENTBOARD_ACTOR=manager; the
-client reads the global agentboard MCP entry that install.py registers). Inside herdr (HERDR_ENV=1)
-it renames this tab to "standalone" and starts the client in this pane; inside hc
-(any HC_* variable, with HC_TERMINAL_ID) it starts the client in this terminal.
-Command Code and Freehand work in plain shell and hc; herdr does not support their agent kinds.
+client reads the global agentboard MCP entry that install.py registers). Inside hc (any HC_* variable, with HC_TERMINAL_ID) it starts the client in this
+terminal. Command Code and Freehand work in plain shell and hc.
 OpenCode runs standalone with automatic approval and the standalone skill prompt.
 Pass an optional initial prompt as -- <prompt>; remaining words are joined with spaces.
 EOF
@@ -49,20 +47,8 @@ if [[ -n $PROMPT ]]; then opencode_prompt="Use skill agentboard-standalone. $PRO
 else opencode_prompt='Use skill agentboard-standalone. Read the board and manage the standalone workflow.'
 fi
 
-# HERDR_ENV=1 means herdr: rename the tab and start in this pane. Else any HC_*
-# variable means hc: replace this terminal. With neither, exec directly in this shell.
-# herdr wins when both are present, as in the manual.
-if [[ ${HERDR_ENV:-} == 1 ]]; then
-  if [[ $KIND == command-code || $KIND == freehand ]]; then
-    echo "agentboard-standalone: herdr has no $KIND agent kind; run $KIND under hc" >&2
-    exit 1
-  fi
-  world=herdr needs=(herdr jq setsid)
-  [[ -n ${HERDR_PANE_ID:-} && -n ${HERDR_TAB_ID:-} ]] || {
-    echo 'agentboard-standalone: HERDR_PANE_ID and HERDR_TAB_ID are required inside herdr' >&2
-    exit 1
-  }
-elif [[ -n $(compgen -e HC_) ]]; then
+# Any HC_* variable means hc: replace this terminal. With neither, exec directly in this shell.
+if [[ -n $(compgen -e HC_) ]]; then
   world=hc needs=(hc jq setsid)
   [[ -n ${HC_TERMINAL_ID:-} ]] || {
     echo 'agentboard-standalone: HC_TERMINAL_ID is required inside hc (the standalone runs in this terminal)' >&2
@@ -79,20 +65,16 @@ done
 case "$KIND" in
   claude)
     argv=(env AGENTBOARD_ACTOR=manager claude --model claude-sonnet-5-5 --dangerously-skip-permissions "$entry")
-    hargs=(--model claude-sonnet-5-5 --dangerously-skip-permissions -- "$entry")
     ;;
   codex)
     argv=(env AGENTBOARD_ACTOR=manager codex --no-daemon --model gpt-6-sol -c model_reasoning_effort=medium --dangerously-bypass-approvals-and-sandbox "$codex_entry")
-    hargs=(--model gpt-6-sol -c model_reasoning_effort=medium --dangerously-bypass-approvals-and-sandbox -- "$codex_entry")
     ;;
   grok)
     argv=(env AGENTBOARD_ACTOR=manager grok --trust --always-approve)
-    hargs=(--trust --always-approve)
     ;;
   agy)
     # the first prompt travels in -i, so no typing helper runs for agy
     argv=(env AGENTBOARD_ACTOR=manager agy --dangerously-skip-permissions --model gemini-4-hydrogen-medium -i "$entry")
-    hargs=(--dangerously-skip-permissions --model gemini-4-hydrogen-medium -i "$entry")
     ;;
   command-code)
     argv=(env AGENTBOARD_ACTOR=manager command-code --skip-onboarding --trust --dangerously-skip-permissions "$entry")
@@ -102,7 +84,6 @@ case "$KIND" in
     ;;
   opencode)
     argv=(env 'OPENCODE_CONFIG_CONTENT={"model":"opencode/deepseek-v4.1-flash-free"}' AGENTBOARD_ACTOR=manager opencode --standalone --auto --prompt "$opencode_prompt")
-    hargs=(--standalone --auto --prompt "$opencode_prompt")
     ;;
 esac
 
@@ -117,26 +98,6 @@ if [[ $world == shell ]]; then
     echo "agentboard-standalone: start $KIND, then type: $entry" >&2
   fi
   exec "${argv[@]}"
-elif [[ $world == herdr ]]; then
-  herdr tab rename "$HERDR_TAB_ID" standalone
-  # the board actor rides in the environment herdr gives the agent
-  export AGENTBOARD_ACTOR=manager
-  setsid bash -c '
-    pane=$1 kind=$2 entry=$3
-    shift 3
-    for _ in {1..50}; do
-      if herdr pane process-info --pane "$pane" | jq -e ".result.process_info // {} | (.shell_pid != null and .foreground_process_group_id != null and .foreground_process_group_id == .shell_pid)" >/dev/null; then
-        herdr agent start standalone --kind "$kind" --pane "$pane" -- "$@"
-        if [[ $kind == grok ]]; then
-          herdr agent prompt standalone "$entry" --wait
-        fi
-        exit
-      fi
-      sleep 0.2
-    done
-    echo "timed out waiting for shell prompt in pane $pane" >&2
-    exit 1
-  ' _ "$HERDR_PANE_ID" "$KIND" "$entry" "${hargs[@]}" >>"$log" 2>&1 </dev/null &
 else
   # hc: the standalone replaces this shell in this terminal. Grok and Freehand cannot
   # take the entry prompt in argv, so a detached helper types it here once the client

@@ -50,7 +50,7 @@ Follow the shared process and counter-analyst role in
 5. Move the row with `task_update(id, if_revision, assignee="analyst")`; the status
    stays `planning`. Do this for objections and for a pass alike: the analyst writes
    the agreed plan into its report and makes the terminal move, never you. After the
-   update, in hc with `[[ -n ${HC_TERMINAL_ID:-} && ${HERDR_ENV:-} != 1 ]]`, send
+   update, in hc with `[[ -n ${HC_TERMINAL_ID:-} ]]`, send
    `hc send analyst-t<id> "T<id> rev <N>"`. If it fails, comment
    `hc send analyst-t<id> failed (exit <code>)` and report it. Outside hc, the
    manager wakes the analyst.

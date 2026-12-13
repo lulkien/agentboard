@@ -116,7 +116,7 @@ report sections.
 6. A return to the analyst after the implement cap opens analyst turn `n+1`, and `r`
    restarts at `1`.
 
-Herdr and one-shot managers wait for analyst-stage assignments and prompt the named
+One-shot managers wait for analyst-stage assignments and prompt the named
 seat. In hc, the analyst and counter-analyst wake each other directly using the
 revision returned by their update; the manager does not watch those alternations.
 A comment is limited to 32768 characters; a longer draft or objection list is split
@@ -216,7 +216,7 @@ agentboard wait 12 --epic                           # returns when every child i
 agentboard wait 27 --status reviewing,done,blocked --assignee --timeout 300   # also returns on a handoff
 ```
 
-There is no MCP wait tool: waits run only through the binary. In herdr and one-shot
+There is no MCP wait tool: waits run only through the binary. In one-shot
 work, add `--assignee` (or a name) when the act-point is a handoff. For hc, omit it
 during analyst/counter-analyst alternations and watch `done,blocked` (plus `todo`
 for split-plan return); include `implementing` only until the initial coder has

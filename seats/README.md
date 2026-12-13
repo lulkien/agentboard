@@ -68,7 +68,6 @@ or onboarding state. `python3 tests/daemon.py` proves `mcp-stdio` against a scra
 Launch an agy seat as its board actor, with the entry prompt in `-i` (so no typing
 helper runs):
 
-    env AGENTBOARD_ACTOR=<canonical-seat> herdr agent start <session-name> --kind agy --pane "$PANE" -- --dangerously-skip-permissions --model <seat-model> -i '/agentboard-<canonical-seat> T<id>'
     hc run --bg --name <session-name> --cwd "$REPO" -- env AGENTBOARD_ACTOR=<canonical-seat> agy --dangerously-skip-permissions --model <seat-model> -i '/agentboard-<canonical-seat> T<id>'
 
 Model by seat: analyst, counter-analyst, designer and librarian use `gemini-4-hydrogen-medium`; coder and reviewer use `gemini-4-hydrogen-low`.
@@ -91,8 +90,8 @@ registers it with `command-code mcp add-json -s user agentboard`, which resolves
 `${AGENTBOARD_ACTOR}` in the `Authorization` header at launch and replaces an existing
 `agentboard` entry instead of adding a second one.
 
-Command Code is hc only: herdr has no `command-code` agent kind. It takes its entry
-prompt as a positional argument and submits it at startup, so no typing helper runs.
+Command Code takes the first prompt as a positional argument and submits it at
+startup, so no typing helper runs.
 Launch a seat as its board actor. Non-coder seats keep the configured model and
 effort; coder adds `--effort off`:
 
@@ -134,7 +133,7 @@ Run a persistent interactive session, then ask Freehand to use `agentboard-manag
 
 ## Start the manager in the current pane or terminal
 
-From a herdr pane or an hc terminal at its shell prompt, run:
+From an hc terminal at its shell prompt, run:
 
     agentboard-manager {codex|grok|claude|agy|opencode|command-code|freehand} [-- <prompt>]
 
@@ -144,17 +143,8 @@ explains the choice below. The launcher starts the client with
 `AGENTBOARD_ACTOR=manager` and no home variable, so the client reads the global
 `agentboard` entry `install.py` registered (bearer token from `AGENTBOARD_ACTOR`).
 
-The launcher picks by environment: herdr when `HERDR_ENV=1` (it wins when both
-worlds are present), else hc when any `HC_*` variable is set, else it refuses and
-starts nothing.
-
-### herdr
-
-The command renames the current tab to `manager`, then waits in the background
-until the pane returns to its shell prompt before starting the selected manager
-with `herdr agent start`. It requires `HERDR_ENV=1`, `HERDR_PANE_ID`, `HERDR_TAB_ID`, `herdr`,
-`jq` and `setsid`. Start details and the Grok first prompt are recorded in
-`${XDG_RUNTIME_DIR:-/tmp}/agentboard-manager-start.log`.
+The manager launcher requires an hc terminal (`HC_TERMINAL_ID`); without an
+`HC_*` variable it refuses to start. It does not fall back to plain shell.
 
 ### hc
 
@@ -218,4 +208,4 @@ old role homes stay byte-identical while being named as leftovers.
 
 ## Standalone workflow
 
-`agentboard-standalone {codex|grok|claude|agy|opencode|command-code|freehand} [-- <prompt>]` starts one manager process with the `agentboard-standalone` skill. It supports plain shell, hc, and herdr; plain shell executes the client directly. The manager may spawn internal counter-analyst and reviewer subagents while using the existing seven canonical actor names.
+`agentboard-standalone {codex|grok|claude|agy|opencode|command-code|freehand} [-- <prompt>]` starts one manager process with the `agentboard-standalone` skill. It supports plain shell and hc; plain shell executes the client directly. The manager may spawn internal counter-analyst and reviewer subagents while using the existing seven canonical actor names.

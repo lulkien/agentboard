@@ -13,10 +13,8 @@ if [[ $# -eq 1 && ( $1 == -h || $1 == --help ) ]]; then
 $USAGE
 
 Start the manager seat as the board actor "manager" (AGENTBOARD_ACTOR=manager; the
-client reads the global agentboard MCP entry that install.py registers). Inside herdr (HERDR_ENV=1)
-it renames this tab to "manager" and starts the client in this pane; inside hc
-(any HC_* variable, with HC_TERMINAL_ID) it starts the client in this terminal.
-Command Code and Freehand are hc only.
+client reads the global agentboard MCP entry that install.py registers). Run it inside hc (any HC_* variable, with HC_TERMINAL_ID); it starts the client
+in this terminal.
 OpenCode runs standalone with automatic approval and the manager skill prompt.
 Pass an optional initial prompt as -- <prompt>; remaining words are joined with spaces.
 EOF
@@ -49,29 +47,16 @@ if [[ -n $PROMPT ]]; then opencode_prompt="Use skill agentboard-manager. $PROMPT
 else opencode_prompt='Use skill agentboard-manager. Read the board and manage the manager workflow.'
 fi
 
-# HERDR_ENV=1 means herdr: rename the tab and start in this pane. Else any HC_*
-# variable means hc: start a new terminal. Else refuse. herdr wins when both are
-# present, as in the manual.
-if [[ ${HERDR_ENV:-} == 1 ]]; then
-  if [[ $KIND == command-code || $KIND == freehand ]]; then
-    echo "agentboard-manager: herdr has no $KIND agent kind; run $KIND under hc" >&2
-    exit 1
-  fi
-  world=herdr needs=(herdr jq setsid)
-  [[ -n ${HERDR_PANE_ID:-} && -n ${HERDR_TAB_ID:-} ]] || {
-    echo 'agentboard-manager: HERDR_PANE_ID and HERDR_TAB_ID are required inside herdr' >&2
-    exit 1
-  }
-elif [[ -n $(compgen -e HC_) ]]; then
-  world=hc needs=(hc jq setsid)
-  [[ -n ${HC_TERMINAL_ID:-} ]] || {
-    echo 'agentboard-manager: HC_TERMINAL_ID is required inside hc (the manager runs in this terminal)' >&2
-    exit 1
-  }
-else
-  echo 'agentboard-manager: run it inside herdr (HERDR_ENV=1) or hc (any HC_* variable set)' >&2
+# The manager replaces the shell in its hc terminal.
+world=hc needs=(hc jq setsid)
+[[ -n $(compgen -e HC_) ]] || {
+  echo 'agentboard-manager: run it inside hc (any HC_* variable set)' >&2
   exit 1
-fi
+}
+[[ -n ${HC_TERMINAL_ID:-} ]] || {
+  echo 'agentboard-manager: HC_TERMINAL_ID is required inside hc (the manager runs in this terminal)' >&2
+  exit 1
+}
 for command in "${needs[@]}"; do
   command -v "$command" >/dev/null 2>&1 || { echo "agentboard-manager: required command not found: $command" >&2; exit 1; }
 done
@@ -79,20 +64,16 @@ done
 case "$KIND" in
   claude)
     argv=(env AGENTBOARD_ACTOR=manager claude --model claude-sonnet-5-5 --dangerously-skip-permissions "$entry")
-    hargs=(--model claude-sonnet-5-5 --dangerously-skip-permissions -- "$entry")
     ;;
   codex)
     argv=(env AGENTBOARD_ACTOR=manager codex --no-daemon --model gpt-6-sol -c model_reasoning_effort=medium --dangerously-bypass-approvals-and-sandbox "$codex_entry")
-    hargs=(--model gpt-6-sol -c model_reasoning_effort=medium --dangerously-bypass-approvals-and-sandbox -- "$codex_entry")
     ;;
   grok)
     argv=(env AGENTBOARD_ACTOR=manager grok --trust --always-approve)
-    hargs=(--trust --always-approve)
     ;;
   agy)
     # the first prompt travels in -i, so no typing helper runs for agy
     argv=(env AGENTBOARD_ACTOR=manager agy --dangerously-skip-permissions --model gemini-4-hydrogen-medium -i "$entry")
-    hargs=(--dangerously-skip-permissions --model gemini-4-hydrogen-medium -i "$entry")
     ;;
   command-code)
     argv=(env AGENTBOARD_ACTOR=manager command-code --skip-onboarding --trust --dangerously-skip-permissions "$entry")
@@ -102,7 +83,6 @@ case "$KIND" in
     ;;
   opencode)
     argv=(env 'OPENCODE_CONFIG_CONTENT={"model":"opencode/deepseek-v4.1-flash-free"}' AGENTBOARD_ACTOR=manager opencode --standalone --auto --prompt "$opencode_prompt")
-    hargs=(--standalone --auto --prompt "$opencode_prompt")
     ;;
 esac
 
@@ -112,27 +92,6 @@ unset CODEX_HOME CLAUDE_CONFIG_DIR GROK_HOME OPENCODE_CONFIG OPENCODE_CONFIG_DIR
 if [[ $KIND == opencode ]]; then
   export OPENCODE_CONFIG_CONTENT='{"model":"opencode/deepseek-v4.1-flash-free"}'
 fi
-if [[ $world == herdr ]]; then
-  herdr tab rename "$HERDR_TAB_ID" manager
-  # the board actor rides in the environment herdr gives the agent
-  export AGENTBOARD_ACTOR=manager
-  setsid bash -c '
-    pane=$1 kind=$2 entry=$3
-    shift 3
-    for _ in {1..50}; do
-      if herdr pane process-info --pane "$pane" | jq -e ".result.process_info // {} | (.shell_pid != null and .foreground_process_group_id != null and .foreground_process_group_id == .shell_pid)" >/dev/null; then
-        herdr agent start manager --kind "$kind" --pane "$pane" -- "$@"
-        if [[ $kind == grok ]]; then
-          herdr agent prompt manager "$entry" --wait
-        fi
-        exit
-      fi
-      sleep 0.2
-    done
-    echo "timed out waiting for shell prompt in pane $pane" >&2
-    exit 1
-  ' _ "$HERDR_PANE_ID" "$KIND" "$entry" "${hargs[@]}" >>"$log" 2>&1 </dev/null &
-else
   # hc: the manager replaces this shell in this terminal. Grok and Freehand cannot
   # take the entry prompt in argv, so a detached helper types it here once the client
   # has settled, retrying while hc answers "still starting"; failures go to $log.
@@ -155,4 +114,3 @@ else
     ' _ "$HC_TERMINAL_ID" "$entry" >>"$log" 2>&1 </dev/null &
   fi
   exec "${argv[@]}"
-fi

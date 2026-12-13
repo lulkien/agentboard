@@ -31,7 +31,7 @@ Each seat has a one-page entry skill of its own: `agentboard-manager`, `agentboa
   `reviewer`, `analyst`, `counter-analyst`, `librarian`, and `designer`.
 - Names identify a seat; they are not a credential. Unrecognized actor names
   are refused by CLI mutations and the MCP bearer/path endpoints.
-- Multiple concurrent sessions for one role may use distinct `hc`/`herdr`
+- Multiple concurrent sessions for one role may use distinct `hc`
   session names (for example `analyst-t671`), but their `AGENTBOARD_ACTOR` and
   bearer token must remain the canonical role key. The manager assigns at most
   one active `T<id>` per live worker session, and each worker claims/works only
@@ -69,14 +69,12 @@ refusal is what makes a broken contract visible. `roles.md` has the detail.
 
 The platform answers this, and the manager reads it once at startup, in this order:
 
-1. `HERDR_ENV=1`: the manager is inside herdr. Use herdr tabs and panes, one agent
-   per tab.
-2. Else any `HC_*` variable is set: the manager is inside hc. Each seat becomes its own
+1. Any `HC_*` variable is set: the manager is inside hc. Each seat becomes its own
    named terminal.
-3. Else use host builtin subagents as one-shot seats, following the internal
+2. Else use host builtin subagents as one-shot seats, following the internal
    subagent section below.
 
-In herdr or hc, use the agent kind the user specified, or the client from a
+In hc, use the agent kind the user specified, or the client from a
 seat's `AGENTBOARD_<SEAT>` env var when set. If neither specifies a kind, ask;
 use the launch table's seat-specific model and effort defaults for every client
 unless overridden by `AGENTBOARD_<SEAT>` or an explicit user prompt. No variable
@@ -87,7 +85,7 @@ person's window is open — a question for watching, not for picking a workflow.
 
 The manager reads six optional worker-seat environment variables once at startup
 alongside the seat system and active project, and applies the resolved client,
-model, and effort when spawning worker seats in `hc` or `herdr`:
+model, and effort when spawning worker seats in `hc`:
 
 - `AGENTBOARD_ANALYST`
 - `AGENTBOARD_COUNTER_ANALYST`
@@ -113,126 +111,6 @@ Trailing fields are optional and resolve per field:
 Precedence: an explicit user prompt in the session overrides
 `AGENTBOARD_<SEAT>` env vars, which override launch-table defaults (or
 client-configured defaults when unpinned).
-
-## Launch a team (herdr, one agent per tab)
-
-One agent per tab. Never two agents as split panes of one tab: a tab is one seat's
-workspace, and a split puts two agents on one screen and one set of keys. The
-manager keeps its own tab; every worker gets a fresh tab.
-
-To start the manager in the current herdr pane, run the installed
-`agentboard-manager claude|codex|grok|agy|opencode [-- <prompt>]` helper from its shell prompt. It
-renames that tab to `manager`, waits until the prompt is ready, and starts the
-selected manager.
-The optional prompt is passed as one argument after the manager skill invocation.
-
-Every seat is the same client with the global `agentboard` MCP entry that
-The installer registers; the seat's name is `AGENTBOARD_ACTOR`, set with `env` on the
-launch. The recipes below add no home variable, no MCP-config flag, no sandbox
-profile and no deny list: what a seat may and may never do is written in its role
-skill and `roles.md`, and a seat that ignores them is a contract breach the
-reviewer reopens, not a launch flag.
-
-The table gives every client's default model and effort by seat; designer and
-librarian follow the analyst row by default. Command Code keeps client defaults
-except for coder, which pins `--effort off`. Override a seat's client, model, or
-effort via `AGENTBOARD_<SEAT>` or when the human explicitly names a different one.
-
-Every OpenCode seat uses `opencode/deepseek-v4.1-flash-free` to save the paid
-Codex, Claude and agy token pools.
-
-| Seat | Claude (`--kind claude`) | agy (`--kind agy`) | Codex (`--kind codex`) | Command Code (hc only) |
-| --- | --- | --- | --- | --- |
-| manager (via `agentboard-manager`) | `--model claude-sonnet-5-5` | `--model gemini-4-hydrogen-medium` | `--model gpt-6-sol -c model_reasoning_effort=medium` | default model and effort |
-| analyst | `--model claude-opus-5-5 --effort medium` | `--model gemini-4-hydrogen-medium` | `--model gpt-6-sol -c model_reasoning_effort=medium` | default model and effort |
-| counter-analyst | `--model claude-opus-5-5 --effort medium` | `--model gemini-4-hydrogen-medium` | `--model gpt-6-sol -c model_reasoning_effort=medium` | default model and effort |
-| coder | `--model claude-sonnet-5-5 --effort low` | `--model gemini-4-hydrogen-low` | `--model gpt-6-luna -c model_reasoning_effort=low` | default model, `--effort off` |
-| reviewer | `--model claude-sonnet-5-5 --effort medium` | `--model gemini-4-hydrogen-low` | `--model gpt-6-luna -c model_reasoning_effort=medium` | default model and effort |
-| designer, librarian | same as analyst | same as analyst | same as analyst | same as analyst |
-
-```bash
-export REPO=/path/to/repo
-# For each concurrent task, isolate its branch in its own checkout:
-# git worktree add --detach "$WT" <working-branch>
-# launch that task with --cwd "$WT" (do not share the main checkout)
-herdr tab create --cwd "$REPO" --label analyst
-herdr pane list                                    # note the new tab's pane id
-
-# Claude seats: actor, model, effort, unattended permission mode
-env AGENTBOARD_ACTOR=analyst herdr agent start analyst --kind claude --pane "$PANE_ANALYST" -- \
-  --model claude-opus-5-5 --effort medium --dangerously-skip-permissions
-env AGENTBOARD_ACTOR=counter-analyst herdr agent start counter-analyst --kind claude --pane "$PANE_COUNTER" -- \
-  --model claude-opus-5-5 --effort medium --dangerously-skip-permissions
-env AGENTBOARD_ACTOR=coder herdr agent start coder --kind claude --pane "$PANE_CODER" -- \
-  --model claude-sonnet-5-5 --effort low --dangerously-skip-permissions
-env AGENTBOARD_ACTOR=reviewer herdr agent start reviewer --kind claude --pane "$PANE_REVIEWER" -- \
-  --model claude-sonnet-5-5 --effort medium --dangerously-skip-permissions
-
-# Codex seats
-env AGENTBOARD_ACTOR=analyst herdr agent start analyst --kind codex --pane "$PANE_ANALYST" -- \
-  --model gpt-6-sol -c model_reasoning_effort=medium --dangerously-bypass-approvals-and-sandbox
-env AGENTBOARD_ACTOR=counter-analyst herdr agent start counter-analyst --kind codex --pane "$PANE_COUNTER" -- \
-  --model gpt-6-sol -c model_reasoning_effort=medium --dangerously-bypass-approvals-and-sandbox
-env AGENTBOARD_ACTOR=coder herdr agent start coder --kind codex --pane "$PANE_CODER" -- \
-  --model gpt-6-luna -c model_reasoning_effort=low --dangerously-bypass-approvals-and-sandbox
-env AGENTBOARD_ACTOR=reviewer herdr agent start reviewer --kind codex --pane "$PANE_REVIEWER" -- \
-  --model gpt-6-luna -c model_reasoning_effort=medium --dangerously-bypass-approvals-and-sandbox
-
-# Grok seats: non-coder seats use Grok's trust and approve flags; coder adds low effort
-env AGENTBOARD_ACTOR=<non-coder-seat> herdr agent start <non-coder-seat> --kind grok --pane "$PANE" -- --trust --always-approve
-env AGENTBOARD_ACTOR=coder herdr agent start coder --kind grok --pane "$PANE_CODER" -- --trust --always-approve --reasoning-effort low
-
-# agy seats: the entry prompt travels in -i, so no herdr agent prompt follows
-# analyst/counter-analyst/designer/librarian use gemini-4-hydrogen-medium;
-# coder and reviewer use gemini-4-hydrogen-low.
-# Manager uses gemini-4-hydrogen-medium.
-env AGENTBOARD_ACTOR=<seat> herdr agent start <seat> --kind agy --pane "$PANE" -- \
-  --dangerously-skip-permissions --model <seat-model> -i '/agentboard-<seat> T<id>'
-
-# OpenCode; every seat uses the free model to save the paid Codex, Claude and agy token pools
-env AGENTBOARD_ACTOR=<seat> OPENCODE_CONFIG_CONTENT='{"model":"opencode/deepseek-v4.1-flash-free"}' \
-  herdr agent start <seat> --kind opencode --pane "$PANE" -- \
-  --standalone --auto --prompt "Use skill agentboard-<seat>. Work row T<id>"
-
-# herdr workers still receive prompts through herdr; hc prompts are inline above.
-herdr agent prompt analyst '/agentboard-analyst T<id>' --wait
-herdr agent prompt counter-analyst '$agentboard-counter-analyst T<id>' --wait   # Codex
-herdr agent prompt coder '$agentboard-coder T<id>' --wait   # Codex seat
-```
-
-Launch `designer` on demand for its design row using its resolved client, model,
-and effort (defaulting to the analyst model row) and the
-`/agentboard-designer T<id>` or `$agentboard-designer T<id>` entry prompt.
-Run `librarian` as an interactive pane for direct user Q&A, with
-`AGENTBOARD_ACTOR=librarian` and its resolved client, model, and effort
-(defaulting to the analyst model row). Do not background the
-librarian, wake it with a manager prompt, or wait on it.
-
-Start only the seats the work needs: a reviewer with nothing to review is a tab
-that idles. By default, pick one kind per team; do not mix Claude and Codex rows
-of the table in one launch unless `AGENTBOARD_<SEAT>` or the human asks.
-
-A seat's restrictions are the ones its role skill states (analyst, counter-analyst and reviewer
-never edit product files, the coder commits only on its task branch); nothing in
-the launch enforces them.
-
-A launch prompt uses `--wait` for proof it landed; without it a stalled prompt (an
-open overlay) goes unnoticed. The manager's later wake prompts go without `--wait`
-(it never blocks) and are checked with `herdr agent read <seat> --lines 40`. If a
-prompt does not turn the agent busy, read the pane: `herdr agent read coder --lines 40`.
-
-## Prompt delivery and quoting
-
-If a herdr prompt stalls because an overlay is open, inspect the pane with
-`herdr agent read <seat> --lines 40`, dismiss the overlay with
-`herdr agent send-keys <seat> escape`, then prompt again. For hc, inspect with
-`hc read --lines 40 <seat>` and dismiss it with `hc keys <seat> esc`.
-
-Prompt arguments are shell-quoted by the terminal helpers. Keep apostrophes out
-of prompt text; never copy a prompt into a file to work around quoting, since the
-task row is its source. Use `--wait` when the launch or first prompt needs proof
-of delivery; for manager wake prompts, verify the seat afterward as described in
-the launcher sections.
 
 ## Launch a team (hc, one terminal per seat)
 
@@ -317,7 +195,7 @@ start working. The manager's later wake prompts go without `--wait` (it never
 blocks) and are checked with `hc read --lines 40 <seat>`. If a prompt does not turn
 the agent busy, read the terminal before sending again.
 
-Command Code seats run under hc only; herdr has no agent kind for them. hc reads a
+ hc reads a
 seat's status only from OSC 7501, and Command Code does not emit it
 (unlike an agy or Claude seat), so hc reports no status for a Command Code seat and
 `hc wait <seat>` / `hc send --wait` wait for exit rather than for a turn to end. Wait
@@ -337,15 +215,15 @@ launch recipes above; use the agentboard installation procedure for client setup
 
 | Client | Seats | Start | Actor wiring | Permission posture | Seat skill |
 | --- | --- | --- | --- | --- | --- |
-| Claude | five core; designer on demand; librarian interactive | herdr `env AGENTBOARD_ACTOR=<seat> herdr agent start <seat> --kind claude`; hc `hc run --bg --name <seat>-t<id> -- env AGENTBOARD_ACTOR=<seat> claude <first-prompt>`; manager via `agentboard-manager claude` in either | global `agentboard` entry (`claude mcp add-json -s user`), header `Bearer ${AGENTBOARD_ACTOR}` | `--dangerously-skip-permissions` | `/agentboard-<seat>` |
-| Codex | five core; designer on demand; librarian interactive | herdr and hc as for Claude with `--kind codex` / `codex --no-daemon`; manager via `agentboard-manager codex` in either | global `[mcp_servers.agentboard]` (`codex mcp add`), `bearer_token_env_var = "AGENTBOARD_ACTOR"` | `--dangerously-bypass-approvals-and-sandbox` | `$agentboard-<seat>` |
+| Claude | five core; designer on demand; librarian interactive | hc `hc run --bg --name <seat>-t<id> -- env AGENTBOARD_ACTOR=<seat> claude <first-prompt>`; manager via `agentboard-manager claude` in hc | global `agentboard` entry (`claude mcp add-json -s user`), header `Bearer ${AGENTBOARD_ACTOR}` | `--dangerously-skip-permissions` | `/agentboard-<seat>` |
+| Codex | five core; designer on demand; librarian interactive | hc with `codex --no-daemon`; manager via `agentboard-manager codex` in hc | global `[mcp_servers.agentboard]` (`codex mcp add`), `bearer_token_env_var = "AGENTBOARD_ACTOR"` | `--dangerously-bypass-approvals-and-sandbox` | `$agentboard-<seat>` |
 | Command Code | five core; designer on demand; librarian interactive; hc only | `agentboard-manager command-code`; hc `hc run --bg --name <seat>-t<id> -- env AGENTBOARD_ACTOR=<seat> command-code --skip-onboarding --trust --dangerously-skip-permissions <first-prompt>` | global `~/.commandcode/mcp.json` entry (`command-code mcp add-json -s user`), header `Bearer ${AGENTBOARD_ACTOR}` | `--dangerously-skip-permissions` | `/agentboard-<seat>` |
-| Grok | five core; designer on demand; librarian interactive | herdr `env AGENTBOARD_ACTOR=<seat> herdr agent start <seat> --kind grok`; manager via `agentboard-manager grok` | global entry (`grok mcp add -s user`), header `Bearer ${AGENTBOARD_ACTOR}` | `--trust --always-approve` | `/agentboard-<seat>` |
-| agy | five core; designer on demand; librarian interactive | herdr `env AGENTBOARD_ACTOR=<seat> herdr agent start <seat> --kind agy`; hc `hc run --bg --name <seat>-t<id> -- env AGENTBOARD_ACTOR=<seat> agy -i <first-prompt>`; manager via `agentboard-manager agy`; first prompt in `-i`, no typing helper | global `agentboard mcp-stdio` entry (`agy mcp add agentboard <binary> mcp-stdio`), which reads `AGENTBOARD_ACTOR` from the launch environment | `--dangerously-skip-permissions` | `/agentboard-<seat>` |
+| Grok | five core; designer on demand; librarian interactive | hc; manager via `agentboard-manager grok` | global entry (`grok mcp add -s user`), header `Bearer ${AGENTBOARD_ACTOR}` | `--trust --always-approve` | `/agentboard-<seat>` |
+| agy | five core; designer on demand; librarian interactive | hc `hc run --bg --name <seat>-t<id> -- env AGENTBOARD_ACTOR=<seat> agy -i <first-prompt>`; manager via `agentboard-manager agy`; first prompt in `-i`, no typing helper | global `agentboard mcp-stdio` entry (`agy mcp add agentboard <binary> mcp-stdio`), which reads `AGENTBOARD_ACTOR` from the launch environment | `--dangerously-skip-permissions` | `/agentboard-<seat>` |
 | Copilot | MCP-only client (no seat skills installed) | — | global `agentboard mcp-stdio` entry (`copilot mcp add agentboard -- <binary> mcp-stdio`), reads `AGENTBOARD_ACTOR` from the launch environment | — | none |
 | Freehand | interactive sessions; manager via `agentboard-manager freehand` (hc only); workers: `env AGENTBOARD_ACTOR=<seat> freehand`, then ask it to use `agentboard-<seat>` | HTTP entry (`freehand mcp add agentboard --url ... --header 'Authorization=Bearer ${AGENTBOARD_ACTOR}'`); native skills in `~/.freehand/skills` | Freehand approval policy | `/agentboard-<seat>` |
 | OpenCode | five core; designer on demand; librarian interactive; `--standalone` required | See OpenCode recipe above; manager via `agentboard-manager opencode` | global `agentboard` entry | `--auto` | See launch recipe |
-| Internal subagent | any seat, one-shot | the host's Agent call, when neither `HERDR_ENV=1` nor any `HC_*` variable is set | CLI with `--actor <seat>` (see the subagent section) | the host's | the seat's entry skill, named in the prompt |
+| Internal subagent | any seat, one-shot | the host's Agent call, when no `HC_*` variable is set | CLI with `--actor <seat>` (see the subagent section) | the host's | the seat's entry skill, named in the prompt |
 
 By default, model and effort by seat come from the launch table for Claude, agy,
 Codex and Command Code (subject to `AGENTBOARD_<SEAT>` and explicit user prompt
@@ -375,7 +253,7 @@ launcher and optional service unit are part of the agentboard installation.
 ## Wake loop
 
 There is no push channel. A seat does one row, reports it and stops; it never arms
-a feed wait or polls for its next row. Herdr and one-shot seats get their next prompt
+a feed wait or polls for its next row. One-shot seats get their next prompt
 from the manager; in hc, analyst/counter-analyst and coder/reviewer hand off directly,
 while the manager wakes seats only at its act-points.
 
@@ -396,16 +274,14 @@ agentboard feed --after "$CURSOR" --recipient coder --wait 300
   `task_add` that names one. A comment or a status move lands in the feed with no
   recipient, so a waiter filtered by `--recipient` never sees it. Wait unfiltered, or
   wake the seat by assigning it.
-- If a seat must be poked outside the board, that is a prompt (`herdr agent
-  prompt` or `hc send`) to that seat, not a board write.
+- If a seat must be poked outside the board, that is a prompt (`hc send`) to that seat, not a board write.
 - To block on named rows, use the wait instead of re-arming the feed:
   `agentboard wait 27 --status reviewing --timeout 300` returns the moment T27 reaches
   review. There is no MCP wait tool; the binary is the only way to wait. An epic
   works too: `agentboard wait 12 --epic` watches its direct children and returns
   once every one of them is `done` or `canceled`. The verdict's first line is
   `matched:` (exit 0) or `timeout:` (exit 3), and it writes nothing.
-- In herdr, analyst alternations remain manager-woken through an assignee-aware wait.
-  In hc, peers wake each other after the update, so the manager waits only for act-points:
+- In hc, peers wake each other after the update, so the manager waits only for act-points:
   `done,blocked`, `todo` for a split plan, and `implementing` only while the coder has not
   yet been spawned. Spawn counter-analyst with analyst and reviewer with coder up front.
   After the initial coder handoff, re-arm for `done,blocked` (plus `todo` for a split).
@@ -421,13 +297,13 @@ agentboard feed --after "$CURSOR" --recipient coder --wait 300
   first 300-second timeout, inspect its assigned worker using `hc get <seat> --json`
   (`state` and `exit_code`) and `hc read --lines 20 <seat>` before extending to 600s;
   recover or report a finished or stalled worker rather than extending blindly.
-- A wait wakes the manager, not a seat. Herdr still needs `herdr agent prompt`;
+- A wait wakes the manager, not a seat.
   hc peer handoffs use `hc send` directly after task updates, and manager prompts
   only when an act-point requires its action.
 
-## Internal subagent seats (outside herdr and hc)
+## Internal subagent seats (outside hc)
 
-This is the one-shot path for internal subagents; the herdr and hc paths above stay
+This is the one-shot path for internal subagents; the hc path above stay
 available for dedicated CLI seats. Give each subagent its seat name, task ID, the
 shared board directory, and that seat's entry skill. Spawning the subagent is the
 wake. It works one row and returns; its completion notice tells the manager to
@@ -443,7 +319,7 @@ timeout or auto-retry.
 - Spawn a fresh subagent on every wake. The row is the whole scope: no pasted
   chat history.
 - Judge stalls by side effects: `board_agents` last activity, the row's feed, and
-  `git status`. Pane or terminal output alone is not evidence (see `references/herdr-mechanics.md`, `references/hc-mechanics.md`). Account for every
+  `git status`. Pane or terminal output alone is not evidence (see `references/hc-mechanics.md`). Account for every
   seat you spawned.
 - If a subagent returns and the row did not move and carries no handoff comment,
   comment a failure note on the row (what you saw, the likely cause) and retry by
@@ -555,7 +431,7 @@ attachment. This never happens automatically.
   command when rtk is missing. If rtk output is unusable (empty when output was
   expected, contradicts its exit code, or garbled), rerun with `rtk bypass <cmd>`.
   Keep proof commands and their output plain, including test/build gates and any
-  goal's evidence command; also keep `agentboard`, `hc`, `herdr`, `codex`, and git
+  goal's evidence command; also keep `agentboard`, `hc`, `codex`, and git
   writes (`switch`, `branch`, `commit`) plain. rtk changes output, not permissions:
   a seat's limits are the ones its role skill states; no sandbox applies under
   the actor launches above.
@@ -577,7 +453,7 @@ attachment. This never happens automatically.
 
 A handoff is one assignment: `task_update(id, if_revision, assignee="next-actor")`.
 The event carries `recipient`, which names the next seat; the board itself never
-wakes it. The manager prompts in herdr and one-shot mode, while hc peers send
+wakes it. The manager prompts in one-shot mode, while hc peers send
 handoff prompts directly after the assignment update. Move the status in
 the same call: `reviewing` with `assignee="reviewer"`, `implementing` back with
 `assignee="coder"` below the cap, or `planning` with `assignee="analyst"` when the
@@ -604,7 +480,7 @@ the reason, so nobody strips a live holder's row by accident.
 
 When a holder session is exhausted or stuck and must be replaced, stop the old
 process first, then start a fresh `AGENTBOARD_ACTOR=coder` session (with a
-distinct `hc`/`herdr` session name) to resume the row, and tell the replacement
+distinct `hc` session name) to resume the row, and tell the replacement
 which artifact to resume from.
 
 A seat that must stop before its handoff comments a resume note first: state, the

@@ -26,15 +26,11 @@ Do these steps yourself:
 
 When starting yourself from Freehand, open an interactive session with `env AGENTBOARD_ACTOR=manager freehand` and ask it to use `agentboard-manager`; keep the session interactive (do not use `-p`, which exits after one task). The Freehand client must have `~/.freehand/skills/agentboard-manager` and `agentboard-team` installed.
 
-When starting yourself from a herdr pane or an hc terminal at its shell prompt, use
-the installed `agentboard-manager codex|grok|claude|agy|opencode|command-code|freehand` helper (`command-code` and `freehand` are `hc`-only). In herdr it
-renames the tab to `manager` and starts the manager after the pane is ready; in hc it
-replaces the shell in the current terminal, so your address is `$HC_TERMINAL_ID`.
-Use the installed launcher and the launch behavior documented in the shared team manual.
-
-The two workflows differ in one line: in herdr the manager renames a tab and waits
-for its shell prompt, and seats are tabs driven with `herdr agent prompt`; in hc the
-seat is a named terminal and `hc send` waits for the program to pause.
+When starting yourself from an hc terminal at its shell prompt, use the installed
+`agentboard-manager codex|grok|claude|agy|opencode|command-code|freehand` helper.
+It replaces the shell in the current terminal, so your address is
+`$HC_TERMINAL_ID`. Use the installed launcher and the launch behavior documented
+in the shared team manual.
 
 1. Resolve the active project before managing seats. Run `agentboard project ls`,
    choose the project whose registered path is the manager's current working
@@ -59,13 +55,13 @@ seat is a named terminal and `hc send` waits for the program to pause.
    for manager and analysis, Hydrogen low for coding and review;
    Codex uses Sol medium for manager and analysis, Luna low for coding and
    Luna medium for review; Command Code keeps client defaults except
-   coder's `--effort off`. When spawning worker seats in `hc` or `herdr`, apply
+   coder's `--effort off`. When spawning worker seats in `hc`, apply
    the resolved client, model, and effort from the precedence in
    `agentboard-team/SKILL.md`. The seven canonical
    `AGENTBOARD_ACTOR` / MCP bearer keys are: `manager`, `coder`, `reviewer`,
    `analyst`, `counter-analyst`, `librarian`, `designer`. Never invent ad-hoc
    roster names (such as `analyst-2` or `counter-analyst-3`). Multiple
-   concurrent sessions for one role are allowed by varying the `hc`/`herdr`
+   concurrent sessions for one role are allowed by varying the `hc`
    session name (`<seat>-t<id>`, for example `analyst-t671`) while keeping
    `AGENTBOARD_ACTOR=<canonical-seat>`. In hc, spawn `counter-analyst-t<id>` alongside the analyst at planning start and
    `reviewer-t<id>` alongside the coder at implementing start when named. Assign at
@@ -74,8 +70,6 @@ seat is a named terminal and `hc send` waits for the program to pause.
    for rows going through planning. In hc, Claude, Codex, Command Code, agy and
    OpenCode accept their first prompt inline as shown in the shared launch recipes;
    Grok and Freehand need `hc wait <seat>-t<id>` then `hc send --wait` for boot.
-   - herdr: one tab per seat and never split panes; pass those flags after `--` on
-     `herdr agent start`.
    - hc: one named terminal per seat and never two agents in one terminal; pass
      them after `--` on `hc run`. Keep parent-exit notifications enabled for worker seats: do not pass `--no-notify` or `--no-parent`, so a crashed worker alerts the manager. For concurrent coder/reviewer tasks in this repository, create a detached worktree per task at the named working branch and pass that worktree as `--cwd` to `hc run`; keep each task branch in its own worktree. Seats start hidden. Never put `--label` on
      `hc run`; labels are an opt-in, only when the human asks to watch that seat:
@@ -127,7 +121,7 @@ seat is a named terminal and `hc send` waits for the program to pause.
    File a follow-up that needs this row's merge or close as a sibling row with no `parent`, naming this row in its description; children are only pieces an umbrella row waits on while it stays unmerged. A follow-up whose branch must start from this row's task branch is the same case: wait for the merge, then file it as a sibling from the working branch. If a passed row refuses close with `epic T<id> has N open children` because a follow-up was filed as a child, detach that child with `task_update(id, if_revision, clear_parent=true)` (CLI `agentboard update ID --if-revision N --clear-parent`, with `force` and a non-empty `reason` when another seat holds it), then send the parent back to the reviewer to close on its own goal.
 4. For work you are authorized to manage, watch and prompt according to the active
    harness. The board stores state and blocks; it never schedules or wakes anyone.
-   In herdr and one-shot mode, the manager is the only wake: when a seat reports,
+   In one-shot mode, the manager is the only wake: when a seat reports,
    read the row and prompt its holder using the client syntax in
    `agentboard-team/SKILL.md`. In hc, analyst/counter-analyst and coder/reviewer
    prompt each other after their updates; the manager wakes workers only at the
@@ -139,27 +133,27 @@ seat is a named terminal and `hc send` waits for the program to pause.
    to stop it. Start every task in a fresh `<seat>-t<id>` terminal and conversation,
    never a reused task session. Close the terminal when its row closes.
 
-   For one-shot internal subagents, follow the "Internal subagent seats (outside herdr and hc)" section in
+   For one-shot internal subagents, follow the "Internal subagent seats (outside hc)" section in
    `agentboard-team/SKILL.md`; on completion, read the row and feed, then spawn the
    next assigned seat or finish once the row is terminal. That section also holds
    the per-seat model, fresh-per-wake, failure-note/retry and stall rules; apply
    them when you judge a returned subagent.
 
-   - Never block in the foreground. In herdr, prompt the holder and arm its
+   - Never block in the foreground. In hc, prompt the holder and arm its
      background watch as before. In hc, run `watch-<id>` with `hc run --bg --rm`
      and redirect `agentboard wait` output to
      `/tmp/agentboard/scratch/watch-<id>.out`; the manager reads that file for
      the verdict and cursor because the completed terminal removes itself. Kill
      only a live watcher being replaced. A foreground sleep, poll loop, or blocking
      prompt is not a substitute.
-   - Read a seat with `herdr agent read <seat> --lines 40` (herdr) or `hc read
+   - Read a seat with `hc read
      --lines 40 <seat>` (hc).
    - In hc, the pause-wait inside plain `hc send` is how "never prompt a seat
      mid-turn" is enforced: it holds the text until the program pauses, so a working
      seat is not interrupted. Do not use `--if idle`: a seat that finished a turn
      reports `done`, not `idle`, and is refused with exit 10. Never `hc send
      --force`: exit 9 means the seat is blocked and a person must decide.
-   - In herdr and one-shot mode the manager remains the only wake and follows
+   - In one-shot mode the manager remains the only wake and follows
      assignment-aware waits. In hc, peers wake directly, so watch manager act-points
      only: `done,blocked`, plus `todo` for split-plan return. During planning, drop
      `--assignee`; the counter-analyst is started alongside the analyst. Include
@@ -178,7 +172,7 @@ seat is a named terminal and `hc send` waits for the program to pause.
      makes the terminal move. Never decide the disagreement yourself.
    - Preserve the `cursor` from each wait verdict and pass it with `--after` on
      every re-arm; the scratch verdict file remains available after `--rm`.
-   - In herdr, stage the set by phase and include `implementing` after review so
+   - In hc, stage the set by phase and include `implementing` after review so
      a reviewer reopen is caught. hc peer wakes handle coder/reviewer retries.
    - Keep one watcher per row. A finished hc watcher is removed by `--rm`; kill
      only a live old watcher before starting its replacement.
@@ -218,7 +212,7 @@ seat is a named terminal and `hc send` waits for the program to pause.
    child is open.
    When an epic completes, end its seats' agent sessions before the next epic
    starts and never carry their conversations over. Start fresh sessions only
-   for the seats the next epic needs, one tab (herdr) or terminal (hc) per seat;
+   for the seats the next epic needs, one terminal per seat (hc);
    leave the others stopped.
 
 ## Grok Build manager
@@ -228,24 +222,17 @@ agentboard installation procedure. Grok reads that one entry from `~/.grok/confi
 and sends `Authorization: Bearer ${AGENTBOARD_ACTOR}`, so every Grok seat is started
 with `env AGENTBOARD_ACTOR=<seat>` and no home variable.
 
-From a herdr pane or an hc terminal at its shell prompt, `agentboard-manager
+From an hc terminal at its shell prompt, `agentboard-manager
 grok` starts Grok with `--trust --always-approve` and prompts `/agentboard-manager`.
 For non-coder workers, only the actor and Grok's two flags go on the launch;
 coder adds `--reasoning-effort low`. The role skill holds the seat's restrictions.
-For a fresh herdr tab, use:
-
-    herdr tab create --cwd "$REPO" --label analyst
-    herdr pane list
-    env AGENTBOARD_ACTOR=analyst herdr agent start analyst --kind grok --pane "$PANE_ANALYST" -- --trust --always-approve
-    herdr agent prompt analyst '/agentboard-analyst T<id>' --wait
-
 For a fresh hc terminal, use:
 
     hc run --bg --name reviewer-t<id> --cwd "$REPO" -- env AGENTBOARD_ACTOR=reviewer grok --trust --always-approve
     hc wait reviewer-t<id>
     hc send --wait reviewer-t<id> '/agentboard-reviewer T<id>'
 
-Grok flags go after herdr's `--` or the `--` that ends `hc run`'s own options. `--trust` loads
+Grok flags go after the `--` that ends `hc run`'s own options. `--trust` loads
 project instructions and skills only for trusted folders; Grok scans the canonical
 `~/.agents/skills` directory. `--always-approve` prevents tool calls from waiting
 for an unattended prompt. For board tools, use `use_tool` with catalog keys such as

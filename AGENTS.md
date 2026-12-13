@@ -19,7 +19,7 @@ Keep the loop in three parts, and keep each part small.
   row a dead holder left comes back. The board never schedules work, dispatches
   it, or wakes anybody.
 - The manager is the only wake. It reads the board, blocks on the rows it cares
-  about, and prompts the next seat by name with `herdr` or `hc`, outside this binary.
+  about, and prompts the next seat by name with `hc`, outside this binary.
 - A seat does one row, reports it, and stops. It does not poll for its next row.
 
 Do not add delivery, a lease, a scheduler or a per-seat queue. Each one makes the
@@ -45,11 +45,11 @@ and uses scratch boards; the daemon suites start their own loopback listeners.
 | `bash tests/race.sh` | `ok: 8 processes claimed 24 tasks, 24 distinct, 24 claimed events` |
 | `bash tests/migrate.sh` | `migrate: 31/31 passed (scratch LMDB, stepwise)`; or `SKIP migrate: Python lmdb unavailable offline (use uv run --with lmdb)` |
 | `bash tests/install.sh` | `209/209 passed (installer)` (isolated homes; cargo and skills CLI stubbed; no board writes) |
-| `bash tests/agentboard-standalone.sh` | `37/37 passed (standalone launcher)` |
-| `bash tests/agentboard-manager.sh` (stub herdr and hc; no live pane or terminal) | `221/221 passed (manager launcher)` |
+| `bash tests/agentboard-standalone.sh` | `36/36 passed (standalone launcher)` |
+| `bash tests/agentboard-manager.sh` (stub hc; no live terminal) | `163/163 passed (manager launcher)` |
 | `bash tests/counter-loop.sh` (scratch board, real binary; the analyst/counter-analyst protocol) | `30/30 passed (counter loop)` |
 | `python3 scripts/sync-tool-count.py --check` | `MCP router: 12 tools; published counts match` |
-| `python3 tests/doc-names.py` | `doc-names: 18 pages, 161 CLI names, 215 MCP names passed` |
+| `python3 tests/doc-names.py` | `doc-names: 17 pages, 161 CLI names, 213 MCP names passed` |
 | `python3 scripts/doc-overlap.py` | four zero-count lines, exit 0 |
 | `bash scripts/gate.sh` | `GATES OK: 16 gates passed`; with `--full` `GATES OK: 17 gates passed` |
 | `bash scripts/gate.sh --prebuilt` | `GATES OK: 12 gates passed` (reviewer; venv on PATH) |

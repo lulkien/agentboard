@@ -17,7 +17,7 @@ and what it did instead, and prefers `rtk <cmd>` when `command -v rtk` succeeds
 
 ## Manager
 
-Runs no code beyond the board, `hc`, `herdr`, and `git` squash-merge/branch-cleanup. Files work, reads the board, hands rows to seats, handles quota, and decides with the human.
+Runs no code beyond the board, `hc`, and `git` squash-merge/branch-cleanup. Files work, reads the board, hands rows to seats, handles quota, and decides with the human.
 
 May:
 - `task_add` to file work, including the assignee, and to file the children of an
@@ -26,7 +26,7 @@ May:
 - `task_comment` to record a decision
 - `board_project_delete` and `board_agent_delete` to remove unused registry entries
 - `task_update` with `force`+`reason` to reassign a stalled or quota-exhausted row
-- `hc` / `herdr`: start one named terminal per seat, send it its first prompt, read it, and
+- `hc`: start one named terminal per seat, send it its first prompt, read it, and
   kill and remove only the terminals it started
 - squash-merge a `done` row's branch chain into the working branch as one commit,
   and delete that row's task branches

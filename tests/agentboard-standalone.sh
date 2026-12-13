@@ -15,9 +15,16 @@ SH
 chmod +x "$tmp/bin/client"
 for c in claude codex grok agy opencode command-code freehand; do ln -s client "$tmp/bin/$c"; done
 for v in $(compgen -e HC_); do unset "$v"; done
-unset HERDR_ENV HERDR_PANE_ID HERDR_TAB_ID
 export PATH="$tmp/bin:$PATH" CLIENT_LOG="$tmp/client.log"
 repo=$PWD
+# HERDR_ENV alone is ignored: standalone still launches directly in this shell.
+: >"$CLIENT_LOG"
+if (export HERDR_ENV=1 HERDR_PANE_ID=pane-7 HERDR_TAB_ID=tab-3; "$repo/seats/agentboard-standalone" claude) >"$tmp/out" 2>"$tmp/err"; then
+  ok
+else
+  bad 'HERDR_ENV-only standalone did not use plain shell'
+fi
+is 'HERDR_ENV-only standalone launches client directly' grep -Fq 'EXEC claude ' "$CLIENT_LOG"
 for kind in claude codex grok agy opencode command-code freehand; do
   : >"$CLIENT_LOG"
   if "$repo/seats/agentboard-standalone" "$kind" >"$tmp/out" 2>"$tmp/err"; then ok; else bad "$kind plain-shell launch"; fi
@@ -54,21 +61,5 @@ is 'hc launches client as manager' grep -Fq 'ACTOR=manager' "$CLIENT_LOG"
 is 'hc does not start another terminal' bash -c '! grep -q "HC run" "$1"' _ "$HC_LOG"
 unset HC_LOG HC_TERMINAL_ID
 for v in $(compgen -e HC_); do unset "$v"; done
-# herdr renames this tab and schedules the client with the standalone name.
-cat >"$tmp/bin/herdr" <<'SH'
-#!/usr/bin/env bash
-echo "HERDR $*" >>"$HERDR_LOG"
-if [[ $1 == pane && $2 == process-info ]]; then
-  echo '{"result":{"process_info":{"foreground_process_group_id":4,"shell_pid":4}}}'
-fi
-SH
-chmod +x "$tmp/bin/herdr"
-export HERDR_LOG="$tmp/herdr.log" HERDR_ENV=1 HERDR_PANE_ID=p1 HERDR_TAB_ID=t1
-"$repo/seats/agentboard-standalone" claude >/dev/null 2>&1
-for _ in {1..50}; do grep -q 'agent start standalone' "$HERDR_LOG" && break; sleep 0.02; done
-is 'herdr renames tab standalone' grep -Fq 'tab rename t1 standalone' "$HERDR_LOG"
-is 'herdr starts standalone agent' grep -Fq 'agent start standalone --kind claude' "$HERDR_LOG"
-if "$repo/seats/agentboard-standalone" freehand >/dev/null 2>&1; then bad 'herdr accepts freehand'; else ok; fi
-unset HERDR_ENV HERDR_PANE_ID HERDR_TAB_ID HERDR_LOG
-printf '%s/%s passed (standalone launcher)\n' "$((n-fail))" "$n"
-((fail == 0))
+echo "$((n - fail))/$n passed (standalone launcher)"
+[[ $fail -eq 0 ]]

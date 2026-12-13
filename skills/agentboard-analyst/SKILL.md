@@ -50,7 +50,7 @@ Use the shared workflow and analyst role from `agentboard-team` (Freehand: `~/.f
    split a longer draft across consecutive comments.
    Then hand it over: `task_update(id, if_revision, assignee="counter-analyst",
    new_actor=true)`. The status stays `planning`. Under
-   `[[ -n ${HC_TERMINAL_ID:-} && ${HERDR_ENV:-} != 1 ]]`, after the update succeeds,
+   `[[ -n ${HC_TERMINAL_ID:-} ]]`, after the update succeeds,
    run `hc send counter-analyst-t<id> "T<id> rev <N>"` with the returned revision.
    If that send fails, comment `hc send counter-analyst-t<id> failed (exit <code>)`
    and report it. Outside hc, the manager prompts the counter-analyst.
@@ -70,7 +70,7 @@ Use the shared workflow and analyst role from `agentboard-team` (Freehand: `~/.f
      analyst turn. A split plan goes back to the manager: `status="todo",
      assignee="manager"`, with one short comment naming the split. That event
      carries the next seat as recipient. After the implementing handoff, under
-     `[[ -n ${HC_TERMINAL_ID:-} && ${HERDR_ENV:-} != 1 ]]`, try
+     `[[ -n ${HC_TERMINAL_ID:-} ]]`, try
      `hc send coder-t<id> "T<id> rev <N>"`; if it fails because the coder has not
      started, the manager's `implementing` watcher catches the handoff. For any
      other failure, comment `hc send coder-t<id> failed (exit <code>)` and report it.
