@@ -77,9 +77,9 @@ verification requirements.
    branch and commit; long detail belongs in the report.
 4. Hand it to review: `task_update(id, if_revision, status="reviewing",
    assignee="reviewer")`, using the revision the report write returned. That event
-   carries recipient `reviewer`; no process is
-   woken, so the manager prompts the reviewer. The reviewer judges the single
-   commit on your branch, not the working tree.
+   carries recipient `reviewer`; in hc, send `T<id> rev <N>` to the already-started
+   `reviewer-t<id>` as detailed below. The reviewer judges the single commit on
+   your branch, not the working tree.
    Do not close your own row when a reviewer is named.
 
    For one-shot subagent mode, follow `agentboard-team/SKILL.md`; comment exact

@@ -66,14 +66,14 @@ seat is a named terminal and `hc send` waits for the program to pause.
    `analyst`, `counter-analyst`, `librarian`, `designer`. Never invent ad-hoc
    roster names (such as `analyst-2` or `counter-analyst-3`). Multiple
    concurrent sessions for one role are allowed by varying the `hc`/`herdr`
-   session name (for example `analyst-t671`) while keeping
-   `AGENTBOARD_ACTOR=<canonical-seat>`. Assign at most one active `T<id>` per
-   live worker session and pass that explicit `T<id>` in its prompt so concurrent
-   sessions sharing a canonical key do not collide on `if_revision` or `held by`.
-   Launch the counter-analyst like the
-   analyst, with the seat name and skill swapped (`AGENTBOARD_ACTOR=counter-analyst`,
-   entry prompt `/agentboard-counter-analyst T<id>`, `$agentboard-counter-analyst`
-   under Codex), and only when a row is going through the analyst.
+   session name (`<seat>-t<id>`, for example `analyst-t671`) while keeping
+   `AGENTBOARD_ACTOR=<canonical-seat>`. In hc, spawn `counter-analyst-t<id>` alongside the analyst at planning start and
+   `reviewer-t<id>` alongside the coder at implementing start when named. Assign at
+   most one active `T<id>` per worker session and pass it in its prompt.
+   Launch the counter-analyst with its canonical actor and matching seat skill only
+   for rows going through planning. In hc, Claude, Codex, Command Code, agy and
+   OpenCode accept their first prompt inline as shown in the shared launch recipes;
+   Grok and Freehand need `hc wait <seat>-t<id>` then `hc send --wait` for boot.
    - herdr: one tab per seat and never split panes; pass those flags after `--` on
      `herdr agent start`.
    - hc: one named terminal per seat and never two agents in one terminal; pass
@@ -125,22 +125,19 @@ seat is a named terminal and `hc send` waits for the program to pause.
      the closed ancestors from the highest down (`todo`, or `implementing` when you
      hold it), then reopen and assign the row.
    File a follow-up that needs this row's merge or close as a sibling row with no `parent`, naming this row in its description; children are only pieces an umbrella row waits on while it stays unmerged. A follow-up whose branch must start from this row's task branch is the same case: wait for the merge, then file it as a sibling from the working branch. If a passed row refuses close with `epic T<id> has N open children` because a follow-up was filed as a child, detach that child with `task_update(id, if_revision, clear_parent=true)` (CLI `agentboard update ID --if-revision N --clear-parent`, with `force` and a non-empty `reason` when another seat holds it), then send the parent back to the reviewer to close on its own goal.
-4. For work you are authorized to manage in this session, wake, then wait. You
-   are the only wake. The board stores state and blocks on it;
-   it never schedules, dispatches or wakes anyone. A seat does its row, reports it
-   and stops rather than polling, so every wake after that is yours to give: when a
-   seat reports, prompt the seat that holds the next row by name using the
-   client-specific wake prompt syntax in `agentboard-team/SKILL.md` (`/` for
-   Claude/Grok/Command Code/agy, `$` for Codex, `Use skill ...` for OpenCode):
-   herdr `herdr agent prompt <holder> ...`; hc `hc send <holder> ...`. Read the row first and prompt
-   the holder it names; an implementation row reaches `coder` only after the
-   counter-analyst passes the analyst report, and a design row goes to `designer`.
+4. For work you are authorized to manage, watch and prompt according to the active
+   harness. The board stores state and blocks; it never schedules or wakes anyone.
+   In herdr and one-shot mode, the manager is the only wake: when a seat reports,
+   read the row and prompt its holder using the client syntax in
+   `agentboard-team/SKILL.md`. In hc, analyst/counter-analyst and coder/reviewer
+   prompt each other after their updates; the manager wakes workers only at the
+   act-points below. A coder receives an analyst plan only after counter review,
+   and a design row goes to `designer`.
 
    A worker stays alive across handoffs and reopens of the same row, and stops
    only when that row reaches `done` or `canceled`; a turn ending is not a reason
-   to stop it. Start every new task in a fresh worker session: a fresh terminal
-   and conversation, never a reused seat session. Kill the worker when its row
-   closes.
+   to stop it. Start every task in a fresh `<seat>-t<id>` terminal and conversation,
+   never a reused task session. Close the terminal when its row closes.
 
    For one-shot internal subagents, follow the "Internal subagent seats (outside herdr and hc)" section in
    `agentboard-team/SKILL.md`; on completion, read the row and feed, then spawn the
@@ -148,13 +145,13 @@ seat is a named terminal and `hc send` waits for the program to pause.
    the per-seat model, fresh-per-wake, failure-note/retry and stall rules; apply
    them when you judge a returned subagent.
 
-   - Never block in the foreground. Send the prompt without `--wait` (`herdr agent
-     prompt` or `hc send`), then arm the board wait in the background and come back
-     when it fires. In herdr use a background watch with completion notification;
-     in hc park it in a terminal of its own (`hc run --bg --name watch-<id>
-     agentboard wait <id> …`), whose exit note arrives in yours, and collect it
-     with `hc read --lines 5 watch-<id>`. A foreground sleep, a poll loop or a
-     blocking prompt is a bug in the manager, not diligence.
+   - Never block in the foreground. In herdr, prompt the holder and arm its
+     background watch as before. In hc, run `watch-<id>` with `hc run --bg --rm`
+     and redirect `agentboard wait` output to
+     `/tmp/agentboard/scratch/watch-<id>.out`; the manager reads that file for
+     the verdict and cursor because the completed terminal removes itself. Kill
+     only a live watcher being replaced. A foreground sleep, poll loop, or blocking
+     prompt is not a substitute.
    - Read a seat with `herdr agent read <seat> --lines 40` (herdr) or `hc read
      --lines 40 <seat>` (hc).
    - In hc, the pause-wait inside plain `hc send` is how "never prompt a seat
@@ -162,20 +159,16 @@ seat is a named terminal and `hc send` waits for the program to pause.
      seat is not interrupted. Do not use `--if idle`: a seat that finished a turn
      reports `done`, not `idle`, and is refused with exit 10. Never `hc send
      --force`: exit 9 means the seat is blocked and a person must decide.
-   - Watch act-points, not the row's current state. While a coder holds a row,
-     watch `done,reviewing,blocked`: `reviewing` is the hand-off and the cue to prompt
-     the reviewer. Including `implementing` here matches the existing analyst handoff,
-     so the watch fires immediately and tells you nothing new.
-   - While the analyst stage runs (`planning`), the row alternates between the
-     analyst and the counter-analyst with the status unchanged, then the analyst's
-     hand to the coder moves it to `implementing` with the coder as assignee. Arm
-     `wait ID --status reviewing,done,blocked --assignee --timeout 300` so every
-     reassignment ends the wait; the first line then carries `; handoff T… to
-     counter-analyst`, `; handoff T… to analyst` or `; handoff T… to coder`.
-     Prompt the seat the handoff names (using the client-specific wake prompt
-     syntax in `agentboard-team/SKILL.md`), arm the wait again, and proceed as today on
-     `to coder`. The debate is row comments; the analyst report holds only the
-     passed plan. A split plan ends `todo` with `manager`, as before.
+   - In herdr and one-shot mode the manager remains the only wake and follows
+     assignment-aware waits. In hc, peers wake directly, so watch manager act-points
+     only: `done,blocked`, plus `todo` for split-plan return. During planning, drop
+     `--assignee`; the counter-analyst is started alongside the analyst. Include
+     `implementing` only until `coder-t<id>` has been spawned, so the initial
+     analyst handoff is caught; then spawn coder and (if named) reviewer, and re-arm
+     for `done,blocked` (plus `todo`). The reviewer is already waiting when coder
+     sends its direct handoff. A worker handles a failed peer send by commenting its
+     exact failed command and exit code, except the analyst's initial coder handoff:
+     the pending `implementing` watch covers an unspawned coder.
    - The counter-analyst reviews at most 5 times per analyst turn. When the wait
      returns `blocked` on a row the counter-analyst holds, read its `cap:` comment,
      put the disagreement to the human, and bring the answer back as a comment;
@@ -183,16 +176,12 @@ seat is a named terminal and `hc send` waits for the program to pause.
      rework, or accept a named draft as it stands. Never send it to the coder
      yourself: the analyst writes the accepted draft into the analyst report and
      makes the terminal move. Never decide the disagreement yourself.
-   - Re-arm every analyst-stage wait with `--after CURSOR`, the `cursor` line the
-     previous wait printed, so a handoff that landed between two waits is not lost.
-   - Stage the set by phase. Once you have prompted the reviewer, add
-     `implementing` to `done,reviewing,blocked`: `implementing` was set by the
-     analyst handoff, so a later `implementing` event is a reviewer reopen that
-     needs the coder prompted again.
-   - Keep one watcher per row. Kill the old arm before arming a new one, because
-     two watchers wake you twice for one event. In hc, remove a finished arm with
-     `hc rm watch-<id>` (`hc kill` on it answers exit 11 `finished`), and a live one
-     with `hc kill watch-<id>; hc rm watch-<id>`.
+   - Preserve the `cursor` from each wait verdict and pass it with `--after` on
+     every re-arm; the scratch verdict file remains available after `--rm`.
+   - In herdr, stage the set by phase and include `implementing` after review so
+     a reviewer reopen is caught. hc peer wakes handle coder/reviewer retries.
+   - Keep one watcher per row. A finished hc watcher is removed by `--rm`; kill
+     only a live old watcher before starting its replacement.
    - Start with a 300 s long-poll arm (`wait ID --status CSV --timeout 300`, and
      add `--assignee` when the act-point is a handoff) in the background. Exit 3
      means nothing matched; re-arm along 300 -> 600 -> 1200 -> 1800 seconds,
@@ -253,9 +242,9 @@ For a fresh herdr tab, use:
 
 For a fresh hc terminal, use:
 
-    hc run --bg --name reviewer --cwd "$REPO" -- env AGENTBOARD_ACTOR=reviewer grok --trust --always-approve
-    hc wait reviewer
-    hc send --wait reviewer '/agentboard-reviewer T<id>'
+    hc run --bg --name reviewer-t<id> --cwd "$REPO" -- env AGENTBOARD_ACTOR=reviewer grok --trust --always-approve
+    hc wait reviewer-t<id>
+    hc send --wait reviewer-t<id> '/agentboard-reviewer T<id>'
 
 Grok flags go after herdr's `--` or the `--` that ends `hc run`'s own options. `--trust` loads
 project instructions and skills only for trusted folders; Grok scans the canonical

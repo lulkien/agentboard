@@ -49,8 +49,11 @@ Follow the shared process and counter-analyst role in
    turn, from `1`.
 5. Move the row with `task_update(id, if_revision, assignee="analyst")`; the status
    stays `planning`. Do this for objections and for a pass alike: the analyst writes
-   the agreed plan into its report and makes the terminal move, never you. That event
-   carries recipient `analyst`; nothing wakes it, so the manager prompts it.
+   the agreed plan into its report and makes the terminal move, never you. After the
+   update, in hc with `[[ -n ${HC_TERMINAL_ID:-} && ${HERDR_ENV:-} != 1 ]]`, send
+   `hc send analyst-t<id> "T<id> rev <N>"`. If it fails, comment
+   `hc send analyst-t<id> failed (exit <code>)` and report it. Outside hc, the
+   manager wakes the analyst.
 6. The cap is 5 reviews per analyst turn. When review `r=5` still holds a Blocking
    objection, do not hand back: comment `counter-analyst <n>.5: objections`, add one
    comment line `cap: <the disagreement in one sentence>`, and `task_update(id,

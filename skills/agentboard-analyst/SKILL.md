@@ -49,9 +49,12 @@ Use the shared workflow and analyst role from `agentboard-team` (Freehand: `~/.f
    board refuses a comment over 32768 characters, so keep each one under it and
    split a longer draft across consecutive comments.
    Then hand it over: `task_update(id, if_revision, assignee="counter-analyst",
-   new_actor=true)`. The status stays `planning`; that event carries recipient
-   `counter-analyst`, and nothing wakes it, so the manager prompts it.
-5. When the manager wakes you again, read
+   new_actor=true)`. The status stays `planning`. Under
+   `[[ -n ${HC_TERMINAL_ID:-} && ${HERDR_ENV:-} != 1 ]]`, after the update succeeds,
+   run `hc send counter-analyst-t<id> "T<id> rev <N>"` with the returned revision.
+   If that send fails, comment `hc send counter-analyst-t<id> failed (exit <code>)`
+   and report it. Outside hc, the manager prompts the counter-analyst.
+5. When the counter-analyst or manager wakes you again, read
    `board_feed(task=<id>, after=<cursor of your last write on the row>, full=true)`
    and `task_get(id, fields=["revision","status","assignee"])`; a return from
    review at the implement cap also needs `reviewer_report` in the targeted read.
@@ -66,7 +69,12 @@ Use the shared workflow and analyst role from `agentboard-team` (Freehand: `~/.f
      status="implementing", assignee="coder")`, with one short comment naming the
      analyst turn. A split plan goes back to the manager: `status="todo",
      assignee="manager"`, with one short comment naming the split. That event
-     carries the next seat as recipient; nothing wakes it, so the manager prompts it.
+     carries the next seat as recipient. After the implementing handoff, under
+     `[[ -n ${HC_TERMINAL_ID:-} && ${HERDR_ENV:-} != 1 ]]`, try
+     `hc send coder-t<id> "T<id> rev <N>"`; if it fails because the coder has not
+     started, the manager's `implementing` watcher catches the handoff. For any
+     other failure, comment `hc send coder-t<id> failed (exit <code>)` and report it.
+     Outside hc, the manager prompts the next seat.
    - `objections`: answer every `Blocking` item in a new comment `analyst <n>.<r+1>:
      answers` (accept and change the plan, or reject with evidence), include the
      revised draft when it changed, and hand back to `counter-analyst` as in step 4.

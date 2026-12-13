@@ -41,6 +41,10 @@ acting. You read and judge; the row is your work product.
    reviewer report and `task_update(id, if_revision, status="planning",
    assignee="analyst")`. Never name an `implement-4`; the next coder branch is
    `task-<id>-analyst-<n+1>-implement-1`, where `n` is the current analyst turn.
+   The update returns a new revision. In hc, send `T<id> rev <N>` with that revision
+   to `coder-t<id>` on reopen or `analyst-t<id>` at the cap. If `hc send` fails, comment
+   `hc send <peer>-t<id> failed (exit <code>)` and report it. Outside hc, the
+   manager wakes the assigned seat.
 
    Write the verdict in the handoff shape from `workflow.md` (Reports and
    evidence), in the reviewer report, with `Branch:` and `Commit:` naming the one

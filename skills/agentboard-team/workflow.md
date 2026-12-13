@@ -112,10 +112,11 @@ report sections.
 6. A return to the analyst after the implement cap opens analyst turn `n+1`, and `r`
    restarts at `1`.
 
-The manager's analyst-stage wait (`--status reviewing,done,blocked --assignee`)
-fires on every alternation with `; handoff T<id> to <seat>` on its first line, and
-the manager prompts the seat it names. A comment is limited to 32768 characters;
-a longer draft or objection list is split across consecutive comments.
+Herdr and one-shot managers wait for analyst-stage assignments and prompt the named
+seat. In hc, the analyst and counter-analyst wake each other directly using the
+revision returned by their update; the manager does not watch those alternations.
+A comment is limited to 32768 characters; a longer draft or objection list is split
+across consecutive comments.
 
 ## Transitions
 
@@ -166,7 +167,8 @@ design row and librarians remain outside implementation dispatch.
    files, evidence) and one short comment naming the branch and commit. The report
    holds the detail; the row stays the audit trail.
 4. Handoff: `task_update(id, if_revision, status="reviewing", assignee="reviewer")`.
-   The event carries `recipient`; the manager reads the handoff and prompts the reviewer.
+   The event carries `recipient`. In hc, coder sends `T<id> rev <N>` to the
+   already-started `reviewer-t<id>`; elsewhere the manager prompts the reviewer.
 5. Reviewer reads the last commit on the branch, then either `status="done"` with
    the verdict in its reviewer report, `status="implementing"`, `assignee="coder"`
    and its findings (below the cap), or `status="planning"`, `assignee="analyst"`
@@ -200,7 +202,9 @@ On a later wake, read `board_feed(task=<id>, after=<cursor of your last write on
 ## Waiting without spinning
 
 Waiting belongs to the manager, not the seats. The manager blocks on the rows it
-cares about instead of polling:
+cares about instead of polling. In hc, direct peer wakes replace manager dispatch
+between alternating seats; the manager still waits for terminal outcomes and split
+returns:
 
 ```bash
 agentboard wait 27 --status reviewing --timeout 300    # returns when T27 is review
@@ -208,8 +212,11 @@ agentboard wait 12 --epic                           # returns when every child i
 agentboard wait 27 --status reviewing,done,blocked --assignee --timeout 300   # also returns on a handoff
 ```
 
-There is no MCP wait tool: waits run only through the binary. Add `--assignee`
-(or a name) when the act-point is a handoff. The first wait is 300 seconds, not
+There is no MCP wait tool: waits run only through the binary. In herdr and one-shot
+work, add `--assignee` (or a name) when the act-point is a handoff. For hc, omit it
+during analyst/counter-analyst alternations and watch `done,blocked` (plus `todo`
+for split-plan return); include `implementing` only until the initial coder has
+been spawned. Keep each wait cursor for `--after` on the next arm. The first wait is 300 seconds, not
 a ceiling: the CLI accepts `--timeout` from 1 to 1800 seconds, so a manager parks
 the wait in the background and, when it exits 3, re-arms along
 300 -> 600 -> 1200 -> 1800 seconds. Arms beyond 1800 stay at 1800; a new row
