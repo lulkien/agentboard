@@ -91,8 +91,8 @@ case "$KIND" in
     ;;
   agy)
     # the first prompt travels in -i, so no typing helper runs for agy
-    argv=(env AGENTBOARD_ACTOR=manager agy --dangerously-skip-permissions --model gemini-4-neon-medium -i "$entry")
-    hargs=(--dangerously-skip-permissions --model gemini-4-neon-medium -i "$entry")
+    argv=(env AGENTBOARD_ACTOR=manager agy --dangerously-skip-permissions --model gemini-4-hydrogen-medium -i "$entry")
+    hargs=(--dangerously-skip-permissions --model gemini-4-hydrogen-medium -i "$entry")
     ;;
   command-code)
     argv=(env AGENTBOARD_ACTOR=manager command-code --skip-onboarding --trust --dangerously-skip-permissions "$entry")

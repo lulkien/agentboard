@@ -143,7 +143,7 @@ Codex, Claude and agy token pools.
 
 | Seat | Claude (`--kind claude`) | agy (`--kind agy`) | Codex (`--kind codex`) | Command Code (hc only) |
 | --- | --- | --- | --- | --- |
-| manager (via `agentboard-manager`) | `--model claude-sonnet-5-5` | `--model gemini-4-neon-medium` | `--model gpt-6-sol -c model_reasoning_effort=medium` | default model and effort |
+| manager (via `agentboard-manager`) | `--model claude-sonnet-5-5` | `--model gemini-4-hydrogen-medium` | `--model gpt-6-sol -c model_reasoning_effort=medium` | default model and effort |
 | analyst | `--model claude-opus-5-5 --effort medium` | `--model gemini-4-hydrogen-medium` | `--model gpt-6-sol -c model_reasoning_effort=medium` | default model and effort |
 | counter-analyst | `--model claude-opus-5-5 --effort medium` | `--model gemini-4-hydrogen-medium` | `--model gpt-6-sol -c model_reasoning_effort=medium` | default model and effort |
 | coder | `--model claude-sonnet-5-5 --effort low` | `--model gemini-4-hydrogen-low` | `--model gpt-6-luna -c model_reasoning_effort=low` | default model, `--effort off` |
@@ -182,7 +182,7 @@ env AGENTBOARD_ACTOR=coder herdr agent start coder --kind grok --pane "$PANE_COD
 # agy seats: the entry prompt travels in -i, so no herdr agent prompt follows
 # analyst/counter-analyst/designer/librarian use gemini-4-hydrogen-medium;
 # coder and reviewer use gemini-4-hydrogen-low.
-# Manager uses gemini-4-neon-medium.
+# Manager uses gemini-4-hydrogen-medium.
 env AGENTBOARD_ACTOR=<seat> herdr agent start <seat> --kind agy --pane "$PANE" -- \
   --dangerously-skip-permissions --model <seat-model> -i '/agentboard-<seat> T<id>'
 
@@ -276,7 +276,7 @@ hc run --bg --name reviewer --cwd "$REPO" -- env AGENTBOARD_ACTOR=reviewer codex
 
 # agy seats: analyst, counter-analyst, designer and librarian use
 # gemini-4-hydrogen-medium; coder and reviewer use gemini-4-hydrogen-low;
-# manager stays on gemini-4-neon-medium.
+# manager stays on gemini-4-hydrogen-medium.
 hc run --bg --name <seat> --cwd "$REPO" -- env AGENTBOARD_ACTOR=<seat> agy \
   --dangerously-skip-permissions --model <seat-model> -i '/agentboard-<seat> T<id>'
 
@@ -359,7 +359,7 @@ overrides); designer and librarian follow the analyst row by default. Grok coder
 adds
 `--reasoning-effort low`. agy gives analyst, counter-analyst, designer and librarian
 `gemini-4-hydrogen-medium`, coder and reviewer `gemini-4-hydrogen-low`, and manager
-`gemini-4-neon-medium`. Command Code coder pins `--effort off`.
+`gemini-4-hydrogen-medium`. Command Code coder pins `--effort off`.
 agy needs a one-time onboarding (terms and data-use screen) done by a human, and its working directory must be listed in `trustedWorkspaces` in `~/.gemini/antigravity-cli/settings.json`; the installer never writes either. Install the shared skills with the agentboard skill installer, then launch seats using the recipes above.
 
 ## Register a seat's MCP server

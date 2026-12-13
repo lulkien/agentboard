@@ -56,7 +56,7 @@ seat is a named terminal and `hc send` waits for the program to pause.
    manual's launch sections carry the default per-seat models and exact commands:
    Claude runs manager and reviewer on Sonnet 5.5, analyst and counter at
    Opus 5.5 medium, and coder at Sonnet 5.5 low; agy uses Hydrogen medium
-   for analysis, Hydrogen low for coding and review, Neon medium for manager;
+   for manager and analysis, Hydrogen low for coding and review;
    Codex uses Sol medium for manager and analysis, Luna low for coding and
    Luna medium for review; Command Code keeps client defaults except
    coder's `--effort off`. When spawning worker seats in `hc` or `herdr`, apply

@@ -72,9 +72,9 @@ helper runs):
 
 Model by seat: analyst, counter-analyst, designer and librarian use `gemini-4-hydrogen-medium`; coder and reviewer use `gemini-4-hydrogen-low`.
 
-Manager stays on `gemini-4-neon-medium`.
+Manager stays on `gemini-4-hydrogen-medium`.
 
-`agentboard-manager agy` does the same for the manager with `gemini-4-neon-medium` and
+`agentboard-manager agy` does the same for the manager with `gemini-4-hydrogen-medium` and
 `-i /agentboard-manager`; an optional prompt follows `--` and is passed with the skill
 invocation as one argument. No seat gets a `--settings` deny or sandbox flag; its limits are
 written in its role skill. One-time setup a human does first: finish agy's onboarding (the

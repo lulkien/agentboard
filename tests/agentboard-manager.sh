@@ -108,7 +108,7 @@ run_kind() {
 run_kind claude 'EXEC claude <--model> <claude-sonnet-5-5> <--dangerously-skip-permissions> </agentboard-manager>'
 run_kind codex 'EXEC codex <--no-daemon> <--model> <gpt-6-sol> <-c> <model_reasoning_effort=medium> <--dangerously-bypass-approvals-and-sandbox> <$agentboard-manager>'
 run_kind grok 'EXEC grok <--trust> <--always-approve>'
-run_kind agy 'EXEC agy <--dangerously-skip-permissions> <--model> <gemini-4-neon-medium> <-i> </agentboard-manager>'
+run_kind agy 'EXEC agy <--dangerously-skip-permissions> <--model> <gemini-4-hydrogen-medium> <-i> </agentboard-manager>'
 run_kind command-code 'EXEC command-code <--skip-onboarding> <--trust> <--dangerously-skip-permissions> </agentboard-manager>'
 run_kind freehand 'EXEC freehand <>'
 run_kind opencode 'EXEC opencode <--standalone> <--auto> <--prompt> <Use skill agentboard-manager. Read the board and manage the manager workflow.>'
@@ -215,7 +215,7 @@ run_herdr_kind() {
 run_herdr_kind claude 'CALL <agent> <start> <manager> <--kind> <claude> <--pane> <pane-7> <--> <--model> <claude-sonnet-5-5> <--dangerously-skip-permissions> <--> </agentboard-manager>'
 run_herdr_kind codex 'CALL <agent> <start> <manager> <--kind> <codex> <--pane> <pane-7> <--> <--model> <gpt-6-sol> <-c> <model_reasoning_effort=medium> <--dangerously-bypass-approvals-and-sandbox> <--> <$agentboard-manager>'
 run_herdr_kind grok 'CALL <agent> <start> <manager> <--kind> <grok> <--pane> <pane-7> <--> <--trust> <--always-approve>'
-run_herdr_kind agy 'CALL <agent> <start> <manager> <--kind> <agy> <--pane> <pane-7> <--> <--dangerously-skip-permissions> <--model> <gemini-4-neon-medium> <-i> </agentboard-manager>'
+run_herdr_kind agy 'CALL <agent> <start> <manager> <--kind> <agy> <--pane> <pane-7> <--> <--dangerously-skip-permissions> <--model> <gemini-4-hydrogen-medium> <-i> </agentboard-manager>'
 run_herdr_kind opencode 'CALL <agent> <start> <manager> <--kind> <opencode> <--pane> <pane-7> <--> <--standalone> <--auto> <--prompt> <Use skill agentboard-manager. Read the board and manage the manager workflow.>'
 
 run_herdr_not_ready() {
@@ -298,7 +298,7 @@ run_kind_prompt() {
 run_kind_prompt claude 'EXEC claude <--model> <claude-sonnet-5-5> <--dangerously-skip-permissions> </agentboard-manager focus on T467>'
 run_kind_prompt codex 'EXEC codex <--no-daemon> <--model> <gpt-6-sol> <-c> <model_reasoning_effort=medium> <--dangerously-bypass-approvals-and-sandbox> <$agentboard-manager focus on T467>'
 run_kind_prompt grok 'EXEC grok <--trust> <--always-approve>'
-run_kind_prompt agy 'EXEC agy <--dangerously-skip-permissions> <--model> <gemini-4-neon-medium> <-i> </agentboard-manager focus on T467>'
+run_kind_prompt agy 'EXEC agy <--dangerously-skip-permissions> <--model> <gemini-4-hydrogen-medium> <-i> </agentboard-manager focus on T467>'
 run_kind_prompt command-code 'EXEC command-code <--skip-onboarding> <--trust> <--dangerously-skip-permissions> </agentboard-manager focus on T467>'
 run_kind_prompt freehand 'EXEC freehand <>'
 run_kind_prompt opencode 'EXEC opencode <--standalone> <--auto> <--prompt> <Use skill agentboard-manager. focus on T467>'
@@ -321,13 +321,13 @@ run_herdr_kind_prompt() {
 run_herdr_kind_prompt claude 'CALL <agent> <start> <manager> <--kind> <claude> <--pane> <pane-7> <--> <--model> <claude-sonnet-5-5> <--dangerously-skip-permissions> <--> </agentboard-manager focus on T467>'
 run_herdr_kind_prompt codex 'CALL <agent> <start> <manager> <--kind> <codex> <--pane> <pane-7> <--> <--model> <gpt-6-sol> <-c> <model_reasoning_effort=medium> <--dangerously-bypass-approvals-and-sandbox> <--> <$agentboard-manager focus on T467>'
 run_herdr_kind_prompt grok 'CALL <agent> <start> <manager> <--kind> <grok> <--pane> <pane-7> <--> <--trust> <--always-approve>'
-run_herdr_kind_prompt agy 'CALL <agent> <start> <manager> <--kind> <agy> <--pane> <pane-7> <--> <--dangerously-skip-permissions> <--model> <gemini-4-neon-medium> <-i> </agentboard-manager focus on T467>'
+run_herdr_kind_prompt agy 'CALL <agent> <start> <manager> <--kind> <agy> <--pane> <pane-7> <--> <--dangerously-skip-permissions> <--model> <gemini-4-hydrogen-medium> <-i> </agentboard-manager focus on T467>'
 run_herdr_kind_prompt opencode 'CALL <agent> <start> <manager> <--kind> <opencode> <--pane> <pane-7> <--> <--standalone> <--auto> <--prompt> <Use skill agentboard-manager. focus on T467>'
 
 if "$repo/seats/agentboard-manager" agy -- focus on T467 >"$tmp/out" 2>"$tmp/err"; then ok; else bad 'unquoted prompt succeeds'; fi
-exact "$CLIENT_LOG" 'EXEC agy <--dangerously-skip-permissions> <--model> <gemini-4-neon-medium> <-i> </agentboard-manager focus on T467>' 'unquoted words join with spaces'
+exact "$CLIENT_LOG" 'EXEC agy <--dangerously-skip-permissions> <--model> <gemini-4-hydrogen-medium> <-i> </agentboard-manager focus on T467>' 'unquoted words join with spaces'
 if "$repo/seats/agentboard-manager" agy -- '-dash --flag' >"$tmp/out" 2>"$tmp/err"; then ok; else bad 'hyphen-leading prompt succeeds'; fi
-exact "$CLIENT_LOG" 'EXEC agy <--dangerously-skip-permissions> <--model> <gemini-4-neon-medium> <-i> </agentboard-manager -dash --flag>' 'hyphen-leading prompt remains text'
+exact "$CLIENT_LOG" 'EXEC agy <--dangerously-skip-permissions> <--model> <gemini-4-hydrogen-medium> <-i> </agentboard-manager -dash --flag>' 'hyphen-leading prompt remains text'
 special=$(printf 'check "a" %s $NOEXP\nline2' "'b'")
 if "$repo/seats/agentboard-manager" claude -- "$special" >"$tmp/out" 2>"$tmp/err"; then ok; else bad 'quoted prompt with newline succeeds'; fi
 is 'quotes, dollar sign and newline remain literal in one argument' bash -c 'grep -Fq -- "$2" "$1"' _ "$CLIENT_LOG" "$special"
