@@ -193,12 +193,11 @@ window, so it also runs on a headless machine.
   `board_agent_delete`.
 - Tool names, never home paths: `git` and `ferris-search` resolve on the seat's `PATH`.
 - Worker launches are `env AGENTBOARD_ACTOR=<canonical-seat> <client>` plus model, effort and
-  (with `<session-name>` allowed to include a task suffix such as `analyst-t671`,
-  while `AGENTBOARD_ACTOR` stays one of the 7 canonical keys: `manager`, `coder`,
-  `reviewer`, `analyst`, `counter-analyst`, `librarian`, `designer`).
-  the client's unattended flag; `skills/agentboard-team/SKILL.md` and
-  `skills/agentboard-manager/SKILL.md` carry the recipes. No seat gets a home
-  variable, sandbox profile or deny flag.
+  the client's unattended flag (with `<session-name>` allowed to include a task suffix
+  such as `analyst-t671`, while `AGENTBOARD_ACTOR` stays one of the 7 canonical keys:
+  `manager`, `coder`, `reviewer`, `analyst`, `counter-analyst`, `librarian`, `designer`);
+  `skills/agentboard-team/SKILL.md` and `skills/agentboard-manager/SKILL.md` carry the
+  recipes. No seat gets a home variable, sandbox profile or deny flag.
 
 ## Verified or not
 
