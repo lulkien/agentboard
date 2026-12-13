@@ -44,14 +44,15 @@ and uses scratch boards; the daemon suites start their own loopback listeners.
 | `python3 tests/daemon.py` | `daemon: 369/369 passed (http, lmdb)` (scratch boards, loopback port 0) |
 | `bash tests/race.sh` | `ok: 8 processes claimed 24 tasks, 24 distinct, 24 claimed events` |
 | `bash tests/migrate.sh` | `migrate: 31/31 passed (scratch LMDB, stepwise)`; or `SKIP migrate: Python lmdb unavailable offline (use uv run --with lmdb)` |
-| `bash tests/install.sh` | `204/204 passed (installer)` (isolated homes; cargo and skills CLI stubbed; no board writes) |
+| `bash tests/install.sh` | `209/209 passed (installer)` (isolated homes; cargo and skills CLI stubbed; no board writes) |
+| `bash tests/agentboard-standalone.sh` | `37/37 passed (standalone launcher)` |
 | `bash tests/agentboard-manager.sh` (stub herdr and hc; no live pane or terminal) | `221/221 passed (manager launcher)` |
 | `bash tests/counter-loop.sh` (scratch board, real binary; the analyst/counter-analyst protocol) | `30/30 passed (counter loop)` |
 | `python3 scripts/sync-tool-count.py --check` | `MCP router: 12 tools; published counts match` |
-| `python3 tests/doc-names.py` | `doc-names: 17 pages, 157 CLI names, 213 MCP names passed` |
+| `python3 tests/doc-names.py` | `doc-names: 18 pages, 161 CLI names, 215 MCP names passed` |
 | `python3 scripts/doc-overlap.py` | four zero-count lines, exit 0 |
-| `bash scripts/gate.sh` | `GATES OK: 15 gates passed`; with `--full` `GATES OK: 16 gates passed` |
-| `bash scripts/gate.sh --prebuilt` | `GATES OK: 11 gates passed` (reviewer; venv on PATH) |
+| `bash scripts/gate.sh` | `GATES OK: 16 gates passed`; with `--full` `GATES OK: 17 gates passed` |
+| `bash scripts/gate.sh --prebuilt` | `GATES OK: 12 gates passed` (reviewer; venv on PATH) |
 | `cargo test --offline --lib -- --ignored --nocapture claim_latency` | `claim latency, 8 processes over 1000 tasks: p50=... p95=...`; gross-regression ceilings 75 ms debug / 40 ms release, not targets, overridable with `AGENTBOARD_CLAIM_P95_MS` |
 | `cargo test --offline --lib -- --ignored --nocapture large_board_reads_scale_with_relevant_work` | `large-board work: tasks=2510 api_reads=2520 wait_polls=1 wait_rows=250 feed_visits=3` |
 
@@ -203,10 +204,10 @@ screenshots from the coder report because browser use is not verified in the san
   `~/.commandcode/skills`. The CLI manages
   installed skill copies; rerun `./install.py --skip-binary` after repo skill edits.
 - `PROTOCOL.md` — the wire surface: twelve tools, cursors, refusals, exit codes.
-- `skills/agentboard-{manager,analyst,counter-analyst,coder,reviewer,designer,librarian}/` — one seat entry point each
+- `skills/agentboard-{manager,analyst,counter-analyst,coder,reviewer,designer,librarian}/` — canonical seat entry points; `skills/agentboard-standalone/` — the single-agent workflow
   (`/agentboard-<seat>`; `$agentboard-<seat>` under Codex). Grok uses
   `agentboard-manager/SKILL.md`.
-- `seats/` — the manager launcher and the systemd unit. The one installer is the repository-root `./install.py` (`-h`,
+- `seats/` — the manager and standalone launchers and the systemd unit. The one installer is the repository-root `./install.py` (`-h`,
 `--agent`, `--force`, `--skip-binary`): it runs `cargo install --path . --locked`,
 installs skills through `bunx`/`npx skills@1.9.0`, and registers the global MCP
 entry per client (Copilot is MCP-only; Freehand skills are linked directly to `~/.freehand/skills` because the skills CLI has no target); it only names old role homes as leftovers; it writes a default

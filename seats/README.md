@@ -8,6 +8,7 @@ The skills in `../skills/` say what a seat may do; nothing in the launch enforce
 | Path | What | Used by |
 |---|---|---|
 | `agentboard-manager` | the manager launcher | linked to `~/.local/bin/agentboard-manager` on a full install |
+| `agentboard-standalone` | single-agent team launcher | linked to `~/.local/bin/agentboard-standalone` on a full install |
 | `systemd/agentboard.service` | shared HTTP daemon | linked to `~/.config/systemd/user/agentboard.service` |
 
 ## Install
@@ -22,7 +23,7 @@ else written. `--skip-binary` skips the build. It requires `bunx` or `npx` on
 `PATH` and installs skills through `bunx skills@1.9.0 add` or
 `npx -y skills@1.9.0 add`, with `DO_NOT_TRACK=1`. Then it:
 
-- installs the eight repo skills globally through the `skills` CLI (see
+- installs the nine repo skills globally through the `skills` CLI (see
   `../skills/README.md` for client target mapping); rerun `./install.py
   --skip-binary` after changing repo skills;
 - on a full install, links the launcher and the user unit (it never enables or
@@ -40,7 +41,7 @@ else written. `--skip-binary` skips the build. It requires `bunx` or `npx` on
   `freehand mcp add agentboard --url ... --header 'Authorization=Bearer ${AGENTBOARD_ACTOR}'`
   (Freehand expands `${VAR}` in a header from its own environment at each call, and its `add`
   replaces an entry of the same name, so it needs no removal step).
-  Copilot gets only the MCP entry. Freehand gets that entry plus the eight skills linked directly into `~/.freehand/skills`; the `skills` CLI has no Freehand target.
+  Copilot gets only the MCP entry. Freehand gets that entry plus the nine skills linked directly into `~/.freehand/skills`; the `skills` CLI has no Freehand target.
   OpenCode and Freehand send `Bearer` with no token if `AGENTBOARD_ACTOR` is unset or empty, which
   the daemon rejects with HTTP 400; always set it for each seat. A rerun
   replaces the entry and leaves other servers alone. A client missing from `PATH` gets
@@ -127,7 +128,7 @@ seat still runs from them. The repo's per-seat cards and profiles are gone.
 
 ### Freehand
 
-Install with `./install.py --agent freehand` (or include it in the default install). This registers the global HTTP MCP server and links all eight skills into `~/.freehand/skills`; verify with `freehand skills` and `freehand mcp tools agentboard`. Set `AGENTBOARD_ACTOR` in each Freehand process environment: the manager uses `manager`, workers use their canonical actor. The `freehand` command expands `${AGENTBOARD_ACTOR}` in the Authorization header at each call.
+Install with `./install.py --agent freehand` (or include it in the default install). This registers the global HTTP MCP server and links all nine skills into `~/.freehand/skills`; verify with `freehand skills` and `freehand mcp tools agentboard`. Set `AGENTBOARD_ACTOR` in each Freehand process environment: the manager uses `manager`, workers use their canonical actor. The `freehand` command expands `${AGENTBOARD_ACTOR}` in the Authorization header at each call.
 
 Run a persistent interactive session, then ask Freehand to use `agentboard-manager` (or `/agentboard-manager` if offered by its skill picker). Inside `hc`, `agentboard-manager freehand [-- <prompt>]` starts Freehand with `AGENTBOARD_ACTOR=manager` and its configured default model and effort (`freehand` is `hc`-only, like `command-code`). For a worker or non-`hc` interactive use, launch `env AGENTBOARD_ACTOR=<canonical-seat> freehand` (or `manager` for the manager), then ask it to use `agentboard-<canonical-seat> T<id>`. Do not use `freehand -p` for manager or worker seats: it exits after one task.
 
@@ -214,3 +215,7 @@ window, so it also runs on a headless machine.
 The installer suite checks the exact `mcp add` commands, a rerun against the real
 CLIs (one entry, same shape, other servers kept), refusals, link handling, and that
 old role homes stay byte-identical while being named as leftovers.
+
+## Standalone workflow
+
+`agentboard-standalone {codex|grok|claude|agy|opencode|command-code|freehand} [-- <prompt>]` starts one manager process with the `agentboard-standalone` skill. It supports plain shell, hc, and herdr; plain shell executes the client directly. The manager may spawn internal counter-analyst and reviewer subagents while using the existing seven canonical actor names.

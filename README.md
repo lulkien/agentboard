@@ -284,10 +284,11 @@ and no rule lives in only one of them. `PROTOCOL.md` has the exact shapes.
 - `AGENTS.md` — changing this tree: gates, layout, traps.
 - `skills/agentboard-team` — running a team: the board, launcher, wake, roles,
   workflow.
+- `skills/agentboard-standalone` — single-agent manager workflow; `seats/agentboard-standalone` launches it.
 - `skills/agentboard-manager`, `skills/agentboard-analyst`,
   `skills/agentboard-counter-analyst`, `skills/agentboard-coder`,
   `skills/agentboard-reviewer`, `skills/agentboard-designer`,
   `skills/agentboard-librarian` — one entry skill per seat; Grok's manager recipe is
   in `skills/agentboard-manager/SKILL.md`.
-- `seats/` — the manager launcher and optional systemd user unit; see `seats/README.md` for the
+- `seats/` — the manager and standalone launchers plus optional systemd user unit; see `seats/README.md` for the
   global MCP entry the root `install.py` registers.

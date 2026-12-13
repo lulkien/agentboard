@@ -1,11 +1,10 @@
 # skills
 
 `agentboard-team/` is the shared manual (`SKILL.md`, `workflow.md`, `roles.md`,
-plus `references/herdr-mechanics.md` and `references/hc-mechanics.md`). The seven seat directories are one-page entry
-points: `agentboard-manager/`, `agentboard-analyst/`, `agentboard-counter-analyst/`, `agentboard-coder/`,
-`agentboard-reviewer/`, `agentboard-designer/`, `agentboard-librarian/`. Each confirms the seat's
-board name, preserves its startup check and seat limits, and links to the shared
-workflow. Claude, Codex, Grok, agy, OpenCode, Command Code and Freehand load these
+plus `references/herdr-mechanics.md` and `references/hc-mechanics.md`). The seven canonical seat directories plus `agentboard-standalone/` are entry points: `agentboard-manager/`, `agentboard-analyst/`, `agentboard-counter-analyst/`, `agentboard-coder/`,
+`agentboard-reviewer/`, `agentboard-designer/`, `agentboard-librarian/`, and `agentboard-standalone/`. The standalone skill describes
+a single manager process coordinating internal counter-analyst and reviewer
+subagents; canonical seat skills preserve their startup checks and limits. Claude, Codex, Grok, agy, OpenCode, Command Code and Freehand load these
 skills directly.
 
 ## Install
@@ -16,11 +15,10 @@ The repository-root installer delegates installation to the `skills` CLI:
 
 It runs `bunx skills@1.9.0 add <repo> -g -a <targets...> -s '*' -y`; if `bunx`
 is unavailable it uses `npx -y skills@1.9.0`. Install Bun or Node.js so one of
-those runners is on `PATH`. The CLI installs the eight repo skills globally, with
+those runners is on `PATH`. The CLI installs the nine repo skills globally, with
 targets selected by `--agent`.
 
-Eight names are installed: `agentboard-team` and the seven `agentboard-<seat>` entry
-points. `skills` manages the client-specific destinations. Re-run `./install.py
+Nine names are installed: `agentboard-team`, the seven `agentboard-<seat>` entry points, and `agentboard-standalone`. `skills` manages the client-specific destinations. Re-run `./install.py
 --skip-binary` after editing repo skills to refresh installed copies.
 
 Where each client finds them under the global-config launch (checked 2026-11-22
