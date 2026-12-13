@@ -203,39 +203,38 @@ reports retain their stored bytes:
 
 On a later wake, read `board_feed(task=<id>, after=<cursor of your last write on the row>, full=true)` and follow the printed cursor while `more` is true. Fetch full text again only when a report was written: coder report on handoff to review, reviewer report on reopen or return to the analyst at the cap, and analyst report on handoff to the coder. The analyst/counter-analyst exchange, an answer to `blocked`, and a cap unblock write comments only. A seat with no cursor of its own for the row (a new session, compacted context, or replacement) uses the first-visit reads; quota/replacement recovery follows the separate read in **Quota**.
 
-## Waiting without spinning
+## Wakeups without polling
 
-Waiting belongs to the manager, not the seats. The manager blocks on the rows it
-cares about instead of polling. In hc, direct peer wakes replace manager dispatch
-between alternating seats; the manager still waits for terminal outcomes and split
-returns:
+Workers do one row and do not poll for another. In one-shot mode, the manager reads
+the board and prompts the assigned seat. In hc, a worker sends a direct prompt to
+the next seat after its assignment update; the board records state but never wakes
+anyone. The manager does not arm a background row wait or feed wait.
 
-```bash
-agentboard wait 27 --status reviewing --timeout 300    # returns when T27 is review
-agentboard wait 12 --epic                           # returns when every child is terminal
-agentboard wait 27 --status reviewing,done,blocked --assignee --timeout 300   # also returns on a handoff
-```
+After each successful handoff, use the revision returned by the update in
+`hc send <seat>-t<id> "T<id> rev <N>"`. Analyst and counter-analyst wake each other
+for plan rounds. After passing a plan, analyst sends coder if it is already started
+and notifies manager so an unstarted coder can be launched. Counter-analyst wakes
+the analyst on pass/objections and the manager on cap/block. Coder/designer wake the
+reviewer on review handoff and notify manager on blocked, send failure or no named
+reviewer. Reviewer wakes coder on reopen, analyst at the implement cap, and manager
+on done/blocked. Resolve the manager address in hc from the current terminal's
+parent; if unknown, comment `manager terminal unknown` and stop instead of sending
+an empty address. One-shot seats leave all prompting to the manager.
 
-There is no MCP wait tool: waits run only through the binary. In one-shot
-work, add `--assignee` (or a name) when the act-point is a handoff. For hc, omit it
-during analyst/counter-analyst alternations and watch `done,blocked` (plus `todo`
-for split-plan return); include `implementing` only until the initial coder has
-been spawned. Keep each wait cursor for `--after` on the next arm. The first wait is 300 seconds, not
-a ceiling: the CLI accepts `--timeout` from 1 to 1800 seconds, so a manager parks
-the wait in the background and, when it exits 3, re-arms along
-300 -> 600 -> 1200 -> 1800 seconds. Arms beyond 1800 stay at 1800; a new row
-or a match restarts the arm at 300. Every re-arm passes `--after CURSOR` (the
-`cursor` line of the last verdict) so a handoff between two waits is still seen. The verdict's
-first line is `matched:` or `timeout:` and it writes nothing. When the initial 300-second arm expires (exit 3), inspect the seat before
-lengthening its timer: use `hc get <seat> --json` to check `state` and `exit_code`,
-then read `hc read --lines 20 <seat>`. A finished or stalled seat needs recovery
-or a report, not an automatic 600-second arm. A seat never waits:
-it does its row, reports it and stops, and the manager prompts it with the next
-one. Do not build a feed loop in a seat; that design is retired.
+The manager checks active rows on worker notification and on a 30-minute timer or
+schedule. For board state, consult `board_brief` and `task_list`. For terminal liveness, inspect
+its JSON state and recent output through `hc get` and `hc read`. If a worker is active, it
+returns to sleep until the next notification/check. If no worker is acting on an
+open row, it prompts the assigned seat or recovers/reports the holder. When analyst
+hands a row to coder before its terminal exists, manager starts `coder-t<id>`; for
+concurrent work it creates a detached task worktree at the named working branch.
+Start `reviewer-t<id>` alongside the coder when named. A reviewer handoff then
+reaches that live reviewer directly.
 
-When the manager does read the feed, read it *unfiltered*: only an assignment carries
-`recipient`, so `--recipient "$AGENTBOARD_ACTOR"` would never see the comment or
-status change that answers a question. Read the page, then act on what it names.
+The CLI `agentboard wait` command remains available for explicit CLI use; it is
+not part of the hc manager loop and has no MCP equivalent. Use `task_get` and
+`task_list` for current state, and read feeds unfiltered when interpreting comments:
+only assignment events carry `recipient`.
 
 ## Questions and blockers
 

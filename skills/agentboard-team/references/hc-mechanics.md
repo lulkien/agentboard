@@ -96,3 +96,23 @@ hc rm coder
 Closing a terminal does not touch the board: rows stay, claims stay attributed, and a
 replacement seat resumes from the row. That is why the board, not the terminal, is
 the record.
+
+## Notify the manager
+
+A worker can resolve the manager terminal from its own hc record:
+
+```bash
+MANAGER_ID=$(hc get "$HC_TERMINAL_ID" --json | jq -r '.parent // empty')
+if [[ -z "$MANAGER_ID" || "$MANAGER_ID" == "null" ]]; then
+  # Comment `manager terminal unknown` on the task and stop; do not send an empty target.
+  :
+else
+  hc send "$MANAGER_ID" "T<id> rev <N> <handoff or outcome>"
+fi
+```
+
+After a successful board handoff, send the next seat directly using the update's
+revision. If the target terminal is missing or a send fails unexpectedly, record the
+failed target and exit code on the row and notify the manager when possible. The manager
+checks active work on worker notifications and its 30-minute schedule; do not arm a
+background wait process for a row.

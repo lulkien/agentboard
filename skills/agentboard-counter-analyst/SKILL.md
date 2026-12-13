@@ -52,8 +52,9 @@ Follow the shared process and counter-analyst role in
    the agreed plan into its report and makes the terminal move, never you. After the
    update, in hc with `[[ -n ${HC_TERMINAL_ID:-} ]]`, send
    `hc send analyst-t<id> "T<id> rev <N>"`. If it fails, comment
-   `hc send analyst-t<id> failed (exit <code>)` and report it. Outside hc, the
-   manager wakes the analyst.
+   `hc send analyst-t<id> failed (exit <code>)` and notify manager. At cap or on a
+   blocker, notify manager through its parent terminal ID. Outside hc, the manager wakes
+   the analyst.
 6. The cap is 5 reviews per analyst turn. When review `r=5` still holds a Blocking
    objection, do not hand back: comment `counter-analyst <n>.5: objections`, add one
    comment line `cap: <the disagreement in one sentence>`, and `task_update(id,

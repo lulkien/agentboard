@@ -199,8 +199,8 @@ the agent busy, read the terminal before sending again.
 seat's status only from OSC 7501, and Command Code does not emit it
 (unlike an agy or Claude seat), so hc reports no status for a Command Code seat and
 `hc wait <seat>` / `hc send --wait` wait for exit rather than for a turn to end. Wait
-on the board for those seats. Completion is authoritative on the board
-(`agentboard wait`), not the terminal.
+on the board for those seats. A terminal signal is only a prompt; board status is authoritative (`task_get` or
+`board_feed`).
 
 Seats start hidden. No `--label` goes on `hc run` unless the human asks to watch
 that seat; the recipes above carry none. The opt-in is one line:
@@ -252,54 +252,43 @@ launcher and optional service unit are part of the agentboard installation.
 
 ## Wake loop
 
-There is no push channel. A seat does one row, reports it and stops; it never arms
-a feed wait or polls for its next row. One-shot seats get their next prompt
-from the manager; in hc, analyst/counter-analyst and coder/reviewer hand off directly,
-while the manager wakes seats only at its act-points.
+There is no push channel. The board records assignments and outcomes but never
+starts or wakes an agent. A seat works its assigned row and uses `hc send` after a
+successful handoff; seats do not poll for work. In one-shot mode the manager prompts
+the next seat after reading the board. In hc, workers wake the next seat directly
+and notify the manager at terminal outcomes or when manager action is needed.
 
-What follows is how the manager watches a board, not how a seat waits for work:
+The manager does not arm `agentboard wait`, `feed --wait` or a watcher terminal.
+It checks active tasks every 30 minutes (timer/schedule) and whenever a worker
+notifies it. On a periodic check, inspect `board_brief`, `task_list`, and the
+relevant seat with `hc get <seat> --json` and `hc read --lines 20 <seat>`. If work is
+active, sleep until the next worker notification or scheduled check; if a row has
+no working holder, prompt the assigned worker or recover/report the row. For an
+initial `implementing` handoff, the analyst notifies the manager when the coder
+terminal is not yet started; the manager creates the task worktree when concurrency
+requires one and starts `coder-t<id>` (plus the named reviewer).
 
-```bash
-agentboard feed --after "$CURSOR" --recipient coder --wait 300
-```
+In hc, the direct handoffs are:
 
-- The cursor is `<instance>:<seq>`. Keep the one the feed printed and pass it back;
-  `--after 0` replays from the first event.
-- The first CLI `feed --wait` arm is 300 seconds, not a ceiling; accepted range
-  is 1..=1800. A timeout is a normal empty page with a valid cursor: print it,
-  re-read the board, and re-arm along 300 -> 600 -> 1200 -> 1800 seconds,
-  clamping further arms at 1800 and resetting to 300 for a new stream or after
-  a match. Pass `--after CURSOR` on every re-arm.
-- Only an assignment carries `recipient`: `task_update --assignee coder`, or a
-  `task_add` that names one. A comment or a status move lands in the feed with no
-  recipient, so a waiter filtered by `--recipient` never sees it. Wait unfiltered, or
-  wake the seat by assigning it.
-- If a seat must be poked outside the board, that is a prompt (`hc send`) to that seat, not a board write.
-- To block on named rows, use the wait instead of re-arming the feed:
-  `agentboard wait 27 --status reviewing --timeout 300` returns the moment T27 reaches
-  review. There is no MCP wait tool; the binary is the only way to wait. An epic
-  works too: `agentboard wait 12 --epic` watches its direct children and returns
-  once every one of them is `done` or `canceled`. The verdict's first line is
-  `matched:` (exit 0) or `timeout:` (exit 3), and it writes nothing.
-- In hc, peers wake each other after the update, so the manager waits only for act-points:
-  `done,blocked`, `todo` for a split plan, and `implementing` only while the coder has not
-  yet been spawned. Spawn counter-analyst with analyst and reviewer with coder up front.
-  After the initial coder handoff, re-arm for `done,blocked` (plus `todo` for a split).
-  If a worker's peer `hc send` fails, it comments the failure as its skill specifies.
-- In hc, park the manager's act-point wait in its own terminal. While the initial
-  coder is not yet spawned, watch `done,blocked,todo,implementing`; after spawning
-  the coder (and reviewer when named), watch `done,blocked,todo`. Do not include
-  `--assignee` in the hc analyst alternation: workers send peer wakes directly.
-  For example, the later-phase watcher is:
-  `hc run --bg --rm --name watch-27 --cwd "$REPO" -- sh -c 'mkdir -p /tmp/agentboard/scratch && agentboard wait 27 --status done,blocked,todo --timeout 300 > /tmp/agentboard/scratch/watch-27.out'`
-  Read verdict and cursor from `/tmp/agentboard/scratch/watch-27.out`; `--rm`
-  removes the finished terminal. Kill only a live watcher being replaced. On the
-  first 300-second timeout, inspect its assigned worker using `hc get <seat> --json`
-  (`state` and `exit_code`) and `hc read --lines 20 <seat>` before extending to 600s;
-  recover or report a finished or stalled worker rather than extending blindly.
-- A wait wakes the manager, not a seat.
-  hc peer handoffs use `hc send` directly after task updates, and manager prompts
-  only when an act-point requires its action.
+- Analyst to `counter-analyst-t<id>` for draft and answer rounds; after pass, to
+  `coder-t<id>` if already started and to the manager so an unstarted coder can be
+  launched. Analyst also notifies manager on split return or blocker.
+- Counter-analyst to `analyst-t<id>` on pass/objections; to manager at cap/blocker.
+- Coder or designer to `reviewer-t<id>` on review handoff; to manager when no
+  reviewer is named, a send fails, or the row is blocked.
+- Reviewer to `coder-t<id>` on reopen, `analyst-t<id>` at the implement cap, and
+  manager on done or blocked.
+
+Only assignments carry `recipient`; a comment or status change does not wake a
+terminal. `hc send` is therefore a prompt, not a board event. After each successful
+status/assignee update, use its returned revision in `hc send <seat>-t<id> "T<id>
+rev <N>"`. If the recipient is not running, notify the manager rather than treating
+the board as a delivery queue.
+
+`agentboard wait` remains a CLI-only command for explicit CLI use; MCP has no wait
+tool. For authoritative current state use `task_get`, `board_brief` and `task_list`.
+Feed cursors remain `<instance>:<seq>`; `--after 0` replays the event history. Read
+feeds unfiltered when interpreting comments because comments carry no recipient.
 
 ## Internal subagent seats (outside hc)
 
@@ -453,8 +442,9 @@ attachment. This never happens automatically.
 
 A handoff is one assignment: `task_update(id, if_revision, assignee="next-actor")`.
 The event carries `recipient`, which names the next seat; the board itself never
-wakes it. The manager prompts in one-shot mode, while hc peers send
-handoff prompts directly after the assignment update. Move the status in
+wakes it. The manager prompts in one-shot mode. In hc, the outgoing worker sends
+the assigned peer directly after the update and notifies the manager when it needs a
+launch or decision. Move the status in
 the same call: `reviewing` with `assignee="reviewer"`, `implementing` back with
 `assignee="coder"` below the cap, or `planning` with `assignee="analyst"` when the
 third implement turn is found short. The coder's branch is

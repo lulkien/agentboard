@@ -50,10 +50,10 @@ Use the shared workflow and analyst role from `agentboard-team` (Freehand: `~/.f
    split a longer draft across consecutive comments.
    Then hand it over: `task_update(id, if_revision, assignee="counter-analyst",
    new_actor=true)`. The status stays `planning`. Under
-   `[[ -n ${HC_TERMINAL_ID:-} ]]`, after the update succeeds,
-   run `hc send counter-analyst-t<id> "T<id> rev <N>"` with the returned revision.
-   If that send fails, comment `hc send counter-analyst-t<id> failed (exit <code>)`
-   and report it. Outside hc, the manager prompts the counter-analyst.
+   `[[ -n ${HC_TERMINAL_ID:-} ]]`, after the update succeeds, send
+   `hc send counter-analyst-t<id> "T<id> rev <N>"` with its returned revision. If
+   that fails, comment `hc send counter-analyst-t<id> failed (exit <code>)` and
+   notify the manager. Outside hc, the manager prompts the counter-analyst.
 5. When the counter-analyst or manager wakes you again, read
    `board_feed(task=<id>, after=<cursor of your last write on the row>, full=true)`
    and `task_get(id, fields=["revision","status","assignee"])`; a return from
@@ -69,11 +69,15 @@ Use the shared workflow and analyst role from `agentboard-team` (Freehand: `~/.f
      status="implementing", assignee="coder")`, with one short comment naming the
      analyst turn. A split plan goes back to the manager: `status="todo",
      assignee="manager"`, with one short comment naming the split. That event
-     carries the next seat as recipient. After the implementing handoff, under
-     `[[ -n ${HC_TERMINAL_ID:-} ]]`, try
-     `hc send coder-t<id> "T<id> rev <N>"`; if it fails because the coder has not
-     started, the manager's `implementing` watcher catches the handoff. For any
-     other failure, comment `hc send coder-t<id> failed (exit <code>)` and report it.
+     carries the next seat as recipient. In hc, try `hc send coder-t<id> "T<id> rev
+     <N>"` with its returned revision. Also notify the manager via the manager
+     terminal ID resolved from `.parent` in `hc get "$HC_TERMINAL_ID" --json`; this
+     covers the normal initial path where coder is not yet spawned. The manager
+     starts the coder (and named reviewer). If coder is known to be started but send
+     fails, comment `hc send coder-t<id> failed (exit <code>)` and notify manager.
+     On split return or blocked, notify manager instead of prompting coder. Use the
+     parent terminal from `hc get "$HC_TERMINAL_ID" --json`; if it is empty/null,
+     comment `manager terminal unknown` and stop instead of sending an empty target.
      Outside hc, the manager prompts the next seat.
    - `objections`: answer every `Blocking` item in a new comment `analyst <n>.<r+1>:
      answers` (accept and change the plan, or reject with evidence), include the

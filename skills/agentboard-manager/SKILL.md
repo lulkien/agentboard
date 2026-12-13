@@ -1,6 +1,6 @@
 ---
 name: agentboard-manager
-description: "Initialize the agentboard manager seat (Claude, Codex, Grok, agy, OpenCode, Command Code or Freehand): brief, launch, file, wait in the background."
+description: "Initialize the agentboard manager seat (Claude, Codex, Grok, agy, OpenCode, Command Code or Freehand): brief, launch, file, supervise."
 version: 6.0.0
 ---
 You are the manager; use the invocation's arguments as your focus. The launcher accepts
@@ -43,8 +43,8 @@ in the shared team manual.
    explicitly asks for that project by name. `board_agents` is board-wide.
    At the start of every new manager session, report any rows already in flight
    from a previous session (`planning`, `implementing`, `reviewing`, or `blocked`)
-   to the human and wait for direction. Do not wake seats, re-arm waits, or resume
-   the loop automatically.
+   to the human and wait for direction. Do not restart seats or resume the loop
+   automatically.
 2. Check that the shared daemon is running on the intended board (`GET
    /api/health`) before launching HTTP seats. Each seat's actor is the
    `AGENTBOARD_ACTOR` it was launched with (`env AGENTBOARD_ACTOR=<seat> ...`); the
@@ -77,9 +77,9 @@ in the shared team manual.
      Read the terminal's `labels` via `hc get <address> --json` to obtain both ids.
    - Launch `designer` only for a design row, using its resolved client, model,
      and effort (defaulting to the analyst model) and its
-     entry skill. Wait with `agentboard wait ID --status
-     reviewing,done,blocked --assignee --timeout 300`; read the design comment
-     before dispatching a dependent coder row, which cites the design row ID.
+     entry skill. In hc, start `reviewer-t<ID>` when named; the designer sends the
+     review handoff directly. Read the design comment before dispatching a dependent
+     coder row, which cites the design row ID.
      Set `new_actor=true` on `task_add` if `designer` is not yet in the roster.
    - Run `librarian` interactively for direct user Q&A using its resolved
      client, model, and effort (defaulting to the analyst model).
@@ -123,9 +123,8 @@ in the shared team manual.
    harness. The board stores state and blocks; it never schedules or wakes anyone.
    In one-shot mode, the manager is the only wake: when a seat reports,
    read the row and prompt its holder using the client syntax in
-   `agentboard-team/SKILL.md`. In hc, analyst/counter-analyst and coder/reviewer
-   prompt each other after their updates; the manager wakes workers only at the
-   act-points below. A coder receives an analyst plan only after counter review,
+   `agentboard-team/SKILL.md`. In hc, workers prompt the next seat after updates; the manager is notified at
+   launch points and terminal outcomes. A coder receives an analyst plan only after counter review,
    and a design row goes to `designer`.
 
    A worker stays alive across handoffs and reopens of the same row, and stops
@@ -139,13 +138,14 @@ in the shared team manual.
    the per-seat model, fresh-per-wake, failure-note/retry and stall rules; apply
    them when you judge a returned subagent.
 
-   - Never block in the foreground. In hc, prompt the holder and arm its
-     background watch as before. In hc, run `watch-<id>` with `hc run --bg --rm`
-     and redirect `agentboard wait` output to
-     `/tmp/agentboard/scratch/watch-<id>.out`; the manager reads that file for
-     the verdict and cursor because the completed terminal removes itself. Kill
-     only a live watcher being replaced. A foreground sleep, poll loop, or blocking
-     prompt is not a substitute.
+   - Do not run a background row waiter or feed wait in hc. Workers send direct
+     `hc send` prompts after successful row handoffs; the manager checks the board
+     when a worker notifies it and on a periodic 30-minute wake. On each periodic
+     wake, inspect `board_brief`, active rows with `task_list`, and relevant seat
+     terminals with `hc get <seat> --json` and `hc read --lines 20 <seat>`. If a
+     worker is active, return to sleep until notified or the next scheduled check;
+     if a row has no working holder, prompt its assigned worker or recover/report it.
+     One-shot mode remains manager-prompted from board assignments.
    - Read a seat with `hc read
      --lines 40 <seat>` (hc).
    - In hc, the pause-wait inside plain `hc send` is how "never prompt a seat
@@ -153,42 +153,20 @@ in the shared team manual.
      seat is not interrupted. Do not use `--if idle`: a seat that finished a turn
      reports `done`, not `idle`, and is refused with exit 10. Never `hc send
      --force`: exit 9 means the seat is blocked and a person must decide.
-   - In one-shot mode the manager remains the only wake and follows
-     assignment-aware waits. In hc, peers wake directly, so watch manager act-points
-     only: `done,blocked`, plus `todo` for split-plan return. During planning, drop
-     `--assignee`; the counter-analyst is started alongside the analyst. Include
-     `implementing` only until `coder-t<id>` has been spawned, so the initial
-     analyst handoff is caught; then spawn coder and (if named) reviewer, and re-arm
-     for `done,blocked` (plus `todo`). The reviewer is already waiting when coder
-     sends its direct handoff. A worker handles a failed peer send by commenting its
-     exact failed command and exit code, except the analyst's initial coder handoff:
-     the pending `implementing` watch covers an unspawned coder.
-   - The counter-analyst reviews at most 5 times per analyst turn. When the wait
-     returns `blocked` on a row the counter-analyst holds, read its `cap:` comment,
-     put the disagreement to the human, and bring the answer back as a comment;
-     then return the row to `planning`/`analyst` with the decision in a comment:
-     rework, or accept a named draft as it stands. Never send it to the coder
-     yourself: the analyst writes the accepted draft into the analyst report and
-     makes the terminal move. Never decide the disagreement yourself.
-   - Preserve the `cursor` from each wait verdict and pass it with `--after` on
-     every re-arm; the scratch verdict file remains available after `--rm`.
-   - In hc, stage the set by phase and include `implementing` after review so
-     a reviewer reopen is caught. hc peer wakes handle coder/reviewer retries.
-   - Keep one watcher per row. A finished hc watcher is removed by `--rm`; kill
-     only a live old watcher before starting its replacement.
-   - Start with a 300 s long-poll arm (`wait ID --status CSV --timeout 300`, and
-     add `--assignee` when the act-point is a handoff) in the background. Exit 3
-     means nothing matched; re-arm along 300 -> 600 -> 1200 -> 1800 seconds,
-     clamp further arms at 1800, and reset to 300 for a new row or after a
-     match. When the first 300 s arm times out (exit 3), inspect `hc get <seat> --json` (`state`/`exit_code`) and `hc read --lines 20 <seat>` before extending it. Recover or report a finished/stuck seat. Every re-arm keeps `--after CURSOR` from the last verdict. Exit 0
-     means the row reached an act-point. The CLI accepts 1 to 1800 seconds: it
-     refuses `--timeout` above 1800 and refuses zero, so zero is no escape
-     hatch.
+   - In hc, peer sends cover analyst/counter-analyst, coder/reviewer and reviewer
+     reopens. Start `counter-analyst-t<id>` with the analyst. When analyst passes a
+     plan and changes the row to `implementing`/`coder`, start `coder-t<id>` if it is
+     not already live, using a detached worktree at the working branch for concurrent
+     tasks; start `reviewer-t<id>` alongside the coder when a reviewer is named.
+     The analyst notifies the manager when that initial coder is not yet available.
+     Workers notify the manager at terminal outcomes, split-plan returns and blockers.
+     On notification, read the row and act; do not arm a board waiter.
    - Never prompt a seat mid-turn. Queue its next row and prompt when the seat
      frees; a live turn is not a mailbox.
 
-   `board_feed(wait=300)` stays for seeing what moved on the whole board; run
-   that watch in the background too and re-arm it from the cursor it prints.
+   A direct `hc send` is the wake mechanism in hc. Manager recovery checks run on
+   a 30-minute timer or schedule; workers do not poll and the board does not wake
+   anyone.
    Reassign with
    `force` and a `reason` only when a row is genuinely stuck or its holder ran out of
    quota.
@@ -237,7 +215,8 @@ project instructions and skills only for trusted folders; Grok scans the canonic
 `~/.agents/skills` directory. `--always-approve` prevents tool calls from waiting
 for an unattended prompt. For board tools, use `use_tool` with catalog keys such as
 `agentboard__task_add`; bare `task_add` is not a catalog key. Row waits use the CLI
-`agentboard wait` in the background; there is no MCP wait tool.
+`agentboard wait` remains a CLI capability; hc supervision uses direct worker wakes
+and periodic checks, with no MCP wait tool.
 
 Check setup with `grok inspect --json` (confirm `projectTrusted`, the skills
 `agentboard-team`, `agentboard-manager`, `agentboard-analyst`, `agentboard-counter-analyst`, `agentboard-coder`,

@@ -17,7 +17,7 @@ and what it did instead, and prefers `rtk <cmd>` when `command -v rtk` succeeds
 
 ## Manager
 
-Runs no code beyond the board, `hc`, and `git` squash-merge/branch-cleanup. Files work, reads the board, hands rows to seats, handles quota, and decides with the human.
+Runs no code beyond the board, `hc`, and `git` squash-merge/branch-cleanup. Files work, reads the board, starts and recovers seats, handles quota, and decides with the human.
 
 May:
 - `task_add` to file work, including the assignee, and to file the children of an
@@ -186,11 +186,9 @@ A child is a piece an umbrella waits on while it stays unmerged; a follow-up tha
 
 ## Talking between seats
 
-There is no direct message channel. Everything goes on the row:
-
-- a question is a comment plus `blocked`
-- a handoff is an assignment that carries `recipient`; the manager prompts the next seat
-- a decision is a comment on the row it affects
-
-An agent that needs to reach a human writes the question on the row and waits; it
-does not open a side file or a chat thread that the board cannot see.
+The board records decisions and assignments; in hc, workers additionally use direct
+`hc send` prompts after successful handoffs. A question is a comment plus `blocked`;
+a handoff is an assignment carrying `recipient`; a decision is a comment on the row.
+One-shot managers prompt the next seat. In hc, workers directly alert their next seat;
+they contact the manager about blockers, final outcomes or launch needs. The manager
+checks live rows after those alerts and on a 30-minute schedule, never by arming a waiter.

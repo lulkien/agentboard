@@ -80,13 +80,16 @@ verification requirements.
 4. Hand it to review: `task_update(id, if_revision, status="reviewing",
    assignee="reviewer")`, using the revision the report write returned. That event
    carries recipient `reviewer`; in hc, send `T<id> rev <N>` to the already-started
-   `reviewer-t<id>` as detailed below. The reviewer judges the single commit on
-   your branch, not the working tree.
+   `reviewer-t<id>`. If reviewer is not started or the send fails, notify manager via
+   the parent terminal ID and record unexpected failures on the row. The reviewer
+   judges the single commit on your branch, not the working tree.
    Do not close your own row when a reviewer is named.
 
    For one-shot subagent mode, follow `agentboard-team/SKILL.md`; comment exact
    proof and move to `reviewing`/`reviewer` (or `done` if no reviewer is named),
-   then return.
+   then return. In hc, notify manager via the parent terminal for blocked or
+   missing-plan exits and when no reviewer is named. For the `.parent` lookup and
+   empty-ID guard, follow `agentboard-team/references/hc-mechanics.md`.
 
 5. A missing requirement is not a guess: comment one narrow question,
    `task_update` the status to `blocked`, then stop and report; the manager brings
@@ -95,8 +98,8 @@ verification requirements.
    `agentboard-team/workflow.md`. Follow the step 1 read order, including
    `board_feed(task=<id>, after="0", full=true)` from the start of the history
    while `more` is true, and do not redo verified steps.
-7. Report the row and stop; the manager wakes you with a prompt naming the next
-   one. With no work you do not poll the board and do not arm a feed wait.
+7. Report the row and stop; a later prompt or direct peer handoff names your next
+   turn. With no work you do not poll the board and do not arm a feed wait.
 
 Never push or merge into the working branch. Commit only on your task branch,
 once per branch, and leave the tree otherwise as you found it.

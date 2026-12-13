@@ -14,13 +14,13 @@ Read first:
 
 Keep the loop in three parts, and keep each part small.
 
-- The board stores state and blocks on it. `agentboard wait` (CLI only; the MCP
-  surface has no wait tool) is how the manager blocks on rows; `release` is how a
-  row a dead holder left comes back. The board never schedules work, dispatches
-  it, or wakes anybody.
-- The manager is the only wake. It reads the board, blocks on the rows it cares
-  about, and prompts the next seat by name with `hc`, outside this binary.
-- A seat does one row, reports it, and stops. It does not poll for its next row.
+- The board stores state; CLI `agentboard wait` remains available, but MCP has no
+  wait tool. `release` returns a row a dead holder left. The board never schedules,
+  dispatches, or wakes anybody.
+- The manager handles one-shot prompts and checks hc work on worker notification or
+  a 30-minute schedule; hc workers send the next seat directly with `hc send`.
+- A seat does one row and does not poll for another; a direct handoff or manager
+  prompt starts its next turn.
 
 Do not add delivery, a lease, a scheduler or a per-seat queue. Each one makes the
 board a second place that decides who works next, and the manager already is that
