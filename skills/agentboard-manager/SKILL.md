@@ -14,7 +14,13 @@ role, which writes no product code, runs no build, and makes one git action: the
 squash-merge that lands a closed row.
 
 At manager startup, choose the seat system once using the `Which seat system`
-section in `agentboard-team/SKILL.md`.
+section in `agentboard-team/SKILL.md`, and read the six `AGENTBOARD_<SEAT>`
+roster env vars (`AGENTBOARD_ANALYST`, `AGENTBOARD_COUNTER_ANALYST`,
+`AGENTBOARD_CODER`, `AGENTBOARD_REVIEWER`, `AGENTBOARD_DESIGNER`,
+`AGENTBOARD_LIBRARIAN`) once alongside the seat system and active project. See
+`Per-seat roster environment variables` in `agentboard-team/SKILL.md` for the
+`client|model|effort` format, per-field fallback rules, and precedence (user
+prompt > env vars > launch-table defaults).
 
 Do these steps yourself:
 
@@ -47,13 +53,15 @@ seat is a named terminal and `hc send` waits for the program to pause.
    /api/health`) before launching HTTP seats. Each seat's actor is the
    `AGENTBOARD_ACTOR` it was launched with (`env AGENTBOARD_ACTOR=<seat> ...`); the
    global MCP entry sends it as a bearer token. The
-   manual's launch sections carry the per-seat models and exact commands:
+   manual's launch sections carry the default per-seat models and exact commands:
    Claude runs manager and reviewer on Sonnet 5.5, analyst and counter at
    Opus 5.5 medium, and coder at Sonnet 5.5 low; agy uses Hydrogen medium
    for analysis, Hydrogen low for coding and review, Neon medium for manager;
    Codex uses Sol medium for manager and analysis, Luna low for coding and
    Luna medium for review; Command Code keeps client defaults except
-   coder's `--effort off`. The seven canonical
+   coder's `--effort off`. When spawning worker seats in `hc` or `herdr`, apply
+   the resolved client, model, and effort from the precedence in
+   `agentboard-team/SKILL.md`. The seven canonical
    `AGENTBOARD_ACTOR` / MCP bearer keys are: `manager`, `coder`, `reviewer`,
    `analyst`, `counter-analyst`, `librarian`, `designer`. Never invent ad-hoc
    roster names (such as `analyst-2` or `counter-analyst-3`). Multiple
@@ -73,12 +81,14 @@ seat is a named terminal and `hc send` waits for the program to pause.
      `hc run`; labels are an opt-in, only when the human asks to watch that seat:
      `hc label <address> herdr.space=<space-id> herdr.tab=<tab-id>` (only when the human asks).
      Read the terminal's `labels` via `hc get <address> --json` to obtain both ids.
-   - Launch `designer` only for a design row, using the analyst model and its
+   - Launch `designer` only for a design row, using its resolved client, model,
+     and effort (defaulting to the analyst model) and its
      entry skill. Wait with `agentboard wait ID --status
      reviewing,done,blocked --assignee --timeout 300`; read the design comment
      before dispatching a dependent coder row, which cites the design row ID.
      Set `new_actor=true` on `task_add` if `designer` is not yet in the roster.
-   - Run `librarian` interactively for direct user Q&A using the analyst model.
+   - Run `librarian` interactively for direct user Q&A using its resolved
+     client, model, and effort (defaulting to the analyst model).
      Do not start it with `--bg`, send it a manager wake prompt, or wait on it.
 3. File one row per unit of work with MCP `task_add`: title, `description`
    (context, the working branch, the paths the seat may touch and the paths or

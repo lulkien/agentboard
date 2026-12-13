@@ -76,11 +76,43 @@ The platform answers this, and the manager reads it once at startup, in this ord
 3. Else use host builtin subagents as one-shot seats, following the internal
    subagent section below.
 
-In herdr or hc, use the agent kind the user specified. If the kind is not
-specified, ask; use the launch table's seat-specific model and effort defaults for
-every client. No variable of our own chooses the seat system, and `herdr-app
-status` only says whether the person's window is open — a question for watching,
-not for picking a workflow.
+In herdr or hc, use the agent kind the user specified, or the client from a
+seat's `AGENTBOARD_<SEAT>` env var when set. If neither specifies a kind, ask;
+use the launch table's seat-specific model and effort defaults for every client
+unless overridden by `AGENTBOARD_<SEAT>` or an explicit user prompt. No variable
+of our own chooses the seat system, and `herdr-app status` only says whether the
+person's window is open — a question for watching, not for picking a workflow.
+
+## Per-seat roster environment variables
+
+The manager reads six optional worker-seat environment variables once at startup
+alongside the seat system and active project, and applies the resolved client,
+model, and effort when spawning worker seats in `hc` or `herdr`:
+
+- `AGENTBOARD_ANALYST`
+- `AGENTBOARD_COUNTER_ANALYST`
+- `AGENTBOARD_CODER`
+- `AGENTBOARD_REVIEWER`
+- `AGENTBOARD_DESIGNER`
+- `AGENTBOARD_LIBRARIAN`
+
+Each variable uses the pipe-delimited format `client|model|effort` with exact
+client (`claude`, `codex`, `agy`, `grok`, `opencode`, `command-code`,
+`freehand`), model, and effort IDs (for example `freehand|gpt-6-sol|medium`).
+Trailing fields are optional and resolve per field:
+
+- `client|model|effort` uses the explicit `client`, `model`, and `effort`.
+- `client|model` keeps the explicit `client` and `model`, and fills only the
+  missing `effort` from that client's seat default in the launch table (or leaves
+  effort at the client's configured default when unpinned, such as Freehand or
+  Command Code non-coder).
+- `client` keeps the explicit `client` and fills both `model` and `effort` from
+  that client's seat defaults in the launch table (or leaves unpinned fields at
+  the client's configured default rather than fabricating an ID).
+
+Precedence: an explicit user prompt in the session overrides
+`AGENTBOARD_<SEAT>` env vars, which override launch-table defaults (or
+client-configured defaults when unpinned).
 
 ## Launch a team (herdr, one agent per tab)
 
@@ -101,9 +133,10 @@ profile and no deny list: what a seat may and may never do is written in its rol
 skill and `roles.md`, and a seat that ignores them is a contract breach the
 reviewer reopens, not a launch flag.
 
-The table gives every client's model and effort by seat; designer and librarian
-follow the analyst row. Command Code keeps client defaults except for coder, which
-pins `--effort off`. Swap a model only when the human names a different one.
+The table gives every client's default model and effort by seat; designer and
+librarian follow the analyst row by default. Command Code keeps client defaults
+except for coder, which pins `--effort off`. Override a seat's client, model, or
+effort via `AGENTBOARD_<SEAT>` or when the human explicitly names a different one.
 
 Every OpenCode seat uses `opencode/deepseek-v4.1-flash-free` to save the paid
 Codex, Claude and agy token pools.
@@ -165,15 +198,17 @@ herdr agent prompt counter-analyst '/agentboard-counter-analyst T<id>' --wait   
 herdr agent prompt coder '$agentboard-coder T<id>' --wait   # Codex seat
 ```
 
-Launch `designer` on demand for its design row using the analyst model row and
-the `/agentboard-designer T<id>` or `$agentboard-designer T<id>` entry prompt.
+Launch `designer` on demand for its design row using its resolved client, model,
+and effort (defaulting to the analyst model row) and the
+`/agentboard-designer T<id>` or `$agentboard-designer T<id>` entry prompt.
 Run `librarian` as an interactive pane for direct user Q&A, with
-`AGENTBOARD_ACTOR=librarian` and the analyst model row. Do not background the
+`AGENTBOARD_ACTOR=librarian` and its resolved client, model, and effort
+(defaulting to the analyst model row). Do not background the
 librarian, wake it with a manager prompt, or wait on it.
 
 Start only the seats the work needs: a reviewer with nothing to review is a tab
-that idles. Pick one kind per team; do not mix Claude and Codex rows of the table
-in one launch unless the human asks.
+that idles. By default, pick one kind per team; do not mix Claude and Codex rows
+of the table in one launch unless `AGENTBOARD_<SEAT>` or the human asks.
 
 A seat's restrictions are the ones its role skill states (analyst, counter-analyst and reviewer
 never edit product files, the coder commits only on its task branch); nothing in
@@ -274,8 +309,9 @@ hc send --wait coder '$agentboard-coder T<id>'   # Codex seat
 ```
 
 Start only the seats the work needs: a reviewer with nothing to review is a
-terminal that idles. Pick one kind per team; do not mix Claude and Codex rows of the
-table in one launch unless the human asks.
+terminal that idles. By default, pick one kind per team; do not mix Claude and
+Codex rows of the table in one launch unless `AGENTBOARD_<SEAT>` or the human
+asks.
 
 Wake every seat with a plain `hc send`, never `--if idle`: it accepts only `idle` or
 `working`, and a seat that finished a turn reports `done`, so it is refused with exit
@@ -317,8 +353,10 @@ launch recipes above; use the agentboard installation procedure for client setup
 | OpenCode | five core; designer on demand; librarian interactive; `--standalone` required | See OpenCode recipe above; manager via `agentboard-manager opencode` | global `agentboard` entry | `--auto` | See launch recipe |
 | Internal subagent | any seat, one-shot | the host's Agent call, when neither `HERDR_ENV=1` nor any `HC_*` variable is set | CLI with `--actor <seat>` (see the subagent section) | the host's | the seat's entry skill, named in the prompt |
 
-Model and effort by seat come from the launch table for Claude, agy, Codex and
-Command Code; designer and librarian follow the analyst row. Grok coder adds
+By default, model and effort by seat come from the launch table for Claude, agy,
+Codex and Command Code (subject to `AGENTBOARD_<SEAT>` and explicit user prompt
+overrides); designer and librarian follow the analyst row by default. Grok coder
+adds
 `--reasoning-effort low`. agy gives analyst, counter-analyst, designer and librarian
 `gemini-4-hydrogen-medium`, coder and reviewer `gemini-4-hydrogen-low`, and manager
 `gemini-4-neon-medium`. Command Code coder pins `--effort off`.
