@@ -303,9 +303,13 @@ impl Board {
     pub fn get(&self, id: u64) -> Result<Option<Task>> {
         let txn = read_txn(&self.env)?;
         self.checked_metadata(&txn)?;
+        self.task_in_txn(&txn, id)
+    }
+
+    pub(super) fn task_in_txn(&self, txn: &ReadTxn<'_>, id: u64) -> Result<Option<Task>> {
         #[cfg(test)]
         super::note_task_read();
-        let Some(raw) = self.tasks.get(&txn, &keys::task(id))? else {
+        let Some(raw) = self.tasks.get(txn, &keys::task(id))? else {
             return Ok(None);
         };
         let task: Task = serde_json::from_slice(raw)?;

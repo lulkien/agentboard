@@ -9,8 +9,8 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use crate::domain::{Error as DomainError, EventKind, NewProject, NewTask, Status, TaskPatch};
 
 use super::{
-    AssigneeMatch, Board, BoardOptions, ClaimOutcome, Error, FeedFilter, ListFilter, UpdateInput,
-    WAIT_DEFAULT_MS, WAIT_MAX_MS, WaitSpec, parse_status_csv,
+    AssigneeMatch, Board, BoardOptions, ClaimOutcome, Error, FeedFilter, ListFilter,
+    TaskCommentsQuery, UpdateInput, WAIT_DEFAULT_MS, WAIT_MAX_MS, WaitSpec, parse_status_csv,
 };
 
 static NEXT_SCRATCH: AtomicU64 = AtomicU64::new(0);
@@ -3230,4 +3230,88 @@ fn wait_assignee_refusals() {
         board.wait_tasks(&spec(AssigneeMatch::Any, Some(foreign.as_str()))),
         Err(Error::CursorInstanceMismatch)
     ));
+}
+
+#[test]
+fn task_comment_queries_filter_after_and_tail_in_one_snapshot() {
+    let scratch = Scratch::new();
+    let board = Board::open_with_options(scratch.path(), options()).unwrap();
+    let task = board
+        .add("manager", draft("work", Status::Todo, 0, None), false, 10)
+        .unwrap()
+        .task;
+    board.comment("bob", task.id, "first", 11).unwrap();
+    board.comment("bob", task.id, "second", 12).unwrap();
+    let tail = board
+        .get_task(
+            task.id,
+            Some(&TaskCommentsQuery {
+                tail: Some(1),
+                after: None,
+            }),
+        )
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        tail.comments
+            .unwrap()
+            .events
+            .iter()
+            .map(|event| event.payload["text"].as_str().unwrap())
+            .collect::<Vec<_>>(),
+        ["second"]
+    );
+    let after = board
+        .get_task(
+            task.id,
+            Some(&TaskCommentsQuery {
+                tail: None,
+                after: Some("2"),
+            }),
+        )
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        after
+            .comments
+            .unwrap()
+            .events
+            .iter()
+            .map(|event| event.payload["text"].as_str().unwrap())
+            .collect::<Vec<_>>(),
+        ["second"]
+    );
+    assert!(matches!(
+        board.get_task(
+            task.id,
+            Some(&TaskCommentsQuery {
+                tail: None,
+                after: Some("bad")
+            })
+        ),
+        Err(Error::InvalidCursor(_))
+    ));
+    assert!(matches!(
+        board.get_task(
+            task.id,
+            Some(&TaskCommentsQuery {
+                tail: None,
+                after: Some("foreign-board:1")
+            })
+        ),
+        Err(Error::CursorInstanceMismatch)
+    ));
+    let zero = board
+        .get_task(
+            task.id,
+            Some(&TaskCommentsQuery {
+                tail: Some(0),
+                after: None,
+            }),
+        )
+        .unwrap()
+        .unwrap();
+    let comments = zero.comments.unwrap();
+    assert!(comments.events.is_empty());
+    assert!(comments.older);
 }

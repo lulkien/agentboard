@@ -1,7 +1,7 @@
 //! Compact text rendering shared by the CLI and the MCP tools.
 
 use crate::domain::{Event, Project, Status, Task};
-use crate::store::{Agent, Brief, Epic, FeedPage, TaskPage, WaitOutcome};
+use crate::store::{Agent, Brief, Epic, FeedPage, TaskPage, TaskRecord, WaitOutcome};
 
 /// Width of a task title in a one-line list.
 const TITLE_WIDTH: usize = 72;
@@ -229,6 +229,39 @@ pub fn selected_task_record(task: &Task, full: bool, fields: &[TaskField]) -> St
         lines.push(format!("{name} {value}"));
     }
     lines.join("\n")
+}
+
+pub fn task_record_with_comments(
+    record: &TaskRecord,
+    full: bool,
+    fields: Option<&[TaskField]>,
+) -> String {
+    let mut output = fields.map_or_else(
+        || task_record(&record.task, full),
+        |fields| selected_task_record(&record.task, full, fields),
+    );
+    if let Some(comments) = &record.comments {
+        if !output.is_empty() {
+            output.push('\n');
+        }
+        if comments.events.is_empty() {
+            output.push_str("no comments");
+        } else {
+            output.push_str(
+                &comments
+                    .events
+                    .iter()
+                    .map(|event| event_line(event, full))
+                    .collect::<Vec<_>>()
+                    .join("\n"),
+            );
+        }
+        output.push_str(&format!("\ncomments_cursor {}", comments.cursor.encode()));
+        if comments.older {
+            output.push_str("\nolder true");
+        }
+    }
+    output
 }
 
 pub fn event_line(event: &Event, full: bool) -> String {

@@ -17,7 +17,8 @@ use serde::Deserialize;
 use crate::domain::{self, EventKind, NewTask, Status, TaskPatch};
 use crate::render;
 use crate::store::{
-    Board as BoardHandle, Error as StoreError, FeedFilter, ListFilter, UpdateInput,
+    Board as BoardHandle, Error as StoreError, FeedFilter, ListFilter, TaskCommentsQuery,
+    UpdateInput,
 };
 
 const NAME: &str = "agentboard";
@@ -168,6 +169,10 @@ pub struct GetArgs {
     /// Select task fields to print
     #[serde(default)]
     pub fields: Option<Vec<String>>,
+    #[serde(default)]
+    pub tail_comments: Option<usize>,
+    #[serde(default)]
+    pub comments_after: Option<String>,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -382,18 +387,32 @@ impl Board {
         &self,
         Parameters(args): Parameters<GetArgs>,
     ) -> Result<CallToolResult, ErrorData> {
-        let task = blocking(&self.board, move |board| board.get(args.id))
-            .await?
-            .ok_or_else(|| err(format!("task T{} does not exist", args.id)))?;
+        let query = (args.tail_comments.is_some() || args.comments_after.is_some()).then_some(
+            TaskCommentsQuery {
+                tail: args.tail_comments,
+                after: args.comments_after.as_deref(),
+            },
+        );
+        let query_owned = query.map(|query| (query.tail, query.after.map(str::to_owned)));
+        let record = blocking(&self.board, move |board| {
+            let after = query_owned.as_ref().and_then(|(_, after)| after.as_deref());
+            let query = query_owned
+                .as_ref()
+                .map(|(tail, _)| TaskCommentsQuery { tail: *tail, after });
+            board.get_task(args.id, query.as_ref())
+        })
+        .await?
+        .ok_or_else(|| err(format!("task T{} does not exist", args.id)))?;
         let selected = args
             .fields
             .map(render::parse_task_fields)
             .transpose()
             .map_err(err)?
             .filter(|fields| !fields.is_empty());
-        Ok(text(selected.map_or_else(
-            || render::task_record(&task, args.full),
-            |fields| render::selected_task_record(&task, args.full, &fields),
+        Ok(text(render::task_record_with_comments(
+            &record,
+            args.full,
+            selected.as_deref(),
         )))
     }
 

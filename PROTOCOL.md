@@ -131,7 +131,7 @@ it is terminal.
 ### task_get
 
 ```json
-{"id": 7, "full": false, "fields": ["title", "status"]}
+{"id": 7, "full": false, "fields": ["title", "status"], "tail_comments": 10, "comments_after": "board-id:42"}
 ```
 
 The record with its revision. Compact reads collapse whitespace and cut titles at
@@ -143,7 +143,7 @@ line and every field exactly as stored, including the three seat reports.
 prints only those fields; empty optional fields are omitted, while an unassigned
 assignee prints `-`. Selected reports are returned exactly as stored even when
 `full` is false. Unknown names are invalid params. Omit `fields` or pass an empty
-array for the unchanged full record format.
+array for the unchanged full record format. Optional `tail_comments` returns up to that many newest comment-bearing events; `comments_after` filters strictly after a cursor (bare sequence or `<instance>:<sequence>`), and may be combined with `tail_comments` and `fields`. Reads append `comments_cursor <instance>:<high>` and `older true` when a tail omitted earlier comments.
 
 ### task_epic
 

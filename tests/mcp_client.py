@@ -189,9 +189,25 @@ def main():
         is_error, body = server.call("task_claim")
         has("an empty claim answers no work", "no ready tasks", body)
 
+        _, body = server.call("task_get", {"id": 1, "tail_comments": 1, "fields": ["revision", "status"]})
+        has("task_get tail comment selection", "no comments", body)
+        check("task_get comments cursor included", True, "comments_cursor " in body)
+        _, body = server.call("task_get", {"id": 1, "comments_after": "bad"})
+        has("task_get invalid comment cursor refused", "invalid feed cursor", body)
+        _, body = server.call("task_get", {"id": 1, "comments_after": "foreign-board:1"})
+        has("task_get foreign comment cursor refused", "different board", body)
+
+        is_error, body = server.call("task_comment", {"id": 1, "body": "older mcp comment"})
+        check("older MCP comment accepted", False, is_error)
+        older_comment_cursor = re.search(r"cursor ([0-9a-f]+:[0-9]+)", body).group(1)
         is_error, body = server.call("task_comment", {"id": 1, "body": "notes from mcp"})
         has("task_comment acknowledges", "ok", body)
         check("task_comment returns an instance cursor", True, re.search(r"cursor [0-9a-f]+:[0-9]+", body) is not None)
+
+        _, delta_body = server.call("task_get", {"id": 1, "comments_after": older_comment_cursor, "fields": ["revision"]})
+        has("task_get comments_after returns comment", "notes from mcp", delta_body)
+        check("task_get comments_after excludes pre-cursor comment", False, "older mcp comment" in delta_body)
+        check("task_get comments_after omits description", False, "description " in delta_body)
 
         is_error, body = server.call("board_feed", {"kind": "commented"})
         has("board_feed finds the comment", "notes from mcp", body)
@@ -228,6 +244,13 @@ def main():
         is_error, body = server.call("board_feed", {"kind": "commented"})
         has("compact feed marks the cut", "…", body)
         check("compact feed hides the whole comment", False, long_comment in body)
+        _, body = server.call("task_get", {"id": 1, "tail_comments": 1, "full": True})
+        has("full task_get returns complete comment", long_comment, body)
+        check("tail task_get excludes older comment", False, "notes from mcp" in body)
+        _, body = server.call("task_get", {"id": 1, "tail_comments": 1})
+        check("compact task_get truncates comment", False, long_comment in body)
+        check("compact tail excludes older comment", False, "notes from mcp" in body)
+
         is_error, body = server.call("board_feed", {"kind": "commented", "full": True})
         has("full feed returns the whole comment", long_comment, body)
 

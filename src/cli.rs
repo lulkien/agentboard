@@ -108,6 +108,12 @@ pub enum Cmd {
         /// CSV list of task fields to print
         #[arg(long, value_name = "CSV", value_delimiter = ',')]
         fields: Option<Vec<String>>,
+        /// Print at most the newest N comments
+        #[arg(long, allow_hyphen_values = true)]
+        tail_comments: Option<usize>,
+        /// Print comments after this event cursor
+        #[arg(long, allow_hyphen_values = true)]
+        comments_after: Option<String>,
     },
     /// Show direct-child progress for an epic
     Epic {

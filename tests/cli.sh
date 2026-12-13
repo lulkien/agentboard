@@ -124,6 +124,30 @@ out=$("$B" get 1 --fields nope 2>&1); code=$?
 check "unknown get field exit" 1 "$code"
 has "unknown get field names field" 'unknown task field "nope"' "$out"
 check "empty selected fields preserve default record" "$("$B" get 1)" "$("$B" get 1 --fields '')"
+# --- delta-only task comment reads ---------------------------------------
+fresh comment_reads
+"$B" add "comment row" >/dev/null
+"$B" comment 1 --body first >/dev/null
+"$B" comment 1 --body "$(printf 'x%.0s' {1..400})" >/dev/null
+out=$("$B" get 1 --tail-comments 1)
+has "get tail comments selects newest" "commented T1" "$out"
+lacks "get tail comments excludes older comment" "| first" "$out"
+has "get tail comments prints cursor" "comments_cursor " "$out"
+lacks "compact task comments truncate" "$(printf 'x%.0s' {1..400})" "$out"
+out=$("$B" get 1 --comments-after 2 --fields revision,status)
+has "comments after cursor selects new comment" "commented" "$out"
+lacks "comments after excludes pre-cursor comment" "| first" "$out"
+check "comments after works with selected fields" T1 "$(printf '%s\n' "$out" | head -1)"
+out=$("$B" get 1 --tail-comments 1 --full)
+has "full task comments preserve body" "$(printf 'x%.0s' {1..400})" "$out"
+out=$("$B" get 1 --tail-comments 0)
+has "zero tail reports older comments" "older true" "$out"
+out=$("$B" get 1 --comments-after invalid 2>&1); code=$?
+check "invalid comments cursor exits one" 1 "$code"
+out=$("$B" get 1 --comments-after foreign-board:1 2>&1); code=$?
+check "foreign comments cursor exits one" 1 "$code"
+has "foreign comments cursor names mismatch" "different board" "$out"
+
 indented=$'line one\n    line two'
 "$B" add "indented body" --description "$indented" >/dev/null
 out=$("$B" get 2 --full)

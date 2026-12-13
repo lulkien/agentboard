@@ -91,7 +91,7 @@ agentboard add "title" [--description TEXT] [--goal TEXT] [--status S]
                       [--project ID] [--new-actor]
 agentboard ls [--status S] [--assignee NAME] [--parent ID] [--project ID]
               [--all] [--limit N] [--offset N]
-agentboard get ID [--full] [--fields CSV]
+agentboard get ID [--full] [--fields CSV] [--tail-comments N] [--comments-after CURSOR]
 agentboard epic ID
 agentboard update ID --if-revision N
               [--title|--description|--goal|--status|--priority|--assignee|
@@ -126,6 +126,7 @@ Statuses: `todo`, `planning`, `implementing`, `blocked`, `reviewing`, `done`, `c
 
 - `ls` hides `done` and `canceled` unless `--all` is passed or a status is named.
 - Priority has four levels: `P0` (drop everything, do it right now), `P1` (really important, do as soon as possible), `P2` (do it after every P0 and P1 task is complete; default), and `P3` (parked, do only when the owner asks). Ordering is `P0..P3`, then `id`, and `claim` with no id skips `P3` and work assigned to someone else.
+- `get --tail-comments N` returns up to N newest comment events; `--comments-after CURSOR` returns comments after a bare sequence or board cursor. The output includes `comments_cursor` for the next delta read.
 - `get` truncates long text with `…`; `--full` prints stored text untouched, title
   on its own line, whitespace and newlines preserved.
 - `update` requires `--if-revision`, the revision the caller last read. A stale

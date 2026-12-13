@@ -9,7 +9,7 @@ use clap::Parser;
 use agentboard::domain::{self, EventKind, NewProject, NewTask, Status, TaskPatch};
 use agentboard::store::{
     AssigneeMatch, Board, BoardOptions, ClaimOutcome, Error as StoreError, FeedFilter, ListFilter,
-    UpdateInput, WaitSpec, parse_status_csv,
+    TaskCommentsQuery, UpdateInput, WaitSpec, parse_status_csv,
 };
 use agentboard::{cli, render};
 
@@ -236,20 +236,29 @@ fn run(
             let epic = board.epic(id)?;
             Ok((render::epic_text(&epic), ExitCode::SUCCESS))
         }
-        Cmd::Get { id, full, fields } => {
+        Cmd::Get {
+            id,
+            full,
+            fields,
+            tail_comments,
+            comments_after,
+        } => {
             let board = open(&path)?;
-            let task = board
-                .get(id)?
+            let query = (tail_comments.is_some() || comments_after.is_some()).then_some(
+                TaskCommentsQuery {
+                    tail: tail_comments,
+                    after: comments_after.as_deref(),
+                },
+            );
+            let record = board
+                .get_task(id, query.as_ref())?
                 .ok_or_else(|| format!("task T{id} does not exist"))?;
             let selected = fields
                 .map(render::parse_task_fields)
                 .transpose()?
                 .filter(|fields| !fields.is_empty());
             Ok((
-                selected.map_or_else(
-                    || render::task_record(&task, full),
-                    |fields| render::selected_task_record(&task, full, &fields),
-                ),
+                render::task_record_with_comments(&record, full, selected.as_deref()),
                 ExitCode::SUCCESS,
             ))
         }

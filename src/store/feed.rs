@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::ops::Bound;
 use std::time::{Duration, Instant};
 
-use crate::domain::{Event, EventKind};
+use crate::domain::{Event, EventKind, Task};
 
 use super::POLL_INTERVAL_MS;
 use super::keys;
@@ -72,6 +72,22 @@ pub struct FeedPage {
 }
 
 /// A page of matching events strictly before a caller-supplied cursor.
+pub struct TaskCommentsQuery<'a> {
+    pub tail: Option<usize>,
+    pub after: Option<&'a str>,
+}
+
+pub struct TaskComments {
+    pub events: Vec<Event>,
+    pub cursor: Cursor,
+    pub older: bool,
+}
+
+pub struct TaskRecord {
+    pub task: Task,
+    pub comments: Option<TaskComments>,
+}
+
 pub struct OlderFeedPage {
     pub events: Vec<Event>,
     /// Cursor at the first returned event, for the next older-page request.
@@ -98,6 +114,99 @@ pub(super) fn event_index_seq(key: &[u8]) -> Result<u64> {
 }
 
 impl Board {
+    /// Read a task and, when requested, its comment events from one snapshot.
+    pub fn get_task(
+        &self,
+        id: u64,
+        query: Option<&TaskCommentsQuery<'_>>,
+    ) -> Result<Option<TaskRecord>> {
+        let txn = read_txn(&self.env)?;
+        let metadata = self.checked_metadata(&txn)?;
+        let Some(task) = self.task_in_txn(&txn, id)? else {
+            return Ok(None);
+        };
+        let comments = query
+            .map(|query| {
+                let high = metadata.next_event_seq.saturating_sub(1);
+                let after = query
+                    .after
+                    .map(|raw| checked_cursor(raw, &metadata.instance_id))
+                    .transpose()?;
+                let start = after.map_or(0, |cursor| cursor.seq.saturating_add(1));
+                let lo = keys::event_by_task(id, start);
+                let hi = keys::event_by_task(id, high);
+                let is_comment = |event: &Event| {
+                    event.kind == EventKind::Commented
+                        || (event.kind == EventKind::Updated
+                            && event
+                                .payload
+                                .get("comment")
+                                .and_then(|v| v.as_str())
+                                .is_some())
+                };
+                let mut matching = Vec::new();
+                let mut older = false;
+                if query.after.is_none() {
+                    if let Some(tail) = query.tail {
+                        let keep = tail.min(MAX_PAGE);
+                        for entry in self.events_by_task.rev_range(
+                            &txn,
+                            &(Bound::Included(&lo[..]), Bound::Included(&hi[..])),
+                        )? {
+                            let (key, _) = entry?;
+                            let event = self.indexed_event(&txn, id, event_index_seq(key)?)?;
+                            if is_comment(&event) {
+                                if matching.len() == keep {
+                                    older = true;
+                                    break;
+                                }
+                                matching.push(event);
+                            }
+                        }
+                        matching.reverse();
+                    } else if start <= high {
+                        for entry in self
+                            .events_by_task
+                            .range(&txn, &(Bound::Included(&lo[..]), Bound::Included(&hi[..])))?
+                        {
+                            let (key, _) = entry?;
+                            let event = self.indexed_event(&txn, id, event_index_seq(key)?)?;
+                            if is_comment(&event) {
+                                matching.push(event);
+                            }
+                        }
+                    }
+                } else if start <= high {
+                    for entry in self
+                        .events_by_task
+                        .range(&txn, &(Bound::Included(&lo[..]), Bound::Included(&hi[..])))?
+                    {
+                        let (key, _) = entry?;
+                        let event = self.indexed_event(&txn, id, event_index_seq(key)?)?;
+                        if is_comment(&event) {
+                            matching.push(event);
+                        }
+                    }
+                    if let Some(tail) = query.tail {
+                        let keep = tail.min(MAX_PAGE);
+                        if matching.len() > keep {
+                            older = true;
+                            matching.drain(..matching.len() - keep);
+                        }
+                    }
+                }
+                Ok::<_, Error>(TaskComments {
+                    events: matching,
+                    cursor: Cursor {
+                        instance_id: metadata.instance_id.clone(),
+                        seq: high,
+                    },
+                    older,
+                })
+            })
+            .transpose()?;
+        Ok(Some(TaskRecord { task, comments }))
+    }
     /// The newest page of matching events, plus whether older matches remain.
     /// Walks backwards so a filtered read cannot fall into a window of unrelated
     /// global sequences and come back empty.
