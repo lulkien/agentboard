@@ -35,8 +35,8 @@ else written. `--skip-binary` skips the build. It requires `bunx` or `npx` on
   `command-code mcp add-json -s user agentboard '{"transport":"http","url":...,
   "headers":{"Authorization":"Bearer ${AGENTBOARD_ACTOR}"}}'`,
   `opencode mcp add --global --url ... --header 'Authorization=Bearer {env:AGENTBOARD_ACTOR}' agentboard`,
-  `copilot mcp add agentboard -- <repo>/seats/agy/agentboard-stdio` (after `copilot mcp remove
-  agentboard`; Copilot expands no variable in an entry, so it gets the same stdio shim as agy), and
+  `copilot mcp add agentboard -- ~/.cargo/bin/agentboard mcp-stdio` (after `copilot mcp remove
+  agentboard`; Copilot expands no variable in an entry, so it gets the built-in `mcp-stdio` subcommand), and
   `freehand mcp add agentboard --url ... --header 'Authorization=Bearer ${AGENTBOARD_ACTOR}'`
   (Freehand expands `${VAR}` in a header from its own environment at each call, and its `add`
   replaces an entry of the same name, so it needs no removal step).
@@ -53,16 +53,16 @@ destinations and reports its own conflicts.
 
 ### agy (Antigravity CLI)
 
-agy expands no variable in an MCP entry, so its `agentboard` entry is the stdio shim
-`agy/agentboard-stdio`: `agy mcp remove agentboard` (a missing entry is fine), then
-`agy mcp add agentboard <repo>/seats/agy/agentboard-stdio`, which leaves exactly one
-entry and replaces an older `serverUrl` one. The shim inherits the launch environment,
-reads `AGENTBOARD_ACTOR` (exit 2 with `agentboard-stdio: set AGENTBOARD_ACTOR` when it is
+agy expands no variable in an MCP entry, so its `agentboard` entry is the built-in
+`mcp-stdio` subcommand: `agy mcp remove agentboard` (a missing entry is fine), then
+`agy mcp add agentboard ~/.cargo/bin/agentboard mcp-stdio`, which leaves exactly one
+entry and replaces an older `serverUrl` one. `agentboard mcp-stdio` inherits the launch environment,
+reads `AGENTBOARD_ACTOR` (exit 2 with `agentboard mcp-stdio: set AGENTBOARD_ACTOR` when it is
 empty), and POSTs each JSON-RPC line to `${AGENTBOARD_URL:-http://127.0.0.1:8765/mcp}`
 with `Authorization: Bearer $AGENTBOARD_ACTOR`. A daemon refusal or a refused connection
 comes back as a JSON-RPC error for that request id. agy does not read `~/.agents/skills`,
 so the `skills` CLI installs them in `~/.gemini/config/skills`. It never writes `~/.gemini/antigravity-cli/settings.json`
-or onboarding state. `python3 tests/agy_shim.py` proves the shim against a scratch daemon.
+or onboarding state. `python3 tests/daemon.py` proves `mcp-stdio` against a scratch daemon.
 
 Launch an agy seat as its board actor, with the entry prompt in `-i` (so no typing
 helper runs):

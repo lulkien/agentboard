@@ -582,8 +582,63 @@ def main():
         finally:
             d_http.close()
 
+    mcp_stdio_checks(BIN)
+
     print(f"daemon: {passed}/{passed + failed} passed (http, lmdb)")
     return 0 if failed == 0 else 1
+
+
+def mcp_stdio_checks(bin_path):
+    def run_stdio(lines, env_extra, drop=()):
+        env = {k: v for k, v in os.environ.items() if not k.startswith("AGENTBOARD_") and k not in drop}
+        env.update(env_extra)
+        done = subprocess.run([bin_path, "mcp-stdio"], input="".join(json.dumps(x) + "\n" for x in lines),
+                              capture_output=True, text=True, env=env, timeout=60)
+        return done, [json.loads(x) for x in done.stdout.splitlines()]
+
+    with tempfile.TemporaryDirectory() as d_stdio:
+        db = os.path.join(d_stdio, "board")
+        env = {k: v for k, v in os.environ.items() if not k.startswith("AGENTBOARD_")}
+        board = lambda *a: subprocess.run([bin_path, "--db", db, "--actor", "manager", *a], capture_output=True, text=True, env=env)
+        ok("mcp-stdio scratch task added", board("add", "stdio target", "--project", "0").returncode == 0)
+        daemon = Daemon(db)
+        try:
+            url = f"http://127.0.0.1:{daemon.port}/mcp"
+            init = {"jsonrpc": "2.0", "id": 1, "method": "initialize",
+                    "params": {"protocolVersion": PROTOCOL, "capabilities": {}, "clientInfo": {"name": "t", "version": "0"}}}
+            note = {"jsonrpc": "2.0", "method": "notifications/initialized"}
+            tools = {"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}}
+            get_call = {"jsonrpc": "2.0", "id": 3, "method": "tools/call",
+                        "params": {"name": "task_get", "arguments": {"id": 1}}}
+            comment_call = {"jsonrpc": "2.0", "id": 4, "method": "tools/call",
+                            "params": {"name": "task_comment", "arguments": {"id": 1, "body": "from mcp-stdio"}}}
+            done, out = run_stdio([init, note, tools, get_call, comment_call],
+                                  {"AGENTBOARD_ACTOR": "analyst", "AGENTBOARD_URL": url})
+            check("mcp-stdio exits 0 at end of input", 0, done.returncode)
+            check("mcp-stdio one reply per request, none for notification", [1, 2, 3, 4], [o.get("id") for o in out])
+            ok("mcp-stdio initialize answered", "result" in out[0])
+            tool_names = out[1].get("result", {}).get("tools", [])
+            check("mcp-stdio tools/list returns 12 tools", 12, len(tool_names))
+            ok("mcp-stdio task_get returns target", "stdio target" in json.dumps(out[2]))
+            feed = board("feed", "--after", "0", "--full").stdout
+            ok("mcp-stdio comment author is analyst", any(
+                "analyst" in row and "commented" in row and "from mcp-stdio" in row for row in feed.splitlines()))
+
+            done, out = run_stdio([comment_call], {"AGENTBOARD_ACTOR": "${AGENTBOARD_ACTOR}", "AGENTBOARD_URL": url})
+            ok("mcp-stdio daemon refusal comes back as JSON-RPC error",
+               len(out) == 1 and out[0]["id"] == 4 and "HTTP 400" in out[0]["error"]["message"]
+               and "AGENTBOARD_ACTOR" in out[0]["error"]["message"])
+
+            done, out = run_stdio([init], {}, drop=("AGENTBOARD_ACTOR",))
+            check("mcp-stdio unset actor exits 2", 2, done.returncode)
+            has("mcp-stdio unset actor says why", "agentboard mcp-stdio: set AGENTBOARD_ACTOR", done.stderr)
+            done, _ = run_stdio([init], {"AGENTBOARD_ACTOR": ""})
+            check("mcp-stdio empty actor exits 2", 2, done.returncode)
+        finally:
+            daemon.close()
+        done, out = run_stdio([comment_call], {"AGENTBOARD_ACTOR": "analyst", "AGENTBOARD_URL": url})
+        ok("mcp-stdio daemon down gives JSON-RPC error with matching id",
+           done.returncode == 0 and len(out) == 1 and out[0]["id"] == 4 and "error" in out[0])
 
 
 if __name__ == "__main__":

@@ -100,9 +100,13 @@ fn run(
     actor: Option<String>,
     cmd: Cmd,
 ) -> Result<(String, ExitCode), Box<dyn std::error::Error>> {
+    if matches!(cmd, Cmd::McpStdio) {
+        return Ok((String::new(), agentboard::mcp_stdio::run(actor)));
+    }
     let path = board_path(db)?;
     let actor = actor_name(actor);
     match cmd {
+        Cmd::McpStdio => unreachable!("handled before board_path"),
         Cmd::Daemon {
             address,
             allow_non_loopback,

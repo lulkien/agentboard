@@ -142,28 +142,36 @@ def report_leftovers(home, src):
 
 
 GLOBAL_MCP_URL = "http://127.0.0.1:8765/mcp"
-SHIM = os.path.join(os.path.dirname(os.path.abspath(__file__)), "seats/agy/agentboard-stdio")
-GLOBAL_MCP_ADD = {
-    "codex": ["codex", "mcp", "add", "agentboard", "--url", GLOBAL_MCP_URL,
-              "--bearer-token-env-var", "AGENTBOARD_ACTOR"],
-    "claude": ["claude", "mcp", "add-json", "-s", "user", "agentboard", json.dumps(
-        {"type": "http", "url": GLOBAL_MCP_URL,
-         "headers": {"Authorization": "Bearer ${AGENTBOARD_ACTOR}"}})],
-    "grok": ["grok", "mcp", "add", "-s", "user", "--transport", "http", "agentboard", GLOBAL_MCP_URL,
-             "-H", "Authorization: Bearer ${AGENTBOARD_ACTOR}"],
-    "command-code": ["command-code", "mcp", "add-json", "-s", "user", "agentboard", json.dumps(
-        {"transport": "http", "url": GLOBAL_MCP_URL,
-         "headers": {"Authorization": "Bearer ${AGENTBOARD_ACTOR}"}})],
-    # agy and copilot expand no variable in an entry, so they get the stdio shim, which inherits the launch env.
-    "agy": ["agy", "mcp", "add", "agentboard", SHIM],
-    "copilot": ["copilot", "mcp", "add", "agentboard", "--", SHIM],
-    "opencode": ["opencode", "mcp", "add", "--global", "--url", GLOBAL_MCP_URL,
-                 "--header", "Authorization=Bearer {env:AGENTBOARD_ACTOR}", "agentboard"],
-    # freehand expands ${VAR} in a header from its own environment at each call, and `add`
-    # replaces an entry of the same name, so no removal step is needed.
-    "freehand": ["freehand", "mcp", "add", "agentboard", "--url", GLOBAL_MCP_URL,
-                 "--header", "Authorization=Bearer ${AGENTBOARD_ACTOR}"],
-}
+
+
+def cargo_binary(home):
+    cargo_home = os.environ.get("CARGO_HOME") or os.path.join(home, ".cargo")
+    return os.path.join(cargo_home, "bin", "agentboard")
+
+
+def global_mcp_add(home):
+    binary = cargo_binary(home)
+    return {
+        "codex": ["codex", "mcp", "add", "agentboard", "--url", GLOBAL_MCP_URL,
+                  "--bearer-token-env-var", "AGENTBOARD_ACTOR"],
+        "claude": ["claude", "mcp", "add-json", "-s", "user", "agentboard", json.dumps(
+            {"type": "http", "url": GLOBAL_MCP_URL,
+             "headers": {"Authorization": "Bearer ${AGENTBOARD_ACTOR}"}})],
+        "grok": ["grok", "mcp", "add", "-s", "user", "--transport", "http", "agentboard", GLOBAL_MCP_URL,
+                 "-H", "Authorization: Bearer ${AGENTBOARD_ACTOR}"],
+        "command-code": ["command-code", "mcp", "add-json", "-s", "user", "agentboard", json.dumps(
+            {"transport": "http", "url": GLOBAL_MCP_URL,
+             "headers": {"Authorization": "Bearer ${AGENTBOARD_ACTOR}"}})],
+        # agy and copilot expand no variable in an entry, so they get the built-in stdio subcommand, which inherits the launch env.
+        "agy": ["agy", "mcp", "add", "agentboard", binary, "mcp-stdio"],
+        "copilot": ["copilot", "mcp", "add", "agentboard", "--", binary, "mcp-stdio"],
+        "opencode": ["opencode", "mcp", "add", "--global", "--url", GLOBAL_MCP_URL,
+                     "--header", "Authorization=Bearer {env:AGENTBOARD_ACTOR}", "agentboard"],
+        # freehand expands ${VAR} in a header from its own environment at each call, and `add`
+        # replaces an entry of the same name, so no removal step is needed.
+        "freehand": ["freehand", "mcp", "add", "agentboard", "--url", GLOBAL_MCP_URL,
+                     "--header", "Authorization=Bearer ${AGENTBOARD_ACTOR}"],
+    }
 
 
 REMOVE_FIRST = {
@@ -188,7 +196,7 @@ def register_global_mcp(agent):
         if gone.returncode != 0 and not any(text in gone.stdout + gone.stderr for text in ("No MCP server named", "not found")):
             print(gone.stdout + gone.stderr, file=sys.stderr)
             sys.exit(1)
-    added = run_cli(GLOBAL_MCP_ADD[agent])
+    added = run_cli(global_mcp_add(os.path.expanduser("~"))[agent])
     if added.returncode != 0:
         print(added.stdout + added.stderr, file=sys.stderr)
         sys.exit(1)

@@ -51,6 +51,8 @@ pub enum Cmd {
         #[arg(long)]
         allow_non_loopback: bool,
     },
+    /// Forward stdio JSON-RPC lines to the running daemon's /mcp endpoint
+    McpStdio,
     /// Manage board projects
     Project {
         #[command(subcommand)]

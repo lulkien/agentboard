@@ -97,9 +97,9 @@ has "claude add argv" 'claude mcp add-json -s user agentboard {"type": "http", "
 has "grok add argv" 'grok mcp add -s user --transport http agentboard http://127.0.0.1:8765/mcp -H Authorization: Bearer ${AGENTBOARD_ACTOR}' "$tmp/mcp.log"
 has "command-code add argv" 'command-code mcp add-json -s user agentboard {"transport": "http", "url": "http://127.0.0.1:8765/mcp", "headers": {"Authorization": "Bearer ${AGENTBOARD_ACTOR}"}}' "$tmp/mcp.log"
 has "agy remove argv" "agy mcp remove agentboard" "$tmp/mcp.log"
-has "agy add argv names the shim" "agy mcp add agentboard $repo/seats/agy/agentboard-stdio" "$tmp/mcp.log"
+has "agy add argv names the binary" "agy mcp add agentboard $home/.cargo/bin/agentboard mcp-stdio" "$tmp/mcp.log"
 has "copilot remove argv" "copilot mcp remove agentboard" "$tmp/mcp.log"
-has "copilot add argv names the shim" "copilot mcp add agentboard -- $repo/seats/agy/agentboard-stdio" "$tmp/mcp.log"
+has "copilot add argv names the binary" "copilot mcp add agentboard -- $home/.cargo/bin/agentboard mcp-stdio" "$tmp/mcp.log"
 has "freehand add argv uses actor header substitution" 'freehand mcp add agentboard --url http://127.0.0.1:8765/mcp --header Authorization=Bearer ${AGENTBOARD_ACTOR}' "$tmp/mcp.log"
 is "freehand is registered with no removal step" bash -c '! grep -q "freehand mcp remove" "$1"' _ "$tmp/mcp.log"
 has "opencode add argv uses actor header substitution" 'opencode mcp add --global --url http://127.0.0.1:8765/mcp --header Authorization=Bearer {env:AGENTBOARD_ACTOR} agentboard' "$tmp/mcp.log"
@@ -179,7 +179,7 @@ newhome
 STUB_MCP_LOG="$tmp/mcp.log" inst --agent copilot --skip-binary; code=$?
 is "--agent copilot install succeeds" test "$code" -eq 0
 is "--agent copilot runs no skills CLI" test ! -s "$tmp/skills.log"
-has "--agent copilot removes then adds the shim entry" "copilot mcp add agentboard -- $repo/seats/agy/agentboard-stdio" "$tmp/mcp.log"
+has "--agent copilot removes then adds the binary entry" "copilot mcp add agentboard -- $home/.cargo/bin/agentboard mcp-stdio" "$tmp/mcp.log"
 is "--agent copilot leaves launcher and unit alone" test ! -e "$home/.local/bin/agentboard-manager" -a ! -e "$home/.config/systemd/user/agentboard.service"
 
 # Freehand gets native skill links plus one header entry, and `add` replaces it
@@ -371,7 +371,7 @@ fi
 if [ -n "$real_agy" ]; then
   export real_agy
   newhome
-  shim=$repo/seats/agy/agentboard-stdio
+  shim=$home/.cargo/bin/agentboard
   seed() { HOME="$home" PATH="$tmp/bin:$PATH" "$@" >/dev/null 2>&1; }
   seed "$real_agy" mcp add keep /bin/true
   seed "$real_agy" mcp add -t http agentboard http://127.0.0.1:8765/mcp/antigravity
@@ -381,7 +381,7 @@ import json, sys
 servers = json.load(open(sys.argv[1]))["mcpServers"]
 assert [k for k in servers if k == "agentboard"] == ["agentboard"]
 entry = servers["agentboard"]
-assert entry["command"] == sys.argv[2] and "serverUrl" not in entry and "args" not in entry and "env" not in entry, entry
+assert entry["command"] == sys.argv[2] and entry.get("args") == ["mcp-stdio"] and "serverUrl" not in entry and "env" not in entry, entry
 assert "keep" in servers
 PY
   }
@@ -405,7 +405,7 @@ if [ -n "$real_copilot" ]; then
   export real_copilot
   newhome
   export COPILOT_HOME=$home/.copilot
-  shim=$repo/seats/agy/agentboard-stdio
+  shim=$home/.cargo/bin/agentboard
   seed() { HOME="$home" PATH="$tmp/bin:$PATH" "$@" >/dev/null 2>&1; }
   seed "$real_copilot" mcp add keep -- /bin/true
   seed "$real_copilot" mcp add --transport http agentboard http://127.0.0.1:8765/mcp
@@ -415,7 +415,7 @@ import json, sys
 servers = json.load(open(sys.argv[1]))["mcpServers"]
 assert [k for k in servers if k == "agentboard"] == ["agentboard"]
 entry = servers["agentboard"]
-assert entry["command"] == sys.argv[2] and entry.get("args") == [], entry
+assert entry["command"] == sys.argv[2] and entry.get("args") == ["mcp-stdio"], entry
 assert "url" not in entry, entry
 assert "keep" in servers
 PY
