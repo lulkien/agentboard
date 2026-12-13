@@ -13,8 +13,18 @@ import subprocess
 import sys
 import tempfile
 import urllib.parse
+from unittest.mock import patch
 
-BIN = os.path.abspath(os.environ.get("AGENTBOARD_TEST_BIN", "target/debug/agentboard"))
+
+def default_bin():
+    candidates = ["target/debug/agentboard", "target/release/agentboard"]
+    existing = [path for path in candidates if os.path.exists(path)]
+    if existing:
+        return max(existing, key=os.path.getmtime)
+    return candidates[0]
+
+
+BIN = os.path.abspath(os.environ.get("AGENTBOARD_TEST_BIN", default_bin()))
 PROTOCOL = "2025-11-25"
 passed = 0
 failed = 0
@@ -398,7 +408,23 @@ def cursor_checks(scratch):
         daemon.close()
 
 
+def binary_selection_checks():
+    debug = "target/debug/agentboard"
+    release = "target/release/agentboard"
+    cases = [
+        ("newer release", {debug: 1, release: 2}, release),
+        ("newer debug", {debug: 2, release: 1}, debug),
+        ("release only", {release: 1}, release),
+        ("neither exists", {}, debug),
+    ]
+    for name, mtimes, expected in cases:
+        with patch("os.path.exists", side_effect=lambda path, files=mtimes: path in files):
+            with patch("os.path.getmtime", side_effect=mtimes.__getitem__):
+                check(f"default binary selection: {name}", expected, default_bin())
+
+
 def main():
+    binary_selection_checks()
     if not os.path.exists(BIN):
         raise SystemExit(f"no binary at {BIN}; cargo build first")
     scratch = tempfile.mkdtemp(prefix="agentboard-daemon.")

@@ -41,7 +41,7 @@ and uses scratch boards; the daemon suites start their own loopback listeners.
 | `cargo build --release` | `Finished` |
 | `bash tests/cli.sh` | `504/504 passed (cli, lmdb)` |
 | `python3 tests/mcp_client.py` | `306/306 passed (mcp, lmdb)` |
-| `python3 tests/daemon.py` | `daemon: 365/365 passed (http, lmdb)` (scratch boards, loopback port 0) |
+| `python3 tests/daemon.py` | `daemon: 369/369 passed (http, lmdb)` (scratch boards, loopback port 0) |
 | `bash tests/race.sh` | `ok: 8 processes claimed 24 tasks, 24 distinct, 24 claimed events` |
 | `bash tests/migrate.sh` | `migrate: 31/31 passed (scratch LMDB, stepwise)`; or `SKIP migrate: Python lmdb unavailable offline (use uv run --with lmdb)` |
 | `bash tests/install.sh` | `199/199 passed (installer)` (isolated homes; cargo and skills CLI stubbed; no board writes) |
