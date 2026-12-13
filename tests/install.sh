@@ -44,6 +44,7 @@ for cli in claude codex grok agy opencode command-code copilot freehand; do
 #!/usr/bin/env bash
 var=$var
 [ -n "\${!var:-}" ] && exec "\${!var}" "\$@"
+if [ "\${STUB_MCP_STATEFUL:-}" = 1 ]; then exec "\$STUB_MCP_HELPER" "$cli" "\$@"; fi
 echo "$cli \$*" >>"\${STUB_MCP_LOG:-/dev/null}"
 case "\$2" in
   remove) [ -z "\${STUB_MCP_REMOVE_FAIL:-}" ] || { echo "\$STUB_MCP_REMOVE_FAIL" >&2; exit 1; } ;;
@@ -53,6 +54,76 @@ exit 0
 SH
   chmod 700 "$tmp/bin/$cli"
 done
+cat >"$tmp/bin/stub-mcp" <<'PYHELPER'
+#!/usr/bin/env python3
+import json, os, sys, tomllib
+cli, args = sys.argv[1], sys.argv[2:]
+if len(args) < 2 or args[0] != 'mcp': sys.exit(0)
+cmd, a = args[1], args[2:]
+home=os.environ['HOME']
+paths={'claude':home+'/.claude.json','codex':home+'/.codex/config.toml','grok':home+'/.grok/config.toml','opencode':os.environ.get('XDG_CONFIG_HOME',home+'/.config')+'/opencode/opencode.json','command-code':home+'/.commandcode/mcp.json','agy':home+'/.gemini/config/mcp_config.json','copilot':os.environ.get('COPILOT_HOME',home+'/.copilot')+'/mcp-config.json','freehand':os.environ.get('FREEHAND_HOME',home+'/.freehand')+'/config.json'}
+path=paths[cli]
+def load():
+ try:
+  raw=open(path,'rb').read()
+  return (tomllib.loads(raw.decode()) if path.endswith('.toml') else json.loads(raw)), raw
+ except FileNotFoundError: return {}, b''
+def save(data):
+ os.makedirs(os.path.dirname(path),exist_ok=True)
+ if path.endswith('.toml'):
+  lines=[]
+  key='mcp_servers'
+  for name,entry in data.get(key,{}).items():
+   lines.append(f'\n[mcp_servers.{name}]')
+   for k,v in entry.items():
+    if isinstance(v,dict):
+     lines.append(f'\n[mcp_servers.{name}.{k}]')
+     for sk,sv in v.items(): lines.append(f'{sk} = {json.dumps(sv)}')
+    else: lines.append(f'{k} = {json.dumps(v)}')
+  text='\n'.join(lines)+'\n'
+ else: text=json.dumps(data,indent=2,sort_keys=True)+'\n'
+ open(path,'w').write(text)
+def target(d):
+ if cli in ('opencode',): return d.setdefault('mcp',{}).setdefault('servers',{})
+ key='mcp_servers' if cli in ('codex','grok','freehand') else 'mcpServers'
+ return d.setdefault(key,{})
+d,raw=load(); servers=target(d)
+if cmd=='remove':
+ name=next((x for x in a if not x.startswith('-')), 'agentboard')
+ if name not in servers:
+  print(f'No MCP server named "{name}" in user scope' if cli=='claude' else f'Error: MCP server "{name}" not found',file=sys.stderr);sys.exit(1)
+ del servers[name];save(d);sys.exit(0)
+if cmd not in ('add','add-json'): sys.exit(0)
+if cli=='claude':
+ name=a[-2]; entry=json.loads(a[-1])
+elif cli=='command-code': name=a[-2]; entry=json.loads(a[-1])
+elif cli=='codex':
+ name=a[0]; entry={'url':a[a.index('--url')+1]}
+ if '--bearer-token-env-var' in a: entry['bearer_token_env_var']=a[a.index('--bearer-token-env-var')+1]
+elif cli=='grok':
+ name=a[a.index('--transport')+2]; entry={'url':a[a.index('--transport')+3], 'headers':{'Authorization':a[a.index('-H')+1].replace('Authorization: ','')}}
+elif cli=='opencode':
+ name=a[-1]; entry={'url':a[a.index('--url')+1], 'headers':{'Authorization':a[a.index('--header')+1].replace('Authorization=','')}}
+elif cli=='agy': name=a[0]; entry={'command':a[1], 'args':a[2:]}
+elif cli=='copilot': name=a[0]; entry={'command':a[a.index('--')+1], 'args':a[a.index('--')+2:]}
+else:
+ name=a[0]
+ if '--url' in a: entry={'url':a[a.index('--url')+1], 'headers':{'Authorization':a[a.index('--header')+1].replace('Authorization=','')}}
+ else: entry={'command':a[a.index('--')+1], 'args':[]}
+servers[name]=entry
+save(d)
+PYHELPER
+chmod 700 "$tmp/bin/stub-mcp"
+export STUB_MCP_HELPER="$tmp/bin/stub-mcp"
+cat >"$tmp/bin/fake-claude" <<'SH'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$STUB_REAL_LOG"
+SH
+chmod 700 "$tmp/bin/fake-claude"
+export STUB_REAL_LOG="$tmp/real-mcp.log" real_claude="$tmp/bin/fake-claude" STUB_MCP_STATEFUL=1
+"$tmp/bin/claude" mcp add-json -s user probe '{"type":"http"}'
+is "real client delegation precedes stateful stub" grep -qF 'mcp add-json -s user probe {"type":"http"}' "$STUB_REAL_LOG"
+unset real_claude STUB_MCP_STATEFUL
 # bunx is the preferred skills runner stub: it logs its arguments and tracking flag.
 cat >"$tmp/bin/bunx" <<'SH'
 #!/usr/bin/env bash
@@ -275,13 +346,14 @@ STUB_MCP_REMOVE_FAIL="remove denied" inst --agent agy --skip-binary; code=$?
 is "unexpected agy remove failure exits 1" test "$code" -eq 1
 
 # --- one global agentboard MCP entry per client, through the real CLIs -----------
-if [ -n "$real_codex" ] && [ -n "$real_claude" ] && [ -n "$real_grok" ]; then
-  export real_codex real_claude real_grok
+{
+  export STUB_MCP_STATEFUL=1 real_codex real_claude real_grok
   newhome
   seed() { HOME="$home" PATH="$tmp/bin:$PATH" "$@" >/dev/null 2>&1; }
-  seed "$real_claude" mcp add-json -s user keep '{"type":"http","url":"http://127.0.0.1:9/keep"}'
-  seed "$real_codex" mcp add keep --url http://127.0.0.1:9/keep
-  seed "$real_grok" mcp add -s user --transport http keep http://127.0.0.1:9/keep
+  seed claude mcp add-json -s user keep '{"type":"http","url":"http://127.0.0.1:9/keep"}'
+  seed codex mcp add keep --url http://127.0.0.1:9/keep
+  mkdir -p "$home/.grok"
+  printf '[mcp_servers.keep]\nurl = "http://127.0.0.1:9/keep"\n' >"$home/.grok/config.toml"
   global_shape() { # one agentboard entry per client, shaped as stated, keep survives
     HOME="$home" python3 - <<'PY'
 import json, os, tomllib
@@ -307,17 +379,15 @@ PY
     is "global MCP $run install exits 0" test "$code" -eq 0
     is "global MCP $run install: one agentboard entry per client, keep survives" global_shape
   done
-  unset real_codex real_claude real_grok
-else
-  echo "SKIP: global MCP cases need claude, codex, grok"
-fi
+  unset real_codex real_claude real_grok STUB_MCP_STATEFUL
+}
 
 # --- opencode: global MCP registration is idempotent through the real CLI ------
-if [ -n "$real_opencode" ]; then
-  export real_opencode
+{
+  export STUB_MCP_STATEFUL=1 real_opencode
   newhome
   seed() { HOME="$home" XDG_CONFIG_HOME="$home/config" PATH="$tmp/bin:$PATH" "$@" >/dev/null 2>&1; }
-  seed "$real_opencode" mcp add --global --url http://127.0.0.1:9/keep --header 'Authorization=Bearer keep' keep
+  seed opencode mcp add --global --url http://127.0.0.1:9/keep --header 'Authorization=Bearer keep' keep
   opencode_shape() {
     XDG_CONFIG_HOME="$home/config" python3 - <<'PY'
 import json, os
@@ -335,17 +405,15 @@ PY
     is "opencode $run install exits 0" test "$code" -eq 0
     is "opencode $run install keeps one agentboard entry and the unrelated entry" opencode_shape
   done
-  unset real_opencode
-else
-  echo "SKIP: opencode cases need opencode"
-fi
+  unset real_opencode STUB_MCP_STATEFUL
+}
 
 # --- command-code: global MCP registration is idempotent through the real CLI --
-if [ -n "$real_command_code" ]; then
-  export real_command_code
+{
+  export STUB_MCP_STATEFUL=1 real_command_code
   newhome
   seed() { HOME="$home" PATH="$tmp/bin:$PATH" "$@" >/dev/null 2>&1; }
-  seed "$real_command_code" mcp add-json -s user keep '{"transport":"http","url":"http://127.0.0.1:9/keep"}'
+  seed command-code mcp add-json -s user keep '{"transport":"http","url":"http://127.0.0.1:9/keep"}'
   command_code_shape() {
     HOME="$home" python3 - <<'PY'
 import json, os
@@ -362,19 +430,17 @@ PY
     is "command-code $run install exits 0" test "$code" -eq 0
     is "command-code $run install keeps one agentboard entry and the unrelated entry" command_code_shape
   done
-  unset real_command_code
-else
-  echo "SKIP: command-code cases need command-code"
-fi
+  unset real_command_code STUB_MCP_STATEFUL
+}
 
 # --- agy: one stdio-shim entry, replacing any earlier one, through the real CLI ---
-if [ -n "$real_agy" ]; then
-  export real_agy
+{
+  export STUB_MCP_STATEFUL=1 real_agy
   newhome
   shim=$home/.cargo/bin/agentboard
   seed() { HOME="$home" PATH="$tmp/bin:$PATH" "$@" >/dev/null 2>&1; }
-  seed "$real_agy" mcp add keep /bin/true
-  seed "$real_agy" mcp add -t http agentboard http://127.0.0.1:8765/mcp/antigravity
+  seed agy mcp add keep /bin/true
+  seed agy mcp add -t http agentboard http://127.0.0.1:8765/mcp/antigravity
   agy_shape() {
     python3 - "$home/.gemini/config/mcp_config.json" "$shim" <<'PY'
 import json, sys
@@ -395,20 +461,18 @@ PY
   is "agy second install leaves the config byte-identical" cmp -s "$tmp/agy-config-first" "$home/.gemini/config/mcp_config.json"
   is "agy install never writes the CLI settings" test ! -e "$home/.gemini/antigravity-cli/settings.json"
   is "agy skills CLI stub creates no manual skill link" test ! -e "$home/.gemini/config/skills/agentboard-analyst"
-  unset real_agy
-else
-  echo "SKIP: agy cases need agy"
-fi
+  unset real_agy STUB_MCP_STATEFUL
+}
 
 # --- copilot: one shim entry, replacing any earlier one, through the real CLI ---
-if [ -n "$real_copilot" ]; then
-  export real_copilot
+{
+  export STUB_MCP_STATEFUL=1 real_copilot
   newhome
   export COPILOT_HOME=$home/.copilot
   shim=$home/.cargo/bin/agentboard
   seed() { HOME="$home" PATH="$tmp/bin:$PATH" "$@" >/dev/null 2>&1; }
-  seed "$real_copilot" mcp add keep -- /bin/true
-  seed "$real_copilot" mcp add --transport http agentboard http://127.0.0.1:8765/mcp
+  seed copilot mcp add keep -- /bin/true
+  seed copilot mcp add --transport http agentboard http://127.0.0.1:8765/mcp
   copilot_shape() {
     python3 - "$COPILOT_HOME/mcp-config.json" "$shim" <<'PY'
 import json, sys
@@ -426,19 +490,17 @@ PY
   inst --agent copilot --skip-binary; code=$?
   is "copilot second install exits 0" test "$code" -eq 0
   is "copilot second install: still one shim entry" copilot_shape
-  unset COPILOT_HOME real_copilot
-else
-  echo "SKIP: copilot cases need copilot"
-fi
+  unset COPILOT_HOME real_copilot STUB_MCP_STATEFUL
+}
 
 # --- freehand: one header entry, replacing any earlier one, through the real CLI ---
-if [ -n "$real_freehand" ]; then
-  export real_freehand
+{
+  export STUB_MCP_STATEFUL=1 real_freehand
   newhome
   export FREEHAND_HOME=$home/.freehand
   seed() { HOME="$home" PATH="$tmp/bin:$PATH" "$@" >/dev/null 2>&1; }
-  seed "$real_freehand" mcp add keep -- /bin/true
-  seed "$real_freehand" mcp add agentboard --url http://127.0.0.1:9999/mcp
+  seed freehand mcp add keep -- /bin/true
+  seed freehand mcp add agentboard --url http://127.0.0.1:9999/mcp
   freehand_shape() {
     python3 - "$FREEHAND_HOME/config.json" <<'INNER'
 import json, sys
@@ -457,10 +519,8 @@ INNER
   inst --agent freehand --skip-binary; code=$?
   is "freehand second install exits 0" test "$code" -eq 0
   is "freehand second install: still one entry" freehand_shape
-  unset FREEHAND_HOME real_freehand
-else
-  echo "SKIP: freehand cases need freehand"
-fi
+  unset FREEHAND_HOME real_freehand STUB_MCP_STATEFUL
+}
 
 # --- help and the three-flag surface -----------------------------------------
 newhome
