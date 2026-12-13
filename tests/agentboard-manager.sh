@@ -55,7 +55,7 @@ if [[ ${1:-} == 1 ]]; then exit 0; fi
 /usr/bin/sleep "$@"
 SH
 # each client records how it was exec'd: argv, its role-home variable and its pid
-for client in claude codex grok agy opencode command-code; do
+for client in claude codex grok agy opencode command-code freehand; do
   cat >"$tmp/bin/$client" <<'SH'
 #!/usr/bin/env bash
 {
@@ -94,7 +94,7 @@ run_kind() {
   exact "$CLIENT_LOG" 'HOMES AGENTBOARD_ACTOR=manager CODEX_HOME= CLAUDE_CONFIG_DIR= GROK_HOME=' "$kind gets the manager actor and no home variable"
   is "$kind starts no new hc terminal" bash -c '! grep -Fq "CALL <run>" "$1"' _ "$STUB_HC_LOG"
   is "$kind prints nothing" test ! -s "$tmp/out"
-  if [[ $kind == grok ]]; then
+  if [[ $kind == grok || $kind == freehand ]]; then
     wait_for "$STUB_HC_LOG" 'CALL <send> <--wait> <t4> </agentboard-manager>' || true
     exact "$STUB_HC_LOG" 'CALL <wait> <t4> <--timeout> <30>' "$kind helper waits for this terminal"
     exact "$STUB_HC_LOG" 'CALL <send> <--wait> <t4> </agentboard-manager>' "$kind helper types the entry prompt here"
@@ -110,6 +110,7 @@ run_kind codex 'EXEC codex <--no-daemon> <--model> <gpt-6-sol> <-c> <model_reaso
 run_kind grok 'EXEC grok <--trust> <--always-approve>'
 run_kind agy 'EXEC agy <--dangerously-skip-permissions> <--model> <gemini-4-neon-medium> <-i> </agentboard-manager>'
 run_kind command-code 'EXEC command-code <--skip-onboarding> <--trust> <--dangerously-skip-permissions> </agentboard-manager>'
+run_kind freehand 'EXEC freehand <>'
 run_kind opencode 'EXEC opencode <--standalone> <--auto> <--prompt> <Use skill agentboard-manager. Read the board and manage the manager workflow.>'
 exact "$CLIENT_LOG" 'OPEN CONFIG= DIR= CONTENT={"model":"opencode/deepseek-v4.1-flash-free"}' 'opencode gets isolated manager config and model'
 # exec replaces the launcher: the client is the process the shell started
@@ -119,25 +120,27 @@ is 'client replaces the launcher process (exec, same pid)' bash -c 'l=$(sed -n "
 
 # the prompt helper retries "still starting", gives up after ten sends, and logs
 cwlog=$XDG_RUNTIME_DIR/agentboard-manager-start.log
-echo 2 >"$tmp/starting"
-: >"$STUB_HC_LOG"; : >"$cwlog"
-(export STUB_HC_STARTING="$tmp/starting"; "$repo/seats/agentboard-manager" grok) >/dev/null 2>&1
-wait_for "$STUB_HC_LOG" '{"started":true}' || true
-/usr/bin/sleep 0.2
-is 'helper sent three times after two still-starting answers' test "$(grep -Fc 'CALL <send>' "$STUB_HC_LOG")" -eq 3
-is 'landed prompt logs no failure' bash -c '! grep -q "did not land" "$1"' _ "$cwlog"
-echo 99 >"$tmp/starting"
-: >"$STUB_HC_LOG"; : >"$cwlog"
-(export STUB_HC_STARTING="$tmp/starting"; "$repo/seats/agentboard-manager" grok) >/dev/null 2>&1
-wait_for "$cwlog" 'did not land' || true
-is 'helper gives up after ten sends' test "$(grep -Fc 'CALL <send>' "$STUB_HC_LOG")" -eq 10
-has "$cwlog" 'entry prompt did not land in t4; type /agentboard-manager there' 'unlanded prompt is logged with what to do'
-echo 0 >"$tmp/starting"
-: >"$STUB_HC_LOG"; : >"$cwlog"
-(export STUB_HC_STARTING="$tmp/starting" STUB_HC_NOSTART=1; "$repo/seats/agentboard-manager" grok) >/dev/null 2>&1
-wait_for "$cwlog" 'did not land' || true
-has "$cwlog" 'did not land' 'started:false is logged as not landed'
-is 'started:false is not resent' test "$(grep -Fc 'CALL <send>' "$STUB_HC_LOG")" -eq 1
+for kind in grok freehand; do
+  echo 2 >"$tmp/starting"
+  : >"$STUB_HC_LOG"; : >"$cwlog"
+  (export STUB_HC_STARTING="$tmp/starting"; "$repo/seats/agentboard-manager" "$kind") >/dev/null 2>&1
+  wait_for "$STUB_HC_LOG" '{"started":true}' || true
+  /usr/bin/sleep 0.2
+  is "$kind helper sent three times after two still-starting answers" test "$(grep -Fc 'CALL <send>' "$STUB_HC_LOG")" -eq 3
+  is "$kind landed prompt logs no failure" bash -c '! grep -q "did not land" "$1"' _ "$cwlog"
+  echo 99 >"$tmp/starting"
+  : >"$STUB_HC_LOG"; : >"$cwlog"
+  (export STUB_HC_STARTING="$tmp/starting"; "$repo/seats/agentboard-manager" "$kind") >/dev/null 2>&1
+  wait_for "$cwlog" 'did not land' || true
+  is "$kind helper gives up after ten sends" test "$(grep -Fc 'CALL <send>' "$STUB_HC_LOG")" -eq 10
+  has "$cwlog" 'entry prompt did not land in t4; type /agentboard-manager there' "$kind unlanded prompt is logged with what to do"
+  echo 0 >"$tmp/starting"
+  : >"$STUB_HC_LOG"; : >"$cwlog"
+  (export STUB_HC_STARTING="$tmp/starting" STUB_HC_NOSTART=1; "$repo/seats/agentboard-manager" "$kind") >/dev/null 2>&1
+  wait_for "$cwlog" 'did not land' || true
+  has "$cwlog" 'did not land' "$kind started:false is logged as not landed"
+  is "$kind started:false is not resent" test "$(grep -Fc 'CALL <send>' "$STUB_HC_LOG")" -eq 1
+done
 
 # herdr refuses
 : >"$HERDR_LOG"; : >"$STUB_HC_LOG"
@@ -146,6 +149,11 @@ if (export HERDR_ENV=1 HERDR_PANE_ID=pane-7 HERDR_TAB_ID=tab-3; "$repo/seats/age
 has "$tmp/err" 'herdr has no command-code agent kind' 'herdr refusal names command-code'
 is 'herdr refusal never calls herdr for command-code' test ! -s "$HERDR_LOG"
 is 'herdr refusal never calls hc for command-code' test ! -s "$STUB_HC_LOG"
+: >"$HERDR_LOG"; : >"$STUB_HC_LOG"
+if (export HERDR_ENV=1 HERDR_PANE_ID=pane-7 HERDR_TAB_ID=tab-3; "$repo/seats/agentboard-manager" freehand) >"$tmp/out" 2>"$tmp/err"; then bad 'freehand under herdr unexpectedly succeeded'; else ok; fi
+has "$tmp/err" 'herdr has no freehand agent kind' 'herdr refusal names freehand'
+is 'herdr refusal never calls herdr for freehand' test ! -s "$HERDR_LOG"
+is 'herdr refusal never calls hc for freehand' test ! -s "$STUB_HC_LOG"
 
 run_neither() {
   : >"$STUB_HC_LOG"
@@ -257,15 +265,15 @@ run_missing_herdr
 if "$repo/seats/agentboard-manager" >"$tmp/out" 2>"$tmp/no-kind"; then bad 'no kind unexpectedly succeeded'; else
   is 'no kind exits 1' test "$?" -eq 1
 fi
-has "$tmp/no-kind" 'usage: agentboard-manager {codex|grok|claude|agy|opencode|command-code}' 'no kind reports usage'
+has "$tmp/no-kind" 'usage: agentboard-manager {codex|grok|claude|agy|opencode|command-code|freehand}' 'no kind reports usage'
 is 'unknown kind exits 1' bash -c '"$1" invalid >/dev/null 2>&1; [[ $? -eq 1 ]]' _ "$repo/seats/agentboard-manager"
 if "$repo/seats/agentboard-manager" invalid >"$tmp/out" 2>"$tmp/usage"; then bad 'unknown kind unexpectedly succeeded'; else ok; fi
-has "$tmp/usage" 'usage: agentboard-manager {codex|grok|claude|agy|opencode|command-code}' 'unknown kind reports usage'
+has "$tmp/usage" 'usage: agentboard-manager {codex|grok|claude|agy|opencode|command-code|freehand}' 'unknown kind reports usage'
 
 for flag in -h --help; do
   : >"$STUB_HC_LOG"
   if "$repo/seats/agentboard-manager" "$flag" >"$tmp/help" 2>"$tmp/err"; then ok; else bad "$flag exits non-zero"; fi
-  has "$tmp/help" 'usage: agentboard-manager {codex|grok|claude|agy|opencode|command-code}' "$flag prints usage on stdout"
+  has "$tmp/help" 'usage: agentboard-manager {codex|grok|claude|agy|opencode|command-code|freehand}' "$flag prints usage on stdout"
   is "$flag starts nothing" test ! -s "$STUB_HC_LOG"
 done
 
@@ -276,7 +284,7 @@ run_kind_prompt() {
   exact "$CLIENT_LOG" "$expected" "$kind receives combined initial prompt"
   is "$kind does not run hc" bash -c '! grep -Fq "CALL <run>" "$1"' _ "$STUB_HC_LOG"
   is "$kind prints nothing" test ! -s "$tmp/out"
-  if [[ $kind == grok ]]; then
+  if [[ $kind == grok || $kind == freehand ]]; then
     wait_for "$STUB_HC_LOG" 'focus on T467' || true
     exact "$STUB_HC_LOG" 'CALL <wait> <t4> <--timeout> <30>' "$kind helper waits for terminal"
     exact "$STUB_HC_LOG" 'CALL <send> <--wait> <t4> </agentboard-manager focus on T467>' "$kind sends combined prompt"
@@ -292,6 +300,7 @@ run_kind_prompt codex 'EXEC codex <--no-daemon> <--model> <gpt-6-sol> <-c> <mode
 run_kind_prompt grok 'EXEC grok <--trust> <--always-approve>'
 run_kind_prompt agy 'EXEC agy <--dangerously-skip-permissions> <--model> <gemini-4-neon-medium> <-i> </agentboard-manager focus on T467>'
 run_kind_prompt command-code 'EXEC command-code <--skip-onboarding> <--trust> <--dangerously-skip-permissions> </agentboard-manager focus on T467>'
+run_kind_prompt freehand 'EXEC freehand <>'
 run_kind_prompt opencode 'EXEC opencode <--standalone> <--auto> <--prompt> <Use skill agentboard-manager. focus on T467>'
 
 run_herdr_kind_prompt() {
@@ -338,7 +347,7 @@ for args in '-h extra' '-- foo'; do
   if "$repo/seats/agentboard-manager" $args >"$tmp/out" 2>"$tmp/err"; then bad "$args unexpectedly succeeds"; else ok; fi
   has "$tmp/err" '[-- <prompt>]' "$args prints usage"
 done
-for kind in grok; do
+for kind in grok freehand; do
   : >"$STUB_HC_LOG"; : >"$CLIENT_LOG"
   if "$repo/seats/agentboard-manager" "$kind" -- $'a\nb' >"$tmp/out" 2>"$tmp/err"; then bad "$kind newline prompt unexpectedly succeeds"; else ok; fi
   has "$tmp/err" 'cannot contain newlines' "$kind newline prompt is rejected"

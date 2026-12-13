@@ -21,7 +21,7 @@ Do these steps yourself:
 When starting yourself from Freehand, open an interactive session with `env AGENTBOARD_ACTOR=manager freehand` and ask it to use `agentboard-manager`; keep the session interactive (do not use `-p`, which exits after one task). The Freehand client must have `~/.freehand/skills/agentboard-manager` and `agentboard-team` installed.
 
 When starting yourself from a herdr pane or an hc terminal at its shell prompt, use
-the installed `agentboard-manager codex|grok|claude|agy|opencode|command-code` helper. In herdr it
+the installed `agentboard-manager codex|grok|claude|agy|opencode|command-code|freehand` helper (`command-code` and `freehand` are `hc`-only). In herdr it
 renames the tab to `manager` and starts the manager after the pane is ready; in hc it
 replaces the shell in the current terminal, so your address is `$HC_TERMINAL_ID`.
 Use the installed launcher and the launch behavior documented in the shared team manual.

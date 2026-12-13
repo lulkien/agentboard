@@ -204,7 +204,7 @@ workspace, and the manager keeps its own. Every worker gets a terminal of its ow
 named after the seat.
 
 To start the manager in the current hc terminal, run the installed
-`agentboard-manager codex|grok|claude|agy|opencode|command-code [-- <prompt>]` helper from its shell prompt. It
+`agentboard-manager codex|grok|claude|agy|opencode|command-code|freehand [-- <prompt>]` helper from its shell prompt. It
 replaces that shell with the selected manager, so the manager's address is
 `$HC_TERMINAL_ID`.
 
@@ -313,7 +313,7 @@ launch recipes above; use the agentboard installation procedure for client setup
 | Grok | five core; designer on demand; librarian interactive | herdr `env AGENTBOARD_ACTOR=<seat> herdr agent start <seat> --kind grok`; manager via `agentboard-manager grok` | global entry (`grok mcp add -s user`), header `Bearer ${AGENTBOARD_ACTOR}` | `--trust --always-approve` | `/agentboard-<seat>` |
 | agy | five core; designer on demand; librarian interactive | herdr `env AGENTBOARD_ACTOR=<seat> herdr agent start <seat> --kind agy`; hc `hc run --bg --name <seat> -- env AGENTBOARD_ACTOR=<seat> agy`; manager via `agentboard-manager agy`; first prompt in `-i`, no typing helper | global `agentboard mcp-stdio` entry (`agy mcp add agentboard <binary> mcp-stdio`), which reads `AGENTBOARD_ACTOR` from the launch environment | `--dangerously-skip-permissions` | `/agentboard-<seat>` |
 | Copilot | MCP-only client (no seat skills installed) | — | global `agentboard mcp-stdio` entry (`copilot mcp add agentboard -- <binary> mcp-stdio`), reads `AGENTBOARD_ACTOR` from the launch environment | — | none |
-| Freehand | interactive sessions; start `env AGENTBOARD_ACTOR=<seat> freehand`, then ask it to use `agentboard-<seat>`; manager: same with `agentboard-manager` | HTTP entry (`freehand mcp add agentboard --url ... --header 'Authorization=Bearer ${AGENTBOARD_ACTOR}'`); native skills in `~/.freehand/skills` | Freehand approval policy | `/agentboard-<seat>` |
+| Freehand | interactive sessions; manager via `agentboard-manager freehand` (hc only); workers: `env AGENTBOARD_ACTOR=<seat> freehand`, then ask it to use `agentboard-<seat>` | HTTP entry (`freehand mcp add agentboard --url ... --header 'Authorization=Bearer ${AGENTBOARD_ACTOR}'`); native skills in `~/.freehand/skills` | Freehand approval policy | `/agentboard-<seat>` |
 | OpenCode | five core; designer on demand; librarian interactive; `--standalone` required | See OpenCode recipe above; manager via `agentboard-manager opencode` | global `agentboard` entry | `--auto` | See launch recipe |
 | Internal subagent | any seat, one-shot | the host's Agent call, when neither `HERDR_ENV=1` nor any `HC_*` variable is set | CLI with `--actor <seat>` (see the subagent section) | the host's | the seat's entry skill, named in the prompt |
 

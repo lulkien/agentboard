@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-USAGE='usage: agentboard-manager {codex|grok|claude|agy|opencode|command-code} [-- <prompt>]'
+USAGE='usage: agentboard-manager {codex|grok|claude|agy|opencode|command-code|freehand} [-- <prompt>]'
 usage() {
   echo "$USAGE" >&2
   exit 1
@@ -16,7 +16,7 @@ Start the manager seat as the board actor "manager" (AGENTBOARD_ACTOR=manager; t
 client reads the global agentboard MCP entry that install.py registers). Inside herdr (HERDR_ENV=1)
 it renames this tab to "manager" and starts the client in this pane; inside hc
 (any HC_* variable, with HC_TERMINAL_ID) it starts the client in this terminal.
-Command Code is hc only.
+Command Code and Freehand are hc only.
 OpenCode runs standalone with automatic approval and the manager skill prompt.
 Pass an optional initial prompt as -- <prompt>; remaining words are joined with spaces.
 EOF
@@ -24,7 +24,7 @@ EOF
 fi
 KIND=$1
 case "$KIND" in
-  claude|codex|grok|agy|opencode|command-code) ;;
+  claude|codex|grok|agy|opencode|command-code|freehand) ;;
   *) usage ;;
 esac
 shift
@@ -39,7 +39,7 @@ if [[ $# -gt 0 ]]; then
   IFS=$local_ifs
   [[ $PROMPT == *[![:space:]]* ]] || usage
 fi
-if [[ $KIND == grok && $PROMPT == *$'\n'* ]]; then
+if [[ ( $KIND == grok || $KIND == freehand ) && $PROMPT == *$'\n'* ]]; then
   echo "agentboard-manager: prompt for $KIND cannot contain newlines" >&2
   exit 1
 fi
@@ -53,7 +53,7 @@ fi
 # variable means hc: start a new terminal. Else refuse. herdr wins when both are
 # present, as in the manual.
 if [[ ${HERDR_ENV:-} == 1 ]]; then
-  if [[ $KIND == command-code ]]; then
+  if [[ $KIND == command-code || $KIND == freehand ]]; then
     echo "agentboard-manager: herdr has no $KIND agent kind; run $KIND under hc" >&2
     exit 1
   fi
@@ -97,6 +97,9 @@ case "$KIND" in
   command-code)
     argv=(env AGENTBOARD_ACTOR=manager command-code --skip-onboarding --trust --dangerously-skip-permissions "$entry")
     ;;
+  freehand)
+    argv=(env AGENTBOARD_ACTOR=manager freehand)
+    ;;
   opencode)
     argv=(env 'OPENCODE_CONFIG_CONTENT={"model":"opencode/deepseek-v4.1-flash-free"}' AGENTBOARD_ACTOR=manager opencode --standalone --auto --prompt "$opencode_prompt")
     hargs=(--standalone --auto --prompt "$opencode_prompt")
@@ -130,10 +133,10 @@ if [[ $world == herdr ]]; then
     exit 1
   ' _ "$HERDR_PANE_ID" "$KIND" "$entry" "${hargs[@]}" >>"$log" 2>&1 </dev/null &
 else
-  # hc: the manager replaces this shell in this terminal. Grok cannot
+  # hc: the manager replaces this shell in this terminal. Grok and Freehand cannot
   # take the entry prompt in argv, so a detached helper types it here once the client
   # has settled, retrying while hc answers "still starting"; failures go to $log.
-  if [[ $KIND == grok ]]; then
+  if [[ $KIND == grok || $KIND == freehand ]]; then
     setsid bash -c '
       term=$1 entry=$2 sent=
       sleep 1

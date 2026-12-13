@@ -129,13 +129,13 @@ seat still runs from them. The repo's per-seat cards and profiles are gone.
 
 Install with `./install.py --agent freehand` (or include it in the default install). This registers the global HTTP MCP server and links all eight skills into `~/.freehand/skills`; verify with `freehand skills` and `freehand mcp tools agentboard`. Set `AGENTBOARD_ACTOR` in each Freehand process environment: the manager uses `manager`, workers use their canonical actor. The `freehand` command expands `${AGENTBOARD_ACTOR}` in the Authorization header at each call.
 
-Run a persistent interactive session, then ask Freehand to use `agentboard-manager` (or `/agentboard-manager` if offered by its skill picker). For a worker, launch `env AGENTBOARD_ACTOR=<canonical-seat> freehand`, then ask it to use `agentboard-<canonical-seat> T<id>`. Do not use `freehand -p` for manager or worker seats: it exits after one task. Freehand is run directly in its terminal, not through the herdr/hc launcher; choose the model/provider and permission policy appropriate to the account.
+Run a persistent interactive session, then ask Freehand to use `agentboard-manager` (or `/agentboard-manager` if offered by its skill picker). Inside `hc`, `agentboard-manager freehand [-- <prompt>]` starts Freehand with `AGENTBOARD_ACTOR=manager` and its configured default model and effort (`freehand` is `hc`-only, like `command-code`). For a worker or non-`hc` interactive use, launch `env AGENTBOARD_ACTOR=<canonical-seat> freehand` (or `manager` for the manager), then ask it to use `agentboard-<canonical-seat> T<id>`. Do not use `freehand -p` for manager or worker seats: it exits after one task.
 
 ## Start the manager in the current pane or terminal
 
 From a herdr pane or an hc terminal at its shell prompt, run:
 
-    agentboard-manager {codex|grok|claude|agy|opencode|command-code} [-- <prompt>]
+    agentboard-manager {codex|grok|claude|agy|opencode|command-code|freehand} [-- <prompt>]
 
 The optional prompt follows `--`; multiple arguments are joined with spaces and
 passed as one argument after the manager skill invocation. `agentboard-manager -h`
@@ -162,7 +162,7 @@ manager (`exec`), in the current directory, as the actor `manager`; it opens
 no new terminal and prints nothing. It requires `HC_TERMINAL_ID` (set inside every
 hc terminal), `hc`, `jq` and `setsid`; it needs no window and never calls
 `herdr-app`. hc names a terminal only at `hc run --name`, so the manager keeps this
-terminal's address (`$HC_TERMINAL_ID`) and no name. Grok cannot take
+terminal's address (`$HC_TERMINAL_ID`) and no name. Grok and Freehand cannot take
 their entry prompt in argv, so a detached helper waits for this terminal and sends
 `/agentboard-manager`, retrying up to ten times while hc answers `still starting`.
 An optional prompt is joined to the skill invocation and sent as one argument.
