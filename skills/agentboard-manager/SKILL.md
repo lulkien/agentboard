@@ -119,9 +119,10 @@ seat is a named terminal and `hc send` waits for the program to pause.
    are the only wake. The board stores state and blocks on it;
    it never schedules, dispatches or wakes anyone. A seat does its row, reports it
    and stops rather than polling, so every wake after that is yours to give: when a
-   seat reports, prompt the seat that holds the next row by name: herdr
-   `herdr agent prompt <holder> '/agentboard-<seat> T<id>'`; hc
-   `hc send <holder> '/agentboard-<seat> T<id>'`. Read the row first and prompt
+   seat reports, prompt the seat that holds the next row by name using the
+   client-specific wake prompt syntax in `agentboard-team/SKILL.md` (`/` for
+   Claude/Grok/Command Code/agy, `$` for Codex, `Use skill ...` for OpenCode):
+   herdr `herdr agent prompt <holder> ...`; hc `hc send <holder> ...`. Read the row first and prompt
    the holder it names; an implementation row reaches `coder` only after the
    counter-analyst passes the analyst report, and a design row goes to `designer`.
 
@@ -131,7 +132,7 @@ seat is a named terminal and `hc send` waits for the program to pause.
    and conversation, never a reused seat session. Kill the worker when its row
    closes.
 
-   For one-shot internal subagents, follow the central section in
+   For one-shot internal subagents, follow the "Internal subagent seats (outside herdr and hc)" section in
    `agentboard-team/SKILL.md`; on completion, read the row and feed, then spawn the
    next assigned seat or finish once the row is terminal. That section also holds
    the per-seat model, fresh-per-wake, failure-note/retry and stall rules; apply
@@ -161,8 +162,8 @@ seat is a named terminal and `hc send` waits for the program to pause.
      `wait ID --status reviewing,done,blocked --assignee --timeout 300` so every
      reassignment ends the wait; the first line then carries `; handoff T… to
      counter-analyst`, `; handoff T… to analyst` or `; handoff T… to coder`.
-     Prompt the seat the handoff names (`/agentboard-counter-analyst T<id>` or
-     `/agentboard-analyst T<id>`), arm the wait again, and proceed as today on
+     Prompt the seat the handoff names (using the client-specific wake prompt
+     syntax in `agentboard-team/SKILL.md`), arm the wait again, and proceed as today on
      `to coder`. The debate is row comments; the analyst report holds only the
      passed plan. A split plan ends `todo` with `manager`, as before.
    - The counter-analyst reviews at most 5 times per analyst turn. When the wait

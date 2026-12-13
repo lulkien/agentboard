@@ -48,7 +48,7 @@ Each seat has a one-page entry skill of its own: `agentboard-manager`, `agentboa
 
 | Seat | Writes as | Entry skill | Job |
 | --- | --- | --- | --- |
-| manager | the name its client was started with (`manager` here) | `agentboard-manager` | file rows, read the board, hand rows out, quota, decide with the human |
+| manager | `manager` | `agentboard-manager` | file rows, read the board, hand rows out, quota, decide with the human |
 | analyst | `analyst` | `agentboard-analyst` | read and plan; settle the plan with the counter-analyst, then hand the row to the coder |
 | counter-analyst | `counter-analyst` | `agentboard-counter-analyst` | research the row independently, argue against the plan, pass it or send it back |
 | coder | `coder` | `agentboard-coder` | implement one row, verify it, hand it to review |
@@ -458,7 +458,7 @@ agentboard --db DIR --actor reviewer feed --task ID --after 0 --full
 | `board_agent_delete` | remove a roster entry with no open work |
 
 CLI parity: `add`, `ls`, `get`, `epic`, `update`, `claim`, `comment`, `feed`, `wait`,
-`brief [--project ID]`, `agents`, `path`, `reset --yes`,
+`brief [--project ID]`, `agents`, `project`, `path`, `reset --yes`,
 `grow --map-size-mb MB`, `daemon`, `mcp-stdio`. `ls` and `brief`
 scope to the selected project: explicit ID, then `AGENTBOARD_PROJECT`, then a registered
 project path matching the current directory; otherwise they show the whole board.
@@ -470,7 +470,7 @@ project on every `task_add`. The argument is required for HTTP seats because
 they carry no `?project=` URL parameter. `task_add` refuses without a resolved
 project, and `clear_project` refuses; move tasks to another project before
 deleting their current project.
-Exit codes: `0` ok, `1` refused,
+Exit codes: `0` ok, `1` refused, `2` usage,
 `3` no ready tasks or a wait timeout.
 
 Use `task_epic` (CLI `epic ID`) to read an umbrella's direct children as status
@@ -489,6 +489,16 @@ attachment. This never happens automatically.
 ## Rules for every agent
 
 - The board is the only status channel. No `NOTES.md`, no `STATUS.md`.
+- Worker output style (`analyst`, `counter-analyst`, `coder`, `reviewer`, `designer`):
+  you work for the board, not a person, and the human almost never reads your
+  session. In worker chat and routine handoff comments, do not think aloud or
+  narrate: answer first, then reason, then next step, using short sentences with
+  no greeting, hedging, recap, or closing line. Stay on the problem and the row;
+  say what was done and what proved it, keeping code, commands, paths, errors, and
+  numbers exact. Put long implementation or proof detail in a seat report where
+  one exists (required draft, objection, and design-spec comments are exempt).
+  `librarian` is exempt (talks to the human); `manager` follows this rule when
+  reporting to a seat, not to the human.
 - The task row is the prompt: `task_get` returns `description` and `goal` verbatim.
   Do not stage prompt text in files.
 - Write through the MCP tools, not by shelling out to `agentboard`.
@@ -542,7 +552,7 @@ passes its split plan it returns `todo`/`manager` with that plan in the analyst
 report, and the manager files the children under that row, which stays the umbrella.
 `workflow.md` (The counter-analyst) has the pass rule.
 
-When a holder is gone for good — out of quota, its seat replaced by another name —
+When a holder is gone for good — out of quota, or its seat session is replaced —
 send the row back instead of handing it over:
 
 ```bash
@@ -554,16 +564,10 @@ One call, one event: the row is `todo` with nobody on it, ready for `claim` agai
 The holder itself releases without `--force`; every other name needs the force and
 the reason, so nobody strips a live holder's row by accident.
 
-When the row must change hands rather than go back to the queue, reassign it:
-
-```bash
-agentboard get 12                       # revision 3, held by coder
-agentboard update 12 --if-revision 3 --assignee coder-2 --force --reason quota
-```
-
-The displaced holder's field writes refuse and its comments still land. Stop or
-isolate the old process before the replacement edits the same working tree, and
-tell the replacement which artifact to resume from.
+When a holder session is exhausted or stuck and must be replaced, stop the old
+process first, then start a fresh `AGENTBOARD_ACTOR=coder` session (with a
+distinct `hc`/`herdr` session name) to resume the row, and tell the replacement
+which artifact to resume from.
 
 A seat that must stop before its handoff comments a resume note first: state, the
 task branch and its commit, what is verified, next step, any uncommitted paths, and

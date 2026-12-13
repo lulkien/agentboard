@@ -27,9 +27,9 @@ verification requirements.
    - First visit or reopen: `task_get(id, fields=["title","description","goal","analyst_report","revision","status","assignee","parent","project"], full=true)`;
      add `reviewer_report` on reopen.
    - Check that the status is `implementing` and that the row is held for this
-     coder actor, including an authorized replacement such as `coder-2`. If the
-     status or holder differs, stop and report the mismatch to the manager
-     without writing another holder's row.
+     coder actor (a replacement coder session still runs with
+     `AGENTBOARD_ACTOR=coder`). If the status or holder differs, stop and report
+     the mismatch to the manager without writing another holder's row.
    - Check that `analyst_report` is non-empty and that its latest
      `## Analyst plan <n>` section has a matching `Turn: analyst <n>` line with
      a positive `n`. If the report is missing, empty, or has no usable latest
@@ -80,10 +80,7 @@ verification requirements.
    carries recipient `reviewer`; no process is
    woken, so the manager prompts the reviewer. The reviewer judges the single
    commit on your branch, not the working tree.
-   Do not close your own row when a reviewer is named. A reviewer that reopens a row
-   assigns it to the SEAT name (`coder`); when your MCP server runs as another actor,
-   that handoff refuses with `task is held by coder` - pass `force` and a
-   `reason` naming the seat mapping instead of asking the reviewer to reassign.
+   Do not close your own row when a reviewer is named.
 
    For one-shot subagent mode, follow `agentboard-team/SKILL.md`; comment exact
    proof and move to `reviewing`/`reviewer` (or `done` if no reviewer is named),
