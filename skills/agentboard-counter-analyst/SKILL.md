@@ -17,7 +17,8 @@ Startup gate: call `board_brief`. If that tool is unavailable or errors,
 connection and end this turn.
 
 Follow the shared process and counter-analyst role in
-`agentboard-team` skill (Freehand reads it from `~/.freehand/skills/agentboard-team/`; other clients use `~/.agents/skills/agentboard-team/`).
+`agentboard-team` skill (Freehand reads it from `~/.freehand/skills/agentboard-team/`; other clients use `~/.agents/skills/agentboard-team/`). When `HC_TERMINAL_ID` is set, also read
+`agentboard-team/references/hc-mechanics.md`.
 
 1. Find your row: `board_feed` unfiltered for the newest assignment to
    `counter-analyst`, or `task_list(assignee="counter-analyst")`. Proceed when the
@@ -48,21 +49,49 @@ Follow the shared process and counter-analyst role in
    `n` is the analyst turn in the analyst's draft; `r` counts your reviews in this
    turn, from `1`.
 5. Move the row with `task_update(id, if_revision, assignee="analyst")`; the status
-   stays `planning`. Do this for objections and for a pass alike: the analyst writes
-   the agreed plan into its report and makes the terminal move, never you. After the
-   update, in hc with `[[ -n ${HC_TERMINAL_ID:-} ]]`, send
-   `hc send analyst-t<id> "T<id> rev <N>"`. If it fails, comment
-   `hc send analyst-t<id> failed (exit <code>)` and notify manager. At cap or on a
-   blocker, notify manager through its parent terminal ID. Outside hc, the manager wakes
-   the analyst.
+   stays `planning`. Do this for objections and pass alike: the analyst writes the
+   agreed plan and makes the terminal move. After success in hc, send the analyst:
+
+   ```bash
+   if [[ -n ${HC_TERMINAL_ID:-} ]]; then
+     hc send analyst-t<id> "T<id> rev <N>"
+   fi
+   ```
+
+   If the peer send fails, comment `hc send analyst-t<id> failed (exit <code>)`
+   and notify manager. For cap or any `blocked` update, resolve and notify the parent:
+
+   ```bash
+   if [[ -n ${HC_TERMINAL_ID:-} ]]; then
+     MANAGER_ID=$(hc get "$HC_TERMINAL_ID" --json | jq -r '.parent // empty')
+     if [[ -z "$MANAGER_ID" || "$MANAGER_ID" == "null" ]]; then
+       # Comment `manager terminal unknown` on the task and stop.
+       :
+     else
+       hc send "$MANAGER_ID" "T<id> rev <N> <cap|blocked>"
+     fi
+   fi
+   ```
+
+   Outside hc, the manager wakes the assigned seat.
 6. The cap is 5 reviews per analyst turn. When review `r=5` still holds a Blocking
    objection, do not hand back: comment `counter-analyst <n>.5: objections`, add one
    comment line `cap: <the disagreement in one sentence>`, and `task_update(id,
    if_revision, status="blocked")` with the assignee left as `counter-analyst`. The
    manager asks the human.
 7. A question only the human can answer is a comment plus `blocked`, as for any seat.
-8. Return your findings and end the turn. The manager handles any next assignment;
-   do not poll or wait on the feed.
+8. Before stopping, check that hc peer-send followed the analyst handoff update, or that a guarded parent send followed any blocked update, cap or peer-send failure. Outside hc no send is needed. Return your findings; do not poll or wait.
+
+## Counter-analyst wake map
+
+Use the new revision from `task_update`, not the revision read before the decision.
+The manager terminal is the non-empty `.parent` from this hc terminal's JSON record.
+
+| Resulting row change | Send to |
+| --- | --- |
+| `planning` / `analyst` after pass or objections | `analyst-t<id>` with `T<id> rev <N>` |
+| `blocked` at review cap or on an unanswerable question | `$MANAGER_ID` with `T<id> rev <N> blocked` |
+| Analyst prompt delivery fails | `$MANAGER_ID` with `T<id> rev <N> peer-send-failed` |
 
 In one-shot subagent mode, follow `agentboard-team/SKILL.md`; each wake does one
 review and returns.

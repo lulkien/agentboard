@@ -5,7 +5,7 @@ version: 1.0.0
 ---
 This process uses `AGENTBOARD_ACTOR=designer`.
 
-Read `agentboard-team/SKILL.md`, `workflow.md` and `roles.md` (Freehand skill files are under `~/.freehand/skills/agentboard-team/`; other clients use `~/.agents/skills/agentboard-team/`).
+Read `agentboard-team/SKILL.md`, `workflow.md` and `roles.md` (Freehand skill files are under `~/.freehand/skills/agentboard-team/`; other clients use `~/.agents/skills/agentboard-team/`). When `HC_TERMINAL_ID` is set, also read `agentboard-team/references/hc-mechanics.md`.
 Follow the Designer contract in `roles.md`.
 
 Startup gate: call `board_brief`. If it fails, report to the manager and stop.
@@ -19,13 +19,46 @@ coder row's description. The coder can read the comment with
 `board_feed(task=<design-row>, kind="commented", full=true)`.
 A dependent row that needs a parent row merged or closed is a sibling with no `parent`, not a child; name the parent row in its description.
 
-Hand the row to `reviewer` in `reviewing` when it names a reviewer; in hc, send
-`T<id> rev <N>` to `reviewer-t<id>` after the update. If no reviewer is named, mark
-it `done` with evidence and notify manager. Notify manager on blocked or reviewer-send
-failure, recording the failed target and exit code. Resolve the manager terminal from
-`.parent` in `hc get "$HC_TERMINAL_ID" --json`; if empty/null, comment
-`manager terminal unknown` and stop instead of sending to an empty address. Do not
-poll for more work.
+Hand the row to `reviewer` in `reviewing` when it names a reviewer. After the
+successful `task_update`, use its returned revision in hc:
+
+```bash
+if [[ -n ${HC_TERMINAL_ID:-} ]]; then
+  hc send reviewer-t<id> "T<id> rev <N>"
+fi
+```
+
+If no reviewer is named, mark it `done` with evidence. For `done`, `blocked`, or a
+failed reviewer send, record the failed target and exit code when relevant, then
+notify manager using the guarded parent lookup:
+
+```bash
+if [[ -n ${HC_TERMINAL_ID:-} ]]; then
+  MANAGER_ID=$(hc get "$HC_TERMINAL_ID" --json | jq -r '.parent // empty')
+  if [[ -z "$MANAGER_ID" || "$MANAGER_ID" == "null" ]]; then
+    # Comment `manager terminal unknown` and stop.
+    :
+  else
+    hc send "$MANAGER_ID" "T<id> rev <N> <done|blocked|reviewer-send-failed>"
+  fi
+fi
+```
+
+Before stopping, confirm the hc peer send followed its handoff update, or the guarded
+manager send followed `done`, `blocked`, or peer-send failure. Outside hc, no direct
+send is needed. Do not poll for more work.
+
+## Designer transition dispatch table
+
+Use only after the corresponding update succeeds, with its returned revision. The
+manager address is the guarded `.parent` value, never an empty shell argument.
+
+| Designer outcome | hc target and payload |
+| --- | --- |
+| `reviewing` assigned to `reviewer` | `reviewer-t<id>`; `T<id> rev <N>` |
+| `done` when no reviewer was named | `$MANAGER_ID`; `T<id> rev <N> done` |
+| Any `blocked` status | `$MANAGER_ID`; `T<id> rev <N> blocked` |
+| Reviewer delivery error | `$MANAGER_ID`; `T<id> rev <N> reviewer-send-failed` |
 
 ## Priority levels
 

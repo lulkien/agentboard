@@ -18,7 +18,7 @@ Startup gate: call `board_brief` before reading a row. A missing tool or failed
 call means `AGENTBOARD_ACTOR=analyst` was not set; report that to the manager and
 stop because no board is available.
 
-Use the shared workflow and analyst role from `agentboard-team` (Freehand: `~/.freehand/skills/agentboard-team/`; other clients: `~/.agents/skills/agentboard-team/`) as the canonical process instructions.
+Use the shared workflow and analyst role from `agentboard-team` (Freehand: `~/.freehand/skills/agentboard-team/`; other clients: `~/.agents/skills/agentboard-team/`) as the canonical process instructions. When `HC_TERMINAL_ID` is set, also read `agentboard-team/references/hc-mechanics.md`.
 
 1. Find your row: `board_feed` unfiltered for the newest assignment to
    `analyst`, or `task_list(assignee="analyst")`. On a first visit read
@@ -49,11 +49,18 @@ Use the shared workflow and analyst role from `agentboard-team` (Freehand: `~/.f
    board refuses a comment over 32768 characters, so keep each one under it and
    split a longer draft across consecutive comments.
    Then hand it over: `task_update(id, if_revision, assignee="counter-analyst",
-   new_actor=true)`. The status stays `planning`. Under
-   `[[ -n ${HC_TERMINAL_ID:-} ]]`, after the update succeeds, send
-   `hc send counter-analyst-t<id> "T<id> rev <N>"` with its returned revision. If
-   that fails, comment `hc send counter-analyst-t<id> failed (exit <code>)` and
-   notify the manager. Outside hc, the manager prompts the counter-analyst.
+   new_actor=true)`. The status stays `planning`. After that update succeeds, run
+   the direct peer wake with its returned revision:
+
+   ```bash
+   if [[ -n ${HC_TERMINAL_ID:-} ]]; then
+     hc send counter-analyst-t<id> "T<id> rev <N>"
+   fi
+   ```
+
+   If sending fails, comment `hc send counter-analyst-t<id> failed (exit <code>)`
+   and notify manager via the guarded `.parent` command below. Outside hc, the
+   manager prompts the counter-analyst.
 5. When the counter-analyst or manager wakes you again, read
    `board_feed(task=<id>, after=<cursor of your last write on the row>, full=true)`
    and `task_get(id, fields=["revision","status","assignee"])`; a return from
@@ -69,8 +76,16 @@ Use the shared workflow and analyst role from `agentboard-team` (Freehand: `~/.f
      status="implementing", assignee="coder")`, with one short comment naming the
      analyst turn. A split plan goes back to the manager: `status="todo",
      assignee="manager"`, with one short comment naming the split. That event
-     carries the next seat as recipient. In hc, try `hc send coder-t<id> "T<id> rev
-     <N>"` with its returned revision. Also notify the manager via the manager
+     carries the next seat as recipient. For the plan-pass transition, after the
+     coder update succeeds, run this direct wake with the returned revision:
+
+     ```bash
+     if [[ -n ${HC_TERMINAL_ID:-} ]]; then
+       hc send coder-t<id> "T<id> rev <N>"
+     fi
+     ```
+
+     Also notify the manager via the manager
      terminal ID resolved from `.parent` in `hc get "$HC_TERMINAL_ID" --json`; this
      covers the normal initial path where coder is not yet spawned. The manager
      starts the coder (and named reviewer). If coder is known to be started but send
@@ -86,7 +101,26 @@ Use the shared workflow and analyst role from `agentboard-team` (Freehand: `~/.f
      turn; at the cap with a blocking objection it sets the row `blocked` and the
      manager asks the human.
 
-   After a cap `blocked`, the manager returns the row to you with the human's decision
+   For every successful terminal update in hc, complete its wake before continuing.
+   On plan pass, after the coder update send `hc send coder-t<id> "T<id> rev <N>"`
+   using its returned revision, then notify the manager with that revision because
+   the manager starts an unspawned coder. For split return or any `blocked` update,
+   notify the manager instead of waking the coder. Resolve its address and guard it:
+
+   ```bash
+   if [[ -n ${HC_TERMINAL_ID:-} ]]; then
+     MANAGER_ID=$(hc get "$HC_TERMINAL_ID" --json | jq -r '.parent // empty')
+     if [[ -z "$MANAGER_ID" || "$MANAGER_ID" == "null" ]]; then
+       # Comment `manager terminal unknown` on the task and stop.
+       :
+     else
+       hc send "$MANAGER_ID" "T<id> rev <N> <plan-passed|split|blocked|peer-send-failed>"
+     fi
+   fi
+   ```
+
+   A failed peer send must be recorded as `hc send <peer>-t<id> failed (exit
+   <code>)` before notifying manager. After a cap `blocked`, the manager returns the row to you with the human's decision
    in a comment: rework (the counter-analyst gets 5 fresh reviews, counted from that
    decision) or accept a named draft as it stands. For an accept, write that draft
    into the report as under `pass` and make the terminal move; the coder is never
@@ -99,8 +133,23 @@ Use the shared workflow and analyst role from `agentboard-team` (Freehand: `~/.f
    In one-shot subagent mode, follow `agentboard-team/SKILL.md`; each wake does one
    of the steps above and returns.
 
-6. Finish after reporting this row. The manager assigns any later work; do not
-   wait on the feed or poll for another assignment.
+6. Before stopping, verify that each hc assignment/status update above was followed
+   by its peer wake or guarded manager notification; a blocked update always needs
+   the parent-manager wake. Outside hc, do not send. Finish after reporting this row;
+   the manager assigns any later work; do not wait on the feed or poll.
+
+## Analyst transition wake matrix
+
+Use the revision returned by each successful update. Manager routes mean the guarded
+`.parent` terminal lookup already documented above; the coder-pass route sends to both.
+
+| Analyst transition | hc destination and message |
+| --- | --- |
+| Keep `planning`, assign `counter-analyst` for draft or answers | `counter-analyst-t<id>` — `T<id> rev <N>` |
+| Set `implementing`, assign `coder` after plan pass | `coder-t<id>` — `T<id> rev <N>`; then `$MANAGER_ID` — `T<id> rev <N> plan-passed` |
+| Set `todo`, assign `manager` for split return | `$MANAGER_ID` — `T<id> rev <N> split` |
+| Set any row to `blocked` | `$MANAGER_ID` — `T<id> rev <N> blocked` |
+| Counter-analyst or coder send fails | `$MANAGER_ID` — `T<id> rev <N> peer-send-failed` |
 
 Never implement: no product edits, no builds, no commits, no board resets, and never
 hand a draft to the coder or the manager before the counter-analyst has passed it. If the

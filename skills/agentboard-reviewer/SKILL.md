@@ -20,7 +20,9 @@ Before reviewing, call `board_brief`. If it cannot be called successfully,
 manager and stop.
 
 Read the installed shared team manual, `workflow.md` and `roles.md` before
-acting. You read and judge; the row is your work product.
+acting. When `HC_TERMINAL_ID` is set, also read
+`agentboard-team/references/hc-mechanics.md`. You read and judge; the row is your
+work product.
 
 1. Find the row: `board_feed` unfiltered, or `task_list(status="reviewing")`.
 2. Read `task_get(id, fields=["title","description","goal","analyst_report","coder_report","revision","status","assignee","parent","project"], full=true)`
@@ -41,13 +43,40 @@ acting. You read and judge; the row is your work product.
    reviewer report and `task_update(id, if_revision, status="planning",
    assignee="analyst")`. Never name an `implement-4`; the next coder branch is
    `task-<id>-analyst-<n+1>-implement-1`, where `n` is the current analyst turn.
-   The update returns a new revision. In hc, send `T<id> rev <N>` with that revision
-   to `coder-t<id>` on reopen or `analyst-t<id>` at the cap. On `done` or `blocked`,
-   notify the manager via its parent terminal ID; the mechanics page gives the lookup
-   and empty-ID guard. If a peer send fails, comment
-   `hc send <peer>-t<id> failed (exit <code>)` and notify manager. If manager `.parent`
-   is empty/null, comment `manager terminal unknown` and stop rather than using an empty
-   target. Outside hc, the manager wakes the assigned seat.
+   The update returns a new revision. In hc, after it succeeds, run the matching
+   command with that revision:
+
+   ```bash
+   if [[ -n ${HC_TERMINAL_ID:-} ]]; then
+     if [[ "$STATUS" == "implementing" ]]; then
+       hc send coder-t<id> "T<id> rev <N>"
+     elif [[ "$STATUS" == "planning" ]]; then
+       hc send analyst-t<id> "T<id> rev <N>"
+     fi
+   fi
+   ```
+
+   Set `STATUS` to the transition just written (`implementing` for reopen,
+   `planning` at the implement cap); use the revision returned by that update. If a
+   peer send fails, record its target and exit code, then notify manager below.
+
+   On `done` or `blocked`, instead send the manager the returned revision and outcome:
+
+   ```bash
+   if [[ -n ${HC_TERMINAL_ID:-} ]]; then
+     MANAGER_ID=$(hc get "$HC_TERMINAL_ID" --json | jq -r '.parent // empty')
+     if [[ -z "$MANAGER_ID" || "$MANAGER_ID" == "null" ]]; then
+       # Comment `manager terminal unknown` and stop; never send to an empty target.
+       :
+     else
+       hc send "$MANAGER_ID" "T<id> rev <N> <done|blocked|peer-send-failed>"
+     fi
+   fi
+   ```
+
+   If a peer send fails, comment `hc send <peer>-t<id> failed (exit <code>)`, then
+   notify the manager with its parent address as above. Outside hc, the manager wakes
+   the assigned seat.
 
    Write the verdict in the handoff shape from `workflow.md` (Reports and
    evidence), in the reviewer report, with `Branch:` and `Commit:` naming the one
@@ -136,6 +165,19 @@ Others unrun are inconclusive. `done` needs evidence for every clause; reopen as
 Use `blocked` for an unfalsifiable/contradictory goal, forbidden-path fix, or
 inconclusive check the coder cannot fix.
 
+## Reviewer transition-to-wake table
+
+Use the returned revision from the update that changed status/assignee. For manager
+actions resolve `$MANAGER_ID` from `.parent` and apply the guarded lookup above.
+
+| Reviewer update | Address and exact payload |
+| --- | --- |
+| Reopen as `implementing` / `coder` | `coder-t<id>` — `T<id> rev <N>` |
+| Return at cap as `planning` / `analyst` | `analyst-t<id>` — `T<id> rev <N>` |
+| Close as `done` | `$MANAGER_ID` — `T<id> rev <N> done` |
+| Set any row to `blocked` | `$MANAGER_ID` — `T<id> rev <N> blocked` |
+| Peer wake did not send | `$MANAGER_ID` — `T<id> rev <N> peer-send-failed` |
+
 ## Before done
 
 - [ ] Goal clauses and checks written before reading the coder report.
@@ -144,6 +186,7 @@ inconclusive check the coder cannot fix.
 - [ ] Every goal clause has `Verified:` read, rerun, or probed evidence as applicable.
 - [ ] Each new guard has mutation evidence and a behaviour-asserting test.
 - [ ] Required searches found no stale form; `Changed:` names what you read yourself.
+- [ ] In hc, the peer send follows a handoff update, or the parent send follows `done`, `blocked` or peer-send failure; outside hc, no send was needed.
 
 ## Must not
 
