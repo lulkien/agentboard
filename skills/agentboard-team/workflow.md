@@ -49,8 +49,12 @@ task-<id>-analyst-<analyst_turn>-implement-<implement_turn>
   `task-<id>-analyst-<analyst_turn>-implement-1` from the last implement branch.
   This cap is the team's contract, not a board refusal.
 - When the reviewer closes the row, the manager squash-merges the last branch into
-  the working branch as one commit and deletes every `task-<id>-*` branch. The
-  human pushes; no seat pushes.
+  the working branch as one commit, removes the row worktree (`git worktree remove
+  <path>`), then deletes every `task-<id>-*` branch. For a canceled row, merge
+  nothing; remove its worktree (use `--force` only if needed) and delete its task
+  branches. The human pushes; no seat pushes. For concurrent tasks, use one detached
+  worktree per task at the working branch and pass it to `hc run --cwd`; never share
+  a checkout between coder/reviewer tasks.
 
 ## Oversized rows
 
@@ -222,7 +226,10 @@ the wait in the background and, when it exits 3, re-arms along
 300 -> 600 -> 1200 -> 1800 seconds. Arms beyond 1800 stay at 1800; a new row
 or a match restarts the arm at 300. Every re-arm passes `--after CURSOR` (the
 `cursor` line of the last verdict) so a handoff between two waits is still seen. The verdict's
-first line is `matched:` or `timeout:` and it writes nothing. A seat never waits:
+first line is `matched:` or `timeout:` and it writes nothing. When the initial 300-second arm expires (exit 3), inspect the seat before
+lengthening its timer: use `hc get <seat> --json` to check `state` and `exit_code`,
+then read `hc read --lines 20 <seat>`. A finished or stalled seat needs recovery
+or a report, not an automatic 600-second arm. A seat never waits:
 it does its row, reports it and stops, and the manager prompts it with the next
 one. Do not build a feed loop in a seat; that design is retired.
 

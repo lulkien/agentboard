@@ -152,6 +152,9 @@ Codex, Claude and agy token pools.
 
 ```bash
 export REPO=/path/to/repo
+# For each concurrent task, isolate its branch in its own checkout:
+# git worktree add --detach "$WT" <working-branch>
+# launch that task with --cwd "$WT" (do not share the main checkout)
 herdr tab create --cwd "$REPO" --label analyst
 herdr pane list                                    # note the new tab's pane id
 
@@ -235,7 +238,10 @@ the launcher sections.
 
 One agent per terminal. Never start two agents in one terminal: it is one seat's
 workspace, and the manager keeps its own. Every worker gets a terminal of its own,
-named after the seat.
+named after the seat. Keep parent-exit notifications enabled (do not pass
+`--no-notify` or `--no-parent`) so worker crashes alert the manager. When coder
+and reviewer tasks run concurrently in this repository, create a detached worktree
+per task at the working branch and use it as that task terminal’s `--cwd`.
 
 To start the manager in the current hc terminal, run the installed
 `agentboard-manager codex|grok|claude|agy|opencode|command-code|freehand [-- <prompt>]` helper from its shell prompt. It
@@ -247,41 +253,46 @@ rule applies.
 
 ```bash
 export REPO=/path/to/repo
+# For each concurrent task, isolate its branch in its own checkout:
+# git worktree add --detach "$WT" <working-branch>
+# set WT to that task worktree; coder/reviewer launches below use --cwd "$WT"
 
 # Claude seats (interactive clients take the first prompt positionally)
 hc run --bg --name analyst-t<id> --cwd "$REPO" -- env AGENTBOARD_ACTOR=analyst claude \
   --model claude-opus-5-5 --effort medium --dangerously-skip-permissions '/agentboard-analyst T<id>'
 hc run --bg --name counter-analyst-t<id> --cwd "$REPO" -- env AGENTBOARD_ACTOR=counter-analyst claude \
   --model claude-opus-5-5 --effort medium --dangerously-skip-permissions '/agentboard-counter-analyst T<id>'
-hc run --bg --name coder-t<id> --cwd "$REPO" -- env AGENTBOARD_ACTOR=coder claude \
+hc run --bg --name coder-t<id> --cwd "$WT" -- env AGENTBOARD_ACTOR=coder claude \
   --model claude-sonnet-5-5 --effort low --dangerously-skip-permissions '/agentboard-coder T<id>'
-hc run --bg --name reviewer-t<id> --cwd "$REPO" -- env AGENTBOARD_ACTOR=reviewer claude \
+hc run --bg --name reviewer-t<id> --cwd "$WT" -- env AGENTBOARD_ACTOR=reviewer claude \
   --model claude-sonnet-5-5 --effort medium --dangerously-skip-permissions '/agentboard-reviewer T<id>'
 
+# For generic client recipes, set SEAT_CWD="$WT" for coder/reviewer and
+# SEAT_CWD="$REPO" for analyst/counter-analyst.
 # Grok has no inline interactive prompt; start it, wait for boot, then send.
-hc run --bg --name <seat>-t<id> --cwd "$REPO" -- env AGENTBOARD_ACTOR=<seat> grok --trust --always-approve
+hc run --bg --name <seat>-t<id> --cwd "$SEAT_CWD" -- env AGENTBOARD_ACTOR=<seat> grok --trust --always-approve
 
 # Codex seats; --no-daemon is mandatory for addressable child processes.
 hc run --bg --name analyst-t<id> --cwd "$REPO" -- env AGENTBOARD_ACTOR=analyst codex --no-daemon \
   --model gpt-6-sol -c model_reasoning_effort=medium --dangerously-bypass-approvals-and-sandbox '$agentboard-analyst T<id>'
 hc run --bg --name counter-analyst-t<id> --cwd "$REPO" -- env AGENTBOARD_ACTOR=counter-analyst codex --no-daemon \
   --model gpt-6-sol -c model_reasoning_effort=medium --dangerously-bypass-approvals-and-sandbox '$agentboard-counter-analyst T<id>'
-hc run --bg --name coder-t<id> --cwd "$REPO" -- env AGENTBOARD_ACTOR=coder codex --no-daemon \
+hc run --bg --name coder-t<id> --cwd "$WT" -- env AGENTBOARD_ACTOR=coder codex --no-daemon \
   --model gpt-6-luna -c model_reasoning_effort=low --dangerously-bypass-approvals-and-sandbox '$agentboard-coder T<id>'
-hc run --bg --name reviewer-t<id> --cwd "$REPO" -- env AGENTBOARD_ACTOR=reviewer codex --no-daemon \
+hc run --bg --name reviewer-t<id> --cwd "$WT" -- env AGENTBOARD_ACTOR=reviewer codex --no-daemon \
   --model gpt-6-luna -c model_reasoning_effort=medium --dangerously-bypass-approvals-and-sandbox '$agentboard-reviewer T<id>'
 
 # agy first prompt is supplied with -i at launch.
-hc run --bg --name <seat>-t<id> --cwd "$REPO" -- env AGENTBOARD_ACTOR=<seat> agy \
+hc run --bg --name <seat>-t<id> --cwd "$SEAT_CWD" -- env AGENTBOARD_ACTOR=<seat> agy \
   --dangerously-skip-permissions --model <seat-model> -i '/agentboard-<seat> T<id>'
 
 # OpenCode first prompt is supplied with --prompt at launch.
-hc run --bg --name <seat>-t<id> --cwd "$REPO" -- env AGENTBOARD_ACTOR=<seat> \
+hc run --bg --name <seat>-t<id> --cwd "$SEAT_CWD" -- env AGENTBOARD_ACTOR=<seat> \
   OPENCODE_CONFIG_CONTENT='{"model":"opencode/deepseek-v4.1-flash-free"}' \
   opencode --standalone --auto --prompt "Use skill agentboard-<seat>. Work row T<id>"
 
 # Command Code first prompt is positional.
-hc run --bg --name <seat>-t<id> --cwd "$REPO" -- env AGENTBOARD_ACTOR=<seat> command-code \
+hc run --bg --name <seat>-t<id> --cwd "$SEAT_CWD" -- env AGENTBOARD_ACTOR=<seat> command-code \
   --skip-onboarding --trust --dangerously-skip-permissions \
   "/agentboard-<seat> T<id>"
 
@@ -406,7 +417,10 @@ agentboard feed --after "$CURSOR" --recipient coder --wait 300
   For example, the later-phase watcher is:
   `hc run --bg --rm --name watch-27 --cwd "$REPO" -- sh -c 'mkdir -p /tmp/agentboard/scratch && agentboard wait 27 --status done,blocked,todo --timeout 300 > /tmp/agentboard/scratch/watch-27.out'`
   Read verdict and cursor from `/tmp/agentboard/scratch/watch-27.out`; `--rm`
-  removes the finished terminal. Kill only a live watcher being replaced.
+  removes the finished terminal. Kill only a live watcher being replaced. On the
+  first 300-second timeout, inspect its assigned worker using `hc get <seat> --json`
+  (`state` and `exit_code`) and `hc read --lines 20 <seat>` before extending to 600s;
+  recover or report a finished or stalled worker rather than extending blindly.
 - A wait wakes the manager, not a seat. Herdr still needs `herdr agent prompt`;
   hc peer handoffs use `hc send` directly after task updates, and manager prompts
   only when an act-point requires its action.

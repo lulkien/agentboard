@@ -51,10 +51,12 @@ verification requirements.
    Never open `implement-4`. The cap sends the row back to the analyst; if a fourth
    attempt reaches you, comment that the cap is reached and stop for the manager.
 
-   Before `git switch`, verify `git branch --show-current` prints `master` and
-   `git status --short` is empty for the working checkout. If another row still
-   owns that tree, stop for the manager to supply a clean `master` checkout;
-   never stash, reset, clean or carry its edits into this row.
+   Before `git switch`, verify `git status --short` is empty. In a shared main
+   checkout, `git branch --show-current` must print the named working branch
+   (`master` here). In an isolated task worktree, verify `HEAD` is at `<base>`
+   (the working branch on the first attempt, or the previous implement branch on
+   reopen) and the tree is clean. Never use another task’s branch or dirty tree;
+   ask the manager for a clean checkout/worktree. Never stash, reset or clean.
 
    A follow-up needed after this row merges is a sibling row with no `parent`; ask the manager to file it and never file it yourself or branch it from this row's unmerged task branch.
 

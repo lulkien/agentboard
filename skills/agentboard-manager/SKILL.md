@@ -77,7 +77,7 @@ seat is a named terminal and `hc send` waits for the program to pause.
    - herdr: one tab per seat and never split panes; pass those flags after `--` on
      `herdr agent start`.
    - hc: one named terminal per seat and never two agents in one terminal; pass
-     them after `--` on `hc run`. Seats start hidden. Never put `--label` on
+     them after `--` on `hc run`. Keep parent-exit notifications enabled for worker seats: do not pass `--no-notify` or `--no-parent`, so a crashed worker alerts the manager. For concurrent coder/reviewer tasks in this repository, create a detached worktree per task at the named working branch and pass that worktree as `--cwd` to `hc run`; keep each task branch in its own worktree. Seats start hidden. Never put `--label` on
      `hc run`; labels are an opt-in, only when the human asks to watch that seat:
      `hc label <address> herdr.space=<space-id> herdr.tab=<tab-id>` (only when the human asks).
      Read the terminal's `labels` via `hc get <address> --json` to obtain both ids.
@@ -186,7 +186,7 @@ seat is a named terminal and `hc send` waits for the program to pause.
      add `--assignee` when the act-point is a handoff) in the background. Exit 3
      means nothing matched; re-arm along 300 -> 600 -> 1200 -> 1800 seconds,
      clamp further arms at 1800, and reset to 300 for a new row or after a
-     match. Every re-arm keeps `--after CURSOR` from the last verdict. Exit 0
+     match. When the first 300 s arm times out (exit 3), inspect `hc get <seat> --json` (`state`/`exit_code`) and `hc read --lines 20 <seat>` before extending it. Recover or report a finished/stuck seat. Every re-arm keeps `--after CURSOR` from the last verdict. Exit 0
      means the row reached an act-point. The CLI accepts 1 to 1800 seconds: it
      refuses `--timeout` above 1800 and refuses zero, so zero is no escape
      hatch.
@@ -208,10 +208,9 @@ seat is a named terminal and `hc send` waits for the program to pause.
      `git commit -m "<row title> (T<id>)"`.
    - The working tree must be clean before the squash; if it is not, stop and ask
      the human.
-   - List the task branches with `git branch --list 'task-<id>-*'` and delete every
-     one with `git branch -D <branch>`.
+   - If the row used a task worktree, remove it with `git worktree remove <path>` after the squash-merge and before deleting its branches. List task branches with `git branch --list 'task-<id>-*'` and delete each with `git branch -D <branch>`.
    - One commit per closed row; the human pushes it.
-   - A canceled row merges nothing: delete its branches.
+   - A canceled row merges nothing: remove its task worktree (`git worktree remove [--force] <path>`) and delete its branches.
    - If the squash conflicts, stop and ask the human. Never resolve product code.
 6. A big goal is an umbrella row: file it assigned to yourself, file its children
    with `parent`, read its progress with MCP `task_epic` (CLI `epic ID`), and close

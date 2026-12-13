@@ -93,7 +93,9 @@ update (`task_comment` never bumps it).
 1. Before reading the coder report, derive the goal checks and allowed/forbidden
    paths from the row. Stop on a blocker here.
 2. Check identity: the named branch contains one commit and `git status --short` is
-   clean. Any failure blocks review.
+   clean. Any failure blocks review. If using the task worktree via `hc --cwd`, run
+   read-only git checks and goal checks there; do not modify the main checkout or
+   another task worktree.
 3. Check `rtk git show --stat <SHA>`; paths must be allowed. Unexplained paths or
    scratch artifacts block review.
 4. Read the diff; match `Changed` and `Evidence` claims to hunks or reruns. Flag
