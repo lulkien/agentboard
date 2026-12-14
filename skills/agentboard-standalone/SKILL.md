@@ -12,10 +12,18 @@ names unchanged: run as `AGENTBOARD_ACTOR=manager`; use CLI `--actor analyst`,
 transition. Do not create new actor names or pretend a subagent is a persistent
 seat. The board is storage, not a scheduler.
 
+Standalone is strictly one main agent plus the host's built-in internal
+subagent tool (`counter-analyst` and `reviewer` only). Never invoke `hc`
+(`hc run`, `hc send`, `hc wait`) or launch any external agent CLI (`claude`,
+`codex`, `agy`, `grok`, `opencode`, `command-code`, `freehand`) via any
+command, even when `HC_*` environment variables are set or `hc` is installed.
+
 ## Startup
 
 1. Call `board_brief`; stop if it fails. Read `agentboard-team/SKILL.md`,
-   `workflow.md`, and `roles.md`.
+   `workflow.md`, and `roles.md` for board mechanics, internal subagent CLI
+   writes, and report formats; standalone overrides `agentboard-team/SKILL.md`'s
+   seat-system rule and never switches to `hc` terminals when `HC_*` is set.
 2. Resolve the project with `agentboard project ls` and select the human's active
    project explicitly. Resolve the board directory with `agentboard path`; use
    that exact directory as `--db <dir>` for every CLI operation and subagent.
@@ -31,9 +39,11 @@ seat. The board is storage, not a scheduler.
    `agentboard --db <dir> --actor analyst comment <id> --body-file -`, then hand
    it to `counter-analyst` with `agentboard --db <dir> --actor analyst update
    <id> --if-revision <revision> --assignee counter-analyst --new-actor`.
-3. Spawn a fresh internal counter-analyst subagent following
+3. Spawn a fresh internal counter-analyst subagent using only the host's
+   built-in subagent tool (never `hc` or any shell command), following
    `agentboard-counter-analyst/SKILL.md`. Include task id, resolved `--db <dir>`,
-   and ask it to use CLI writes with `--actor counter-analyst` (not MCP writes).
+   and require CLI writes with `--actor counter-analyst` (not MCP writes) and no
+   `hc` calls even if `HC_*` is set.
    Read its comments and revision. Answer each Blocking objection as analyst,
    hand back, and spawn a fresh challenger for each review. Allow at most five
    reviews per analyst turn; at the cap the counter-analyst blocks for human
@@ -48,9 +58,11 @@ seat. The board is storage, not a scheduler.
    (`T<id>: <summary>`), and record a coder report with branch, base, commit,
    changed paths, and actual proof output. Hand off to `reviewing`/`reviewer`
    using `--actor coder`.
-6. Spawn a fresh internal reviewer subagent following
+6. Spawn a fresh internal reviewer subagent using only the host's built-in
+   subagent tool (never `hc` or any shell command), following
    `agentboard-reviewer/SKILL.md`; include task id, branch, commit, and resolved
-   `--db <dir>`, and require CLI writes with `--actor reviewer`, not MCP writes.
+   `--db <dir>`, and require CLI writes with `--actor reviewer` (not MCP writes)
+   and no `hc` calls even if `HC_*` is set.
    For a reopen below implement turn 3, start the next branch from the previous
    implement branch with exactly one new commit. At turn 3, return to planning
    and analyst; never open implement-4.
