@@ -243,14 +243,14 @@ or requirement, cap reached, tool/environment failure, or any other blocker—mu
 record the reason on the row before stopping.
 
 1. `task_comment` the blocker; ask one narrow question when an answer is needed.
-2. Attempt `task_update(id, if_revision, status="blocked")`; if it is refused,
-   retain the comment and fetch the latest task revision with `task_get`.
-3. In hc, resolve the manager and choose the message according to the update result:
-   use the returned revision on success, or the refreshed revision on refusal. An
-   empty/null parent means comment `manager terminal unknown` and stop. Outside hc,
-   tell the manager.
+2. Attempt `task_update(id, if_revision, status="blocked")`. On refusal, retain the
+   comment and fetch the latest task revision with `task_get`.
+3. In hc, resolve the parent terminal before sending. If it is absent, comment
+   `manager terminal unknown` and stop. Otherwise send the manager the returned
+   revision with `blocked` on success, or the refreshed revision with
+   `blocked-update-refused` on refusal. Outside hc, tell the manager.
 
-   First resolve the parent terminal and stop if it is absent:
+   Resolve and guard the parent terminal before sending:
 
    ```bash
    MANAGER_ID=$(hc get "$HC_TERMINAL_ID" --json | jq -r '.parent // empty')
@@ -266,9 +266,11 @@ record the reason on the row before stopping.
    ```text
    result = task_update(id, if_revision, status="blocked")
    if result is success:
+       resolve and guard MANAGER_ID as above
        hc send "$MANAGER_ID" "T<id> rev <returned_revision> blocked"
    else:
        current_rev = task_get(id).revision
+       resolve and guard MANAGER_ID as above
        hc send "$MANAGER_ID" "T<id> rev <current_rev> blocked-update-refused"
    ```
 
