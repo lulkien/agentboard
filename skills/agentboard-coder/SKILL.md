@@ -50,15 +50,18 @@ verification requirements.
      branch on the previous implement branch.
    - New analyst plan after the cap: use the new analyst turn and `implement-1`,
      based on the last implement branch.
-   Never open `implement-4`. The cap sends the row back to the analyst; if a fourth
-   attempt reaches you, comment that the cap is reached and stop for the manager.
+   Never open `implement-4`. If a fourth attempt reaches you, use **When stuck or
+   blocked**: comment that the cap is reached, set `status="blocked"`, and wake the
+   manager before stopping.
 
    Before `git switch`, verify `git status --short` is empty. In a shared main
    checkout, `git branch --show-current` must print the named working branch
    (`master` here). In an isolated task worktree, verify `HEAD` is at `<base>`
    (the working branch on the first attempt, or the previous implement branch on
-   reopen) and the tree is clean. Never use another task’s branch or dirty tree;
-   ask the manager for a clean checkout/worktree. Never stash, reset or clean.
+   reopen) and the tree is clean. If the checkout is wrong or dirty, follow **When
+   stuck or blocked**: comment the reason, set `status="blocked"`, and wake the
+   manager before stopping. Never use another task’s branch or dirty tree. Never
+   stash, reset or clean.
 
    A follow-up needed after this row merges is a sibling row with no `parent`; ask the manager to file it and never file it yourself or branch it from this row's unmerged task branch.
 
@@ -112,9 +115,9 @@ verification requirements.
    fi
    ```
 
-5. A missing requirement is not a guess: comment one narrow question,
-   `task_update` the status to `blocked`, then stop and report; the manager brings
-   the answer back.
+5. A missing requirement is not a guess: comment one narrow question, then follow
+   **When stuck or blocked** to block the row and wake the manager; the manager
+   brings the answer back.
 6. If you must stop before handoff, use the resume-note fields in
    `agentboard-team/workflow.md`. Follow the step 1 read order, including
    `board_feed(task=<id>, after="0", full=true)` from the start of the history
@@ -154,6 +157,19 @@ When the row or its repository instructions require browser evidence, follow
 those instructions for the disposable environment, measurements, screenshots
 and cleanup. Use only scratch locations permitted by the row and report the
 requested URLs, measurements and artifact paths.
+
+## When stuck or blocked
+
+For any reason you cannot continue (wrong or dirty checkout, missing plan or
+requirement, implement cap, tool/environment failure, or another blocker), use
+`task_comment` to record why, then `task_update(id, if_revision, status="blocked")`
+with the current revision. In hc, resolve
+`MANAGER_ID=$(hc get "$HC_TERMINAL_ID" --json | jq -r '.parent // empty')`; if empty
+or `null`, comment `manager terminal unknown` and stop. After a successful update,
+send `hc send "$MANAGER_ID" "T<id> rev <N> blocked"` with its returned revision.
+If the update refuses, read the latest revision with `task_get`, then send
+`hc send "$MANAGER_ID" "T<id> rev <current_rev> blocked-update-refused"`; the row
+may remain held by the other actor. Outside hc, report the blocker to the manager.
 
 ## Priority levels
 

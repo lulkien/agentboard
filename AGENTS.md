@@ -49,7 +49,7 @@ and uses scratch boards; the daemon suites start their own loopback listeners.
 | `bash tests/agentboard-manager.sh` (stub hc; no live terminal) | `163/163 passed (manager launcher)` |
 | `bash tests/counter-loop.sh` (scratch board, real binary; the analyst/counter-analyst protocol) | `30/30 passed (counter loop)` |
 | `python3 scripts/sync-tool-count.py --check` | `MCP router: 12 tools; published counts match` |
-| `python3 tests/doc-names.py` | `doc-names: 17 pages, 161 CLI names, 213 MCP names passed` |
+| `python3 tests/doc-names.py` | `doc-names: 17 pages, 154 CLI names, 245 MCP names passed` |
 | `python3 scripts/doc-overlap.py` | four zero-count lines, exit 0 |
 | `bash scripts/gate.sh` | `GATES OK: 16 gates passed`; with `--full` `GATES OK: 17 gates passed` |
 | `bash scripts/gate.sh --prebuilt` | `GATES OK: 12 gates passed` (reviewer; venv on PATH) |

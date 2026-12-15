@@ -238,12 +238,39 @@ only assignment events carry `recipient`.
 
 ## Questions and blockers
 
-A missing requirement is not a guess:
+A worker unable to proceed for any reason—wrong checkout, dirty tree, missing plan
+or requirement, cap reached, tool/environment failure, or any other blocker—must
+record the reason on the row before stopping.
 
-1. `task_comment(id, body=<one narrow question>)`
-2. `task_update(id, if_revision, status="blocked")`
-3. report and stop; the manager brings the answer back as a comment from the owner
-   of the decision, and wakes you to continue.
+1. `task_comment` the blocker; ask one narrow question when an answer is needed.
+2. Attempt `task_update(id, if_revision, status="blocked")`; if it is refused,
+   retain the comment and fetch the latest task revision with `task_get`.
+3. In hc, resolve the manager and choose the message according to the update result:
+   use the returned revision on success, or the refreshed revision on refusal. An
+   empty/null parent means comment `manager terminal unknown` and stop. Outside hc,
+   tell the manager.
+
+   First resolve the parent terminal and stop if it is absent:
+
+   ```bash
+   MANAGER_ID=$(hc get "$HC_TERMINAL_ID" --json | jq -r '.parent // empty')
+   if [[ -z "$MANAGER_ID" || "$MANAGER_ID" == "null" ]]; then
+     # Comment `manager terminal unknown` on the task, then stop.
+     exit 1
+   fi
+   ```
+
+   The following is decision pseudocode, not a shell script. Choose the branch that
+   matches the actual `task_update` result:
+
+   ```text
+   result = task_update(id, if_revision, status="blocked")
+   if result is success:
+       hc send "$MANAGER_ID" "T<id> rev <returned_revision> blocked"
+   else:
+       current_rev = task_get(id).revision
+       hc send "$MANAGER_ID" "T<id> rev <current_rev> blocked-update-refused"
+   ```
 
 ## Reports and evidence
 

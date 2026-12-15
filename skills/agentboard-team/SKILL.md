@@ -424,8 +424,35 @@ attachment. This never happens automatically.
   writes (`switch`, `branch`, `commit`) plain. rtk changes output, not permissions:
   a seat's limits are the ones its role skill states; no sandbox applies under
   the actor launches above.
-- Never guess a missing requirement: comment one narrow question, set status
-  `blocked`, then stop and report; the manager brings the answer back.
+- A worker stuck for any reason—including a wrong checkout, dirty tree, missing plan
+  or requirement, a reached cap, tool/environment failure, or another blocker—must
+  comment the cause and try to set `status="blocked"`. Resolve the parent before
+  sending. Branch on the actual result of the status update; never claim a refused
+  update succeeded:
+
+  Resolve and guard the parent terminal before sending:
+
+  ```bash
+  MANAGER_ID=$(hc get "$HC_TERMINAL_ID" --json | jq -r '.parent // empty')
+  if [[ -z "$MANAGER_ID" || "$MANAGER_ID" == "null" ]]; then
+    # Comment `manager terminal unknown` on the task, then stop.
+    exit 1
+  fi
+  ```
+
+  The next block is decision pseudocode, not a shell script; follow the branch
+  matching the actual tool result:
+
+  ```text
+  result = task_update(id, if_revision, status="blocked")
+  if result is success:
+      hc send "$MANAGER_ID" "T<id> rev <returned_revision> blocked"
+  else:
+      current_rev = task_get(id).revision
+      hc send "$MANAGER_ID" "T<id> rev <current_rev> blocked-update-refused"
+  ```
+  Outside hc, report the blocker to the manager. Ask one narrow question for a
+  missing requirement.
 - `done` means verified. Put the real command output in the coder report, not in a
   comment.
 - Touch only your task. Do not run suites or installs the goal does not name.

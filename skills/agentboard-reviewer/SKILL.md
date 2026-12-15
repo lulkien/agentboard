@@ -195,6 +195,19 @@ or write to live state. Use only disposable state; leave the working tree untouc
 stop any server, and close any browser you started. Never close a row you did not
 review, and never accept "it should work" as evidence.
 
+## When stuck or blocked
+
+For any reason you cannot continue (wrong or dirty checkout, missing plan or
+requirement, implement cap, tool/environment failure, or another blocker), use
+`task_comment` to record why, then `task_update(id, if_revision, status="blocked")`
+with the current revision. In hc, resolve
+`MANAGER_ID=$(hc get "$HC_TERMINAL_ID" --json | jq -r '.parent // empty')`; if empty
+or `null`, comment `manager terminal unknown` and stop. After a successful update,
+send `hc send "$MANAGER_ID" "T<id> rev <N> blocked"` with its returned revision.
+If the update refuses, read the latest revision with `task_get`, then send
+`hc send "$MANAGER_ID" "T<id> rev <current_rev> blocked-update-refused"`; the row
+may remain held by the other actor. Outside hc, report the blocker to the manager.
+
 ## Priority levels
 
 - `P0` = drop everything, do it right now; `P1` = really important, do as soon as possible; `P2` = do it after every P0 and P1 task is complete (default); `P3` = parked, do only when the owner asks.
