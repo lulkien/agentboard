@@ -242,8 +242,8 @@ inst --skip-binary --force
 is "force replaces unit link" test "$(readlink "$home/.config/systemd/user/agentboard.service")" = "$unit"
 
 # --- skills CLI: each selected client maps to the planned agent target -------------
-declare -A skill_target=( [codex]=codex [claude]=claude-code [grok]=universal [agy]=antigravity [opencode]=opencode [command-code]=command-code )
-for agent in codex grok claude agy opencode command-code; do
+declare -A skill_target=( [codex]=codex [claude]=claude-code [grok]=universal [agy]=antigravity [opencode]=opencode [command-code]=command-code [copilot]=universal )
+for agent in codex grok claude agy opencode command-code copilot; do
   newhome
   : >"$tmp/skills.log"
   inst --agent "$agent" --skip-binary; code=$?
@@ -253,15 +253,14 @@ for agent in codex grok claude agy opencode command-code; do
   is "--agent $agent leaves launcher and unit alone" test ! -e "$home/.local/bin/agentboard-manager" -a ! -e "$home/.local/bin/agentboard-standalone" -a ! -e "$home/.config/systemd/user/agentboard.service"
 done
 
-# copilot is MCP-only: no skills CLI call, one shim entry, and a rerun replaces it
+# copilot: skills through the skills CLI (universal target, shared with grok), one shim entry, a rerun replaces it
 newhome
 : >"$tmp/skills.log"; : >"$tmp/mcp.log"
 STUB_MCP_LOG="$tmp/mcp.log" inst --agent copilot --skip-binary; code=$?
 is "--agent copilot install succeeds" test "$code" -eq 0
-is "--agent copilot runs no skills CLI" test ! -s "$tmp/skills.log"
+has "--agent copilot selects the universal skills target" "bunx skills@1.9.0 add $repo -g -a universal -s * -y | DO_NOT_TRACK=1" "$tmp/skills.log"
 has "--agent copilot removes then adds the binary entry" "copilot mcp add agentboard -- $home/.cargo/bin/agentboard mcp-stdio" "$tmp/mcp.log"
 is "--agent copilot leaves launcher and unit alone" test ! -e "$home/.local/bin/agentboard-manager" -a ! -e "$home/.local/bin/agentboard-standalone" -a ! -e "$home/.config/systemd/user/agentboard.service"
-
 # Freehand gets native skill links plus one header entry, and `add` replaces it
 newhome
 : >"$tmp/skills.log"; : >"$tmp/mcp.log"
@@ -298,6 +297,16 @@ newhome
 STUB_SKILLS_EXIT=1 inst --agent grok --skip-binary; code=$?
 is "failing skills CLI exits 1" test "$code" -eq 1
 has "failing skills CLI output is forwarded" "stub skills output" "$tmp/err"
+newhome
+: >"$tmp/skills.log"
+HOME="$home" PATH="$tmp/npxonly:/usr/bin:/bin" STUB_SKILLS_LOG="$tmp/skills.log" ./install.py --agent copilot --skip-binary >"$tmp/out" 2>"$tmp/err"; code=$?
+is "copilot skills use the npx fallback when bunx is missing" test "$code" -eq 0
+has "copilot npx fallback targets universal" "npx -y skills@1.9.0 add $repo -g -a universal -s * -y | DO_NOT_TRACK=1" "$tmp/skills.log"
+newhome
+: >"$STUB_CARGO_LOG"
+HOME="$home" PATH="$tmp/noskills" ./install.py --agent copilot >"$tmp/out" 2>"$tmp/err"; code=$?
+is "copilot without a skills runner refuses before cargo and writes" test "$code" -eq 1 -a ! -s "$STUB_CARGO_LOG" -a ! -e "$home/.local/bin/agentboard-manager"
+has "copilot without a skills runner explains requirement" "neither bunx nor npx found on PATH" "$tmp/err"
 
 # --- the binary: cargo install after preflight, before any registration -----------
 newhome

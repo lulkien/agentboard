@@ -96,7 +96,7 @@ model, and effort when spawning worker seats in `hc`:
 
 Each variable uses the pipe-delimited format `client|model|effort` with exact
 client (`claude`, `codex`, `agy`, `grok`, `opencode`, `command-code`,
-`freehand`), model, and effort IDs (for example `freehand|gpt-6-sol|medium`).
+`copilot`, `freehand`), model, and effort IDs (for example `freehand|gpt-6-sol|medium`).
 Trailing fields are optional and resolve per field:
 
 - `client|model|effort` uses the explicit `client`, `model`, and `effort`.
@@ -122,7 +122,7 @@ and reviewer tasks run concurrently in this repository, create a detached worktr
 per task at the working branch and use it as that task terminal’s `--cwd`.
 
 To start the manager in the current hc terminal, run the installed
-`agentboard-manager codex|grok|claude|agy|opencode|command-code|freehand [-- <prompt>]` helper from its shell prompt. It
+`agentboard-manager codex|grok|claude|agy|opencode|command-code|freehand|copilot [-- <prompt>]` helper from its shell prompt. It
 replaces that shell with the selected manager, so the manager's address is
 `$HC_TERMINAL_ID`.
 
@@ -174,6 +174,9 @@ hc run --bg --name <seat>-t<id> --cwd "$SEAT_CWD" -- env AGENTBOARD_ACTOR=<seat>
   --skip-onboarding --trust --dangerously-skip-permissions \
   "/agentboard-<seat> T<id>"
 
+# Copilot first prompt is supplied with -i at launch; COPILOT_ALLOW_ALL=true trusts the worktree.
+hc run --bg --name <seat>-t<id> --cwd "$SEAT_CWD" -- env AGENTBOARD_ACTOR=<seat> COPILOT_ALLOW_ALL=true copilot --yolo -i '/agentboard-<seat> T<id>'
+
 # Only Grok and Freehand need the boot handshake; use their per-task terminal name.
 hc wait <seat>-t<id>
 hc send --wait <seat>-t<id> '/agentboard-<seat> T<id>'   # '$agentboard-<seat> T<id>' for Codex
@@ -220,7 +223,7 @@ launch recipes above; use the agentboard installation procedure for client setup
 | Command Code | five core; designer on demand; librarian interactive; hc only | `agentboard-manager command-code`; hc `hc run --bg --name <seat>-t<id> -- env AGENTBOARD_ACTOR=<seat> command-code --skip-onboarding --trust --dangerously-skip-permissions <first-prompt>` | global `~/.commandcode/mcp.json` entry (`command-code mcp add-json -s user`), header `Bearer ${AGENTBOARD_ACTOR}` | `--dangerously-skip-permissions` | `/agentboard-<seat>` |
 | Grok | five core; designer on demand; librarian interactive | hc; manager via `agentboard-manager grok` | global entry (`grok mcp add -s user`), header `Bearer ${AGENTBOARD_ACTOR}` | `--trust --always-approve` | `/agentboard-<seat>` |
 | agy | five core; designer on demand; librarian interactive | hc `hc run --bg --name <seat>-t<id> -- env AGENTBOARD_ACTOR=<seat> agy -i <first-prompt>`; manager via `agentboard-manager agy`; first prompt in `-i`, no typing helper | global `agentboard mcp-stdio` entry (`agy mcp add agentboard <binary> mcp-stdio`), which reads `AGENTBOARD_ACTOR` from the launch environment | `--dangerously-skip-permissions` | `/agentboard-<seat>` |
-| Copilot | MCP-only client (no seat skills installed) | — | global `agentboard mcp-stdio` entry (`copilot mcp add agentboard -- <binary> mcp-stdio`), reads `AGENTBOARD_ACTOR` from the launch environment | — | none |
+| Copilot | five core; designer on demand; librarian interactive | hc `hc run --bg --name <seat>-t<id> -- env AGENTBOARD_ACTOR=<seat> COPILOT_ALLOW_ALL=true copilot --yolo -i <first-prompt>`; manager via `agentboard-manager copilot`; first prompt in `-i`, no typing helper | global `agentboard mcp-stdio` entry (`copilot mcp add agentboard -- <binary> mcp-stdio`), reads `AGENTBOARD_ACTOR` from the launch environment | `--yolo`; `COPILOT_ALLOW_ALL=true` also trusts the working directory, so it loads that directory's hooks, MCP servers and plugins | `/agentboard-<seat>` |
 | Freehand | interactive sessions; manager via `agentboard-manager freehand` (hc only); workers: `env AGENTBOARD_ACTOR=<seat> freehand`, then ask it to use `agentboard-<seat>` | HTTP entry (`freehand mcp add agentboard --url ... --header 'Authorization=Bearer ${AGENTBOARD_ACTOR}'`); native skills in `~/.freehand/skills` | Freehand approval policy | `/agentboard-<seat>` |
 | OpenCode | five core; designer on demand; librarian interactive; `--standalone` required | See OpenCode recipe above; manager via `agentboard-manager opencode` | global `agentboard` entry | `--auto` | See launch recipe |
 | Internal subagent | any seat, one-shot | the host's Agent call, when no `HC_*` variable is set | CLI with `--actor <seat>` (see the subagent section) | the host's | the seat's entry skill, named in the prompt |
@@ -231,7 +234,7 @@ overrides); designer and librarian follow the analyst row by default. Grok coder
 adds
 `--reasoning-effort low`. agy gives analyst, counter-analyst, designer and librarian
 `gemini-4-hydrogen-medium`, coder and reviewer `gemini-4-hydrogen-low`, and manager
-`gemini-4-hydrogen-medium`. Command Code coder pins `--effort off`.
+`gemini-4-hydrogen-medium`. Command Code coder pins `--effort off`. Copilot pins no model or effort (its default model; `copilot|model|effort` in `AGENTBOARD_<SEAT>` adds `--model` and `--reasoning-effort` only when set, and an inherited `COPILOT_MODEL` would pin one). Copilot emits OSC 7501, so hc reports its status like agy and Claude.
 agy needs a one-time onboarding (terms and data-use screen) done by a human, and its working directory must be listed in `trustedWorkspaces` in `~/.gemini/antigravity-cli/settings.json`; the installer never writes either. Install the shared skills with the agentboard skill installer, then launch seats using the recipes above.
 
 ## Register a seat's MCP server
@@ -247,7 +250,7 @@ agentboard server; its role skill's first step checks that the board tools answe
 If the CLI uses a custom `AGENTBOARD_DB`, configure the same absolute path for the
 optional systemd user unit, which the installer links but never enables or starts.
 
-The installer delegates global skill installation to the `skills` CLI for supported targets and links Freehand skills directly into `~/.freehand/skills`. Freehand should be run interactively; `-p` is one-shot. The manager
+The installer delegates global skill installation to the `skills` CLI for supported targets and links Freehand skills directly into `~/.freehand/skills`; Copilot's skills come through the `universal` target. Freehand should be run interactively; `-p` is one-shot. The manager
 launcher and optional service unit are part of the agentboard installation.
 
 ## Wake loop

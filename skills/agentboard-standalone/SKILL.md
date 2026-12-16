@@ -15,7 +15,7 @@ seat. The board is storage, not a scheduler.
 Standalone is strictly one main agent plus the host's built-in internal
 subagent tool (`counter-analyst` and `reviewer` only). Never invoke `hc`
 (`hc run`, `hc send`, `hc wait`) or launch any external agent CLI (`claude`,
-`codex`, `agy`, `grok`, `opencode`, `command-code`, `freehand`) via any
+`codex`, `agy`, `grok`, `opencode`, `command-code`, `freehand`, `copilot`) via any
 command, even when `HC_*` environment variables are set or `hc` is installed.
 
 ## Startup

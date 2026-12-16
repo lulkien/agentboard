@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-USAGE='usage: agentboard-manager {codex|grok|claude|agy|opencode|command-code|freehand} [-- <prompt>]'
+USAGE='usage: agentboard-manager {codex|grok|claude|agy|opencode|command-code|freehand|copilot} [-- <prompt>]'
 usage() {
   echo "$USAGE" >&2
   exit 1
@@ -15,6 +15,7 @@ $USAGE
 Start the manager seat as the board actor "manager" (AGENTBOARD_ACTOR=manager; the
 client reads the global agentboard MCP entry that install.py registers). Run it inside hc (any HC_* variable, with HC_TERMINAL_ID); it starts the client
 in this terminal.
+Copilot runs with --yolo and COPILOT_ALLOW_ALL=true (which also trusts the working directory) on its default model.
 OpenCode runs standalone with automatic approval and the manager skill prompt.
 Pass an optional initial prompt as -- <prompt>; remaining words are joined with spaces.
 EOF
@@ -22,7 +23,7 @@ EOF
 fi
 KIND=$1
 case "$KIND" in
-  claude|codex|grok|agy|opencode|command-code|freehand) ;;
+  claude|codex|grok|agy|opencode|command-code|freehand|copilot) ;;
   *) usage ;;
 esac
 shift
@@ -80,6 +81,10 @@ case "$KIND" in
     ;;
   freehand)
     argv=(env AGENTBOARD_ACTOR=manager freehand)
+    ;;
+  copilot)
+    # the first prompt travels in -i; COPILOT_ALLOW_ALL=true also trusts the cwd, which --yolo alone does not
+    argv=(env AGENTBOARD_ACTOR=manager COPILOT_ALLOW_ALL=true copilot --yolo -i "$entry")
     ;;
   opencode)
     argv=(env 'OPENCODE_CONFIG_CONTENT={"model":"opencode/deepseek-v4.1-flash-free"}' AGENTBOARD_ACTOR=manager opencode --standalone --auto --prompt "$opencode_prompt")

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Install agentboard for every supported client.
 
-Builds the agentboard binary, installs skills through the skills CLI or native Freehand links, and registers one global `agentboard` MCP entry per
+Builds the agentboard binary, installs skills through the skills CLI (Copilot uses the universal target) or native Freehand links, and registers one global `agentboard` MCP entry per
 selected client through that client's own `mcp add` command. The entry is the same
 for every seat: the seat's name comes from AGENTBOARD_ACTOR in the environment the
 seat is launched with. Role homes and per-seat cards from older installers are never
@@ -79,6 +79,8 @@ SKILLS_AGENTS = {
     "codex": "codex", "claude": "claude-code", "grok": "universal",
     "agy": "antigravity", "opencode": "opencode",
     "command-code": "command-code",
+    # Copilot CLI reads personal skills from ~/.agents/skills, the directory the universal target fills.
+    "copilot": "universal",
 }
 
 

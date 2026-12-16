@@ -4,7 +4,7 @@
 plus `references/hc-mechanics.md`). The seven canonical seat directories plus `agentboard-standalone/` are entry points: `agentboard-manager/`, `agentboard-analyst/`, `agentboard-counter-analyst/`, `agentboard-coder/`,
 `agentboard-reviewer/`, `agentboard-designer/`, `agentboard-librarian/`, and `agentboard-standalone/`. The standalone skill describes
 a single manager process coordinating internal counter-analyst and reviewer
-subagents; canonical seat skills preserve their startup checks and limits. Claude, Codex, Grok, agy, OpenCode, Command Code and Freehand load these
+subagents; canonical seat skills preserve their startup checks and limits. Claude, Codex, Grok, agy, OpenCode, Command Code, Copilot and Freehand load these
 skills directly.
 
 ## Install
@@ -32,12 +32,13 @@ against an isolated `HOME`; seats start as `env AGENTBOARD_ACTOR=<seat> <client>
 | Antigravity (`agy`) | `~/.gemini/config/skills` | `antigravity` | `/agentboard-<seat>` |
 | OpenCode | `~/.agents/skills` | `opencode` | See the team launch recipe |
 | Command Code | `~/.commandcode/skills` | `command-code` | `/agentboard-<seat>` |
+| Copilot | `~/.agents/skills` | `universal` | `/agentboard-<seat>` |
 | Freehand | `~/.freehand/skills` | linked directly by `install.py` | Ask Freehand to use `agentboard-<seat>` |
 
 Target mapping is: `codex` → `codex`, `claude` → `claude-code`, `grok` and
-`agy` → `antigravity`, `opencode` → `opencode`, and
+`copilot` → `universal`, `agy` → `antigravity`, `opencode` → `opencode`, and
 `command-code` → `command-code`; Freehand is linked directly because the skills CLI has no Freehand target.
-`--agent` selects supported skills-CLI targets; the default selects all six mapped clients (plus direct Freehand links when selected). The installer
+`--agent` selects supported skills-CLI targets; the default selects all seven mapped clients (plus direct Freehand links when selected). The installer
 sets `DO_NOT_TRACK=1` for the CLI. `--force` applies to launcher and unit links;
 the skills CLI handles skill destination conflicts.
 

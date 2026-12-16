@@ -35,13 +35,16 @@ if [[ ${1:-} == 1 ]]; then exit 0; fi
 /usr/bin/sleep "$@"
 SH
 # each client records how it was exec'd: argv, its role-home variable and its pid
-for client in claude codex grok agy opencode command-code freehand; do
+for client in claude codex grok agy opencode command-code freehand copilot; do
   cat >"$tmp/bin/$client" <<'SH'
 #!/usr/bin/env bash
 {
   printf 'EXEC %s' "${0##*/}"; printf ' <%s>' "$@"; printf '\n'
   printf 'HOMES AGENTBOARD_ACTOR=%s CODEX_HOME=%s CLAUDE_CONFIG_DIR=%s GROK_HOME=%s\n' \
     "${AGENTBOARD_ACTOR:-}" "${CODEX_HOME:-}" "${CLAUDE_CONFIG_DIR:-}" "${GROK_HOME:-}"
+  if [[ ${0##*/} == copilot ]]; then
+    printf 'ENV COPILOT_ALLOW_ALL=%s COPILOT_HOME=%s\n' "${COPILOT_ALLOW_ALL:-}" "${COPILOT_HOME:-}"
+  fi
   if [[ ${0##*/} == opencode ]]; then
     printf 'OPEN CONFIG=%s DIR=%s CONTENT=%s\n' "${OPENCODE_CONFIG:-}" "${OPENCODE_CONFIG_DIR:-}" "${OPENCODE_CONFIG_CONTENT:-}"
   fi
@@ -53,6 +56,7 @@ chmod +x "$tmp/bin/"*
 export PATH="$tmp/bin:$PATH" HC_TERMINAL_ID=t4 STUB_HC_LOG="$tmp/hc.log" CLIENT_LOG="$tmp/client.log" XDG_RUNTIME_DIR="$tmp"
 # inherited role homes must not reach the client: the launcher drops them
 export CODEX_HOME=/inherited/codex CLAUDE_CONFIG_DIR=/inherited/claude GROK_HOME=/inherited/grok
+export COPILOT_HOME=/inherited/copilot
 export OPENCODE_CONFIG=/inherited/opencode.json OPENCODE_CONFIG_DIR=/inherited/opencode OPENCODE_CONFIG_CONTENT='{"model":"inherited/model"}'
 no_hc() { local v; for v in $(compgen -e HC_); do unset "$v"; done; }
 export HOME="$tmp/home"
@@ -89,6 +93,9 @@ run_kind grok 'EXEC grok <--trust> <--always-approve>'
 run_kind agy 'EXEC agy <--dangerously-skip-permissions> <--model> <gemini-4-hydrogen-medium> <-i> </agentboard-manager>'
 run_kind command-code 'EXEC command-code <--skip-onboarding> <--trust> <--dangerously-skip-permissions> </agentboard-manager>'
 run_kind freehand 'EXEC freehand <>'
+run_kind copilot 'EXEC copilot <--yolo> <-i> </agentboard-manager>'
+exact "$CLIENT_LOG" 'ENV COPILOT_ALLOW_ALL=true COPILOT_HOME=/inherited/copilot' 'copilot gets cwd trust and keeps its own COPILOT_HOME'
+is 'copilot pins no model or effort' bash -c '! grep -E -- "--model|--reasoning-effort" "$1" | grep -q copilot' _ "$CLIENT_LOG"
 run_kind opencode 'EXEC opencode <--standalone> <--auto> <--prompt> <Use skill agentboard-manager. Read the board and manage the manager workflow.>'
 exact "$CLIENT_LOG" 'OPEN CONFIG= DIR= CONTENT={"model":"opencode/deepseek-v4.1-flash-free"}' 'opencode gets isolated manager config and model'
 # exec replaces the launcher: the client is the process the shell started
@@ -171,15 +178,15 @@ run_missing_hc
 if "$repo/seats/agentboard-manager" >"$tmp/out" 2>"$tmp/no-kind"; then bad 'no kind unexpectedly succeeded'; else
   is 'no kind exits 1' test "$?" -eq 1
 fi
-has "$tmp/no-kind" 'usage: agentboard-manager {codex|grok|claude|agy|opencode|command-code|freehand}' 'no kind reports usage'
+has "$tmp/no-kind" 'usage: agentboard-manager {codex|grok|claude|agy|opencode|command-code|freehand|copilot}' 'no kind reports usage'
 is 'unknown kind exits 1' bash -c '"$1" invalid >/dev/null 2>&1; [[ $? -eq 1 ]]' _ "$repo/seats/agentboard-manager"
 if "$repo/seats/agentboard-manager" invalid >"$tmp/out" 2>"$tmp/usage"; then bad 'unknown kind unexpectedly succeeded'; else ok; fi
-has "$tmp/usage" 'usage: agentboard-manager {codex|grok|claude|agy|opencode|command-code|freehand}' 'unknown kind reports usage'
+has "$tmp/usage" 'usage: agentboard-manager {codex|grok|claude|agy|opencode|command-code|freehand|copilot}' 'unknown kind reports usage'
 
 for flag in -h --help; do
   : >"$STUB_HC_LOG"
   if "$repo/seats/agentboard-manager" "$flag" >"$tmp/help" 2>"$tmp/err"; then ok; else bad "$flag exits non-zero"; fi
-  has "$tmp/help" 'usage: agentboard-manager {codex|grok|claude|agy|opencode|command-code|freehand}' "$flag prints usage on stdout"
+  has "$tmp/help" 'usage: agentboard-manager {codex|grok|claude|agy|opencode|command-code|freehand|copilot}' "$flag prints usage on stdout"
   is "$flag starts nothing" test ! -s "$STUB_HC_LOG"
 done
 
@@ -207,6 +214,7 @@ run_kind_prompt grok 'EXEC grok <--trust> <--always-approve>'
 run_kind_prompt agy 'EXEC agy <--dangerously-skip-permissions> <--model> <gemini-4-hydrogen-medium> <-i> </agentboard-manager focus on T467>'
 run_kind_prompt command-code 'EXEC command-code <--skip-onboarding> <--trust> <--dangerously-skip-permissions> </agentboard-manager focus on T467>'
 run_kind_prompt freehand 'EXEC freehand <>'
+run_kind_prompt copilot 'EXEC copilot <--yolo> <-i> </agentboard-manager focus on T467>'
 run_kind_prompt opencode 'EXEC opencode <--standalone> <--auto> <--prompt> <Use skill agentboard-manager. focus on T467>'
 
 
@@ -214,6 +222,12 @@ if "$repo/seats/agentboard-manager" agy -- focus on T467 >"$tmp/out" 2>"$tmp/err
 exact "$CLIENT_LOG" 'EXEC agy <--dangerously-skip-permissions> <--model> <gemini-4-hydrogen-medium> <-i> </agentboard-manager focus on T467>' 'unquoted words join with spaces'
 if "$repo/seats/agentboard-manager" agy -- '-dash --flag' >"$tmp/out" 2>"$tmp/err"; then ok; else bad 'hyphen-leading prompt succeeds'; fi
 exact "$CLIENT_LOG" 'EXEC agy <--dangerously-skip-permissions> <--model> <gemini-4-hydrogen-medium> <-i> </agentboard-manager -dash --flag>' 'hyphen-leading prompt remains text'
+if "$repo/seats/agentboard-manager" copilot -- '-dash --flag' >"$tmp/out" 2>"$tmp/err"; then ok; else bad 'copilot hyphen-leading prompt succeeds'; fi
+exact "$CLIENT_LOG" 'EXEC copilot <--yolo> <-i> </agentboard-manager -dash --flag>' 'copilot hyphen-leading prompt remains text'
+cnl=$'a\nb'
+: >"$CLIENT_LOG"
+if "$repo/seats/agentboard-manager" copilot -- "$cnl" >"$tmp/out" 2>"$tmp/err"; then ok; else bad 'copilot newline prompt succeeds'; fi
+is 'copilot newline prompt reaches -i intact in one argument' bash -c 'diff <(sed -n "1,2p" "$1") <(printf "%s\n%s\n" "EXEC copilot <--yolo> <-i> </agentboard-manager a" "b>") >/dev/null' _ "$CLIENT_LOG"
 special=$(printf 'check "a" %s $NOEXP\nline2' "'b'")
 if "$repo/seats/agentboard-manager" claude -- "$special" >"$tmp/out" 2>"$tmp/err"; then ok; else bad 'quoted prompt with newline succeeds'; fi
 is 'quotes, dollar sign and newline remain literal in one argument' bash -c 'grep -Fq -- "$2" "$1"' _ "$CLIENT_LOG" "$special"

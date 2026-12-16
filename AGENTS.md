@@ -200,7 +200,7 @@ screenshots from the coder report because browser use is not verified in the san
 
 - `skills/agentboard-team` — running a team: launcher, wake commands, roles,
   workflow. `./install.py` delegates installation to `bunx`/`npx skills@1.9.0`;
-  Codex and Grok read `~/.agents/skills` directly, and Command Code reads
+  Codex, Grok and Copilot read `~/.agents/skills` directly, and Command Code reads
   `~/.commandcode/skills`. The CLI manages
   installed skill copies; rerun `./install.py --skip-binary` after repo skill edits.
 - `PROTOCOL.md` — the wire surface: twelve tools, cursors, refusals, exit codes.
@@ -210,5 +210,5 @@ screenshots from the coder report because browser use is not verified in the san
 - `seats/` — the manager and standalone launchers and the systemd unit. The one installer is the repository-root `./install.py` (`-h`,
 `--agent`, `--force`, `--skip-binary`): it runs `cargo install --path . --locked`,
 installs skills through `bunx`/`npx skills@1.9.0`, and registers the global MCP
-entry per client (Copilot is MCP-only; Freehand skills are linked directly to `~/.freehand/skills` because the skills CLI has no target); it only names old role homes as leftovers; it writes a default
+entry per client (Copilot skills come from the `universal` target; Freehand skills are linked directly to `~/.freehand/skills` because the skills CLI has no target); it only names old role homes as leftovers; it writes a default
 client home only through each client's own `mcp add` (one global `agentboard` entry).

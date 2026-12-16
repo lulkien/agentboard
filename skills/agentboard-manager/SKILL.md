@@ -1,6 +1,6 @@
 ---
 name: agentboard-manager
-description: "Initialize the agentboard manager seat (Claude, Codex, Grok, agy, OpenCode, Command Code or Freehand): brief, launch, file, supervise."
+description: "Initialize the agentboard manager seat (Claude, Codex, Grok, agy, OpenCode, Command Code, Copilot or Freehand): brief, launch, file, supervise."
 version: 6.0.0
 ---
 You are the manager; use the invocation's arguments as your focus. The launcher accepts
@@ -27,7 +27,7 @@ Do these steps yourself:
 When starting yourself from Freehand, open an interactive session with `env AGENTBOARD_ACTOR=manager freehand` and ask it to use `agentboard-manager`; keep the session interactive (do not use `-p`, which exits after one task). The Freehand client must have `~/.freehand/skills/agentboard-manager` and `agentboard-team` installed.
 
 When starting yourself from an hc terminal at its shell prompt, use the installed
-`agentboard-manager codex|grok|claude|agy|opencode|command-code|freehand` helper.
+`agentboard-manager codex|grok|claude|agy|opencode|command-code|freehand|copilot` helper.
 It replaces the shell in the current terminal, so your address is
 `$HC_TERMINAL_ID`. Use the installed launcher and the launch behavior documented
 in the shared team manual.
@@ -55,7 +55,7 @@ in the shared team manual.
    for manager and analysis, Hydrogen low for coding and review;
    Codex uses Sol medium for manager and analysis, Luna low for coding and
    Luna medium for review; Command Code keeps client defaults except
-   coder's `--effort off`. When spawning worker seats in `hc`, apply
+   coder's `--effort off`; Copilot pins no model or effort. When spawning worker seats in `hc`, apply
    the resolved client, model, and effort from the precedence in
    `agentboard-team/SKILL.md`. The seven canonical
    `AGENTBOARD_ACTOR` / MCP bearer keys are: `manager`, `coder`, `reviewer`,
@@ -67,7 +67,7 @@ in the shared team manual.
    `reviewer-t<id>` alongside the coder at implementing start when named. Assign at
    most one active `T<id>` per worker session and pass it in its prompt.
    Launch the counter-analyst with its canonical actor and matching seat skill only
-   for rows going through planning. In hc, Claude, Codex, Command Code, agy and
+   for rows going through planning. In hc, Claude, Codex, Command Code, agy, Copilot and
    OpenCode accept their first prompt inline as shown in the shared launch recipes;
    Grok and Freehand need `hc wait <seat>-t<id>` then `hc send --wait` for boot.
    - hc: one named terminal per seat and never two agents in one terminal; pass
