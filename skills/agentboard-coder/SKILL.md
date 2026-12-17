@@ -72,9 +72,9 @@ verification requirements.
 
    Before handing the row to review, run its goal command and every check named
    by the row or its repository instructions. Keep each command's real output
-   line in the coder report. Prepare any required artifacts before handoff; do
-   not build or install anything unless the row or repository instructions
-   require it.
+   line in the coder report. Prepare any required artifacts before handoff. Build
+   the change before handoff and confirm it compiles; do not install or deploy
+   to a real device unless the row asks for it.
 3. Write the coder report and the short comment in the same call:
    `task_update(id, if_revision, coder_report=..., comment=...)`. The report
    carries the handoff shape from `workflow.md` (Reports and evidence): `Status`,
@@ -131,11 +131,8 @@ verification requirements.
 Never push or merge into the working branch. Commit only on your task branch,
 once per branch, and leave the tree otherwise as you found it.
 Never write outside the repo except under `/tmp/agentboard/scratch/` for scratch
-boards, logs and screenshots. Never use the shell
-to install or deploy binaries
-(`scp`, `rsync`, `ssh`, and similar remote copy/login tools), and never reset a
-live board. Deploy or install through the project's development tools and MCP
-when the row asks for it. Never write another actor's row without `force` and a
+boards, logs and screenshots. Never reset a
+live board. Never write another actor's row without `force` and a
 `reason`, never stage prompt text in a file.
 
 ## HC transition map for coder outcomes

@@ -50,8 +50,8 @@ May:
 - before review, run the goal command and every check named by the row or its
   repository instructions, and include their real output lines in the coder report;
   prepare required artifacts before handoff
-- deploy or install through the project's development tools and MCP when the row
-  asks for it
+- build the change before handoff and confirm it compiles; do not install or
+  deploy to a real device unless the row asks for it
 
 Never:
 - write to another actor's row without `force`+`reason`
@@ -63,8 +63,6 @@ Never:
 - reset a live board
 - write outside the repo except under `/tmp/agentboard/scratch/` for scratch
   boards, logs and screenshots
-- use the shell to install or deploy binaries (`scp`, `rsync`, `ssh`, and similar
-  remote copy/login tools)
 - stage prompt text in files
 - push, tag, reset, clean or stash
 - edit a path the row does not own
