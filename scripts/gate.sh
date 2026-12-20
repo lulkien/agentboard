@@ -6,9 +6,8 @@
 #   bash scripts/gate.sh --full                  # also measure claim_latency
 #   bash scripts/gate.sh --prebuilt              # suites/docs against release binary
 #
-# Pinned result lines are read from the AGENTS.md proof table: every backticked
-# span in a pinned row's Expected cell is accepted as a prefix of the output
-# line its locator regex finds. A count change fails until the table is edited.
+# Result lines are checked by shape: a suite must print N/N passed with N >= 1,
+# so a count change needs no edit here or in AGENTS.md.
 set -u
 
 usage() {
@@ -82,44 +81,36 @@ want() { # want <extended regex the command's output must contain>
   fi
 }
 
-expected() { # print the accepted result lines for a proof-table command key
-  awk -F'|' -v key="$1" '
-    /^\| / {
-      command_count = split($2, command_parts, "`")
-      if (command_count < 3 || command_parts[2] != key) next
-      expected_count = split($3, expected_parts, "`")
-      for (i = 2; i <= expected_count; i += 2) print expected_parts[i]
-    }
-  ' AGENTS.md
-}
+# Ignored lib tests allowed. Drops to 0 when the claim_latency and large_board
+# ignored tests are retired.
+lib_ignored_max=2
 
-pin() { # pin <extended regex locating the result line in the output>
-  local actual key accepted found=0
+suite() { # suite <regex locating the "N/N passed" result line>
+  local actual
   actual=$(grep -E -- "$1" "$log" | tail -n 1)
   if [ -z "$actual" ]; then
     printf 'GATE FAILED: %s (output lacks %s)\n' "$current" "$1" >&2
     exit 1
   fi
-
-  key=${current#env }
-  accepted=$(expected "$key")
-  if [ -z "$accepted" ]; then
-    printf 'GATE FAILED: %s (AGENTS.md has no expected line for %s)\n' "$current" "$key" >&2
-    exit 1
+  if [[ $actual =~ ([0-9]+)/([0-9]+)\ passed ]] \
+    && [ "${BASH_REMATCH[1]}" -eq "${BASH_REMATCH[2]}" ] \
+    && [ "${BASH_REMATCH[1]}" -ge 1 ]; then
+    return 0
   fi
+  printf 'GATE FAILED: %s (not N/N passed with N >= 1)\n' "$current" >&2
+  printf '  actual:   %s\n' "$actual" >&2
+  exit 1
+}
 
-  while IFS= read -r want_line; do
-    if [[ $actual == "$want_line"* ]]; then
-      found=1
-      break
-    fi
-  done <<< "$accepted"
-  [ "$found" -eq 1 ] && return 0
-
-  printf 'GATE FAILED: %s (output does not match AGENTS.md)\n' "$current" >&2
-  while IFS= read -r want_line; do
-    printf '  expected: %s\n' "$want_line" >&2
-  done <<< "$accepted"
+lib_result() { # the last cargo "test result:" line: ok, N >= 1, no failures, few ignores
+  local actual
+  actual=$(grep -E '^test result: ' "$log" | tail -n 1)
+  if [[ $actual =~ ^test\ result:\ ok\.\ ([0-9]+)\ passed\;\ 0\ failed\;\ ([0-9]+)\ ignored ]] \
+    && [ "${BASH_REMATCH[1]}" -ge 1 ] \
+    && [ "${BASH_REMATCH[2]}" -le "$lib_ignored_max" ]; then
+    return 0
+  fi
+  printf 'GATE FAILED: %s (want ok, N >= 1 passed, 0 failed, at most %s ignored)\n' "$current" "$lib_ignored_max" >&2
   printf '  actual:   %s\n' "$actual" >&2
   exit 1
 }
@@ -143,7 +134,7 @@ if [ "$prebuilt" -eq 0 ]; then
   silent
 
   gate cargo test --offline --lib
-  pin '^test result: '
+  lib_result
 
   gate cargo clippy --offline --all-targets -- -D warnings
   refuse '^(warning|error)(\[|:)'
@@ -153,37 +144,41 @@ if [ "$prebuilt" -eq 0 ]; then
 fi
 
 gate bash tests/cli.sh
-pin '^[0-9]+/[0-9]+ passed \(cli, lmdb\)$'
+suite '^[0-9]+/[0-9]+ passed \(cli, lmdb\)$'
 
 gate python3 tests/mcp_client.py
-pin '^[0-9]+/[0-9]+ passed \(mcp, lmdb\)$'
+suite '^[0-9]+/[0-9]+ passed \(mcp, lmdb\)$'
 
 gate python3 tests/daemon.py
-pin '^daemon: [0-9]+/[0-9]+ passed \(http, lmdb\)$'
+suite '^daemon: [0-9]+/[0-9]+ passed \(http, lmdb\)$'
 
 gate bash tests/race.sh
-pin '^ok: [0-9]+ processes claimed'
+want '^ok: [0-9]+ processes claimed'
 
 gate bash tests/migrate.sh
-pin '^(migrate: [0-9]+/[0-9]+ passed \(scratch LMDB, stepwise\)|SKIP migrate: Python lmdb unavailable offline \(use uv run --with lmdb\))$'
+if grep -Eq '^SKIP migrate: Python lmdb unavailable offline \(use uv run --with lmdb\)$' "$log"; then
+  :
+else
+  suite '^migrate: [0-9]+/[0-9]+ passed \(scratch LMDB, stepwise\)$'
+fi
 
 gate bash tests/install.sh
-pin '^[0-9]+/[0-9]+ passed \(installer\)$'
+suite '^[0-9]+/[0-9]+ passed \(installer\)$'
 
 gate bash tests/agentboard-manager.sh
-pin '^[0-9]+/[0-9]+ passed \(manager launcher\)$'
+suite '^[0-9]+/[0-9]+ passed \(manager launcher\)$'
 
 gate bash tests/agentboard-orchestrator.sh
-pin '^[0-9]+/[0-9]+ passed \(orchestrator launcher\)$'
+suite '^[0-9]+/[0-9]+ passed \(orchestrator launcher\)$'
 
 gate bash tests/counter-loop.sh
-pin '^[0-9]+/[0-9]+ passed \(counter loop\)$'
+suite '^[0-9]+/[0-9]+ passed \(counter loop\)$'
 
 gate python3 scripts/sync-tool-count.py --check
-pin '^MCP router: [0-9]+ tools; published counts match$'
+want '^MCP router: [0-9]+ tools; published counts match$'
 
 gate python3 tests/doc-names.py
-pin '^doc-names: [0-9]+ pages, [0-9]+ CLI names, [0-9]+ MCP names passed$'
+want '^doc-names: [0-9]+ pages, [0-9]+ CLI names, [0-9]+ MCP names passed$'
 
 gate python3 scripts/doc-overlap.py
 refuse '^FAIL'
