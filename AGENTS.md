@@ -166,6 +166,9 @@ have both adapters call it, so a rule exists once.
 ## Git
 
 - Branch `master`; one objective per commit.
+- Commit messages use Conventional Commits (`feat(scope): summary`, `fix:`, `docs:`,
+  `test:`, `chore:`, ...). Never put an agentboard row marker such as `T123` in a
+  commit message: developers outside this board do not know what it means.
 - `git add` explicit paths, never `-A`: it sweeps scratch files into the commit.
 - Commits land locally and are never pushed by an agent; pushing is the human's call.
 - `rework-plan/` is untracked on purpose. `tmp-review-*.md` are throwaway and stay out.
