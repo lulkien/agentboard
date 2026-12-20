@@ -30,14 +30,14 @@ place.
 
 Run these from the repo root. A change is not done until each prints what is beside
 it. `bash scripts/gate.sh` runs the whole table in order, checks each result line's shape, and stops
-at the first failure; `--full` adds the ignored latency run. Everything is offline
+at the first failure. Everything is offline
 and uses scratch boards; the daemon suites start their own loopback listeners.
 The gate accepts any `N/N passed` with N at least 1, so a count change needs no edit here.
 
 | Command | Expected |
 | --- | --- |
 | `cargo fmt --check` | no output |
-| `cargo test --offline --lib` | `test result: ok. N passed; 0 failed; K ignored`, N at least 1 and K at most 2 until the claim_latency and large_board ignores are retired, then 0 |
+| `cargo test --offline --lib` | `test result: ok. N passed; 0 failed; 0 ignored`, N at least 1 |
 | `cargo clippy --offline --all-targets -- -D warnings` | no warnings or errors (`Finished` is normal) |
 | `cargo build --release` | `Finished` |
 | `bash tests/cli.sh` | `N/N passed (cli, lmdb)` |
@@ -52,10 +52,8 @@ The gate accepts any `N/N passed` with N at least 1, so a count change needs no 
 | `python3 scripts/sync-tool-count.py --check` | `MCP router: 12 tools; published counts match` |
 | `python3 tests/doc-names.py` | `doc-names: N pages, N CLI names, N MCP names passed` |
 | `python3 scripts/doc-overlap.py` | four zero-count lines, exit 0 |
-| `bash scripts/gate.sh` | `GATES OK: N gates passed`; with `--full` `GATES OK: N gates passed` |
+| `bash scripts/gate.sh` | `GATES OK: N gates passed` |
 | `bash scripts/gate.sh --prebuilt` | `GATES OK: N gates passed` (reviewer; venv on PATH) |
-| `cargo test --offline --lib -- --ignored --nocapture claim_latency` | `claim latency, 8 processes over 1000 tasks: p50=... p95=...`; gross-regression ceilings 75 ms debug / 40 ms release, not targets, overridable with `AGENTBOARD_CLAIM_P95_MS` |
-| `cargo test --offline --lib -- --ignored --nocapture large_board_reads_scale_with_relevant_work` | `large-board work: tasks=2510 api_reads=2520 wait_polls=1 wait_rows=250 feed_visits=3` |
 
 `AGENTBOARD_TEST_BIN` points any suite at another binary; the suites never touch a
 live board, because each one sets `AGENTBOARD_DB` to a fresh `mktemp` directory.
@@ -164,8 +162,8 @@ have both adapters call it, so a rule exists once.
   id-less probe answers `no ready tasks` with exit 3. A refusal returned as `Ok` is
   read by scripts as a successful claim.
 - Never assert on a rendered timestamp or relative age; assert on events, counts or
-  a range, and never on a wall-clock latency: the claim-latency ceilings exist to
-  catch a pathological claim path, not to hold a machine to a number.
+  a range, and never on a wall-clock latency: a test that asserts a time ceiling
+  measures the machine, not the code.
 - Mutation-check a guard you add: remove it and confirm a test fails.
 
 - The daemon's actor and project are per request (`RequestScope` in the request
@@ -196,7 +194,7 @@ scratch-write, proxy-only loopback profile, and Claude follows its reviewer rule
 Codex reviewers are instructed not to run cargo. Do not claim cargo is refused by
 the sandbox: the host `~/.codex/rules/default.rules` cargo allow rule runs outside
 every sandbox. The behavior of the RTK pre-tool rewrite relative to that host rule
-is unverified. Ignored cargo tests remain coder-reported.
+is unverified.
 For a dashboard UI change, the Claude reviewer may start the already-built
 `agentboard daemon` on a scratch board and use `agent-browser` only against its local loopback URL, following
 `skills/agentboard-reviewer/SKILL.md`; screenshots and notes stay outside the

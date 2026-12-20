@@ -1938,89 +1938,7 @@ fn claim_worker() {
     panic!("worker exhausted its attempt budget");
 }
 
-/// The p95 ceiling in milliseconds: AGENTBOARD_CLAIM_P95_MS when set, otherwise
-/// the per-profile default. An override that is not a number is an error, since
-/// silently falling back would hide a typo in the measurement.
-fn claim_p95_ceiling() -> f64 {
-    let default = if cfg!(debug_assertions) { 75.0 } else { 40.0 };
-    let Ok(raw) = std::env::var("AGENTBOARD_CLAIM_P95_MS") else {
-        return default;
-    };
-    let trimmed = raw.trim();
-    if trimmed.is_empty() {
-        return default;
-    }
-    trimmed
-        .parse()
-        .unwrap_or_else(|_| panic!("AGENTBOARD_CLAIM_P95_MS takes milliseconds, got {raw:?}"))
-}
-
 #[test]
-#[ignore = "measures the M3 claim p95 ceiling; run with --ignored"]
-fn claim_latency_over_one_thousand_tasks() {
-    let scratch = Scratch::new();
-    let board_path = scratch.path().join("board");
-    let board = Board::open_with_options(&board_path, options()).unwrap();
-    for index in 0..1000 {
-        board
-            .add(
-                "manager",
-                draft(&format!("task {index}"), Status::Todo, index % 3, None),
-                false,
-                index as i64,
-            )
-            .unwrap();
-    }
-    drop(board);
-    let mut workers = Vec::new();
-    for actor in 0..8 {
-        workers.push(
-            Command::new(std::env::current_exe().unwrap())
-                .args(["--exact", "store::m3_tests::latency_worker", "--nocapture"])
-                .env("AGENTBOARD_M3_LAT_PATH", &board_path)
-                .env("AGENTBOARD_M3_LAT_ACTOR", format!("proc-{actor}"))
-                .stdout(Stdio::piped())
-                .stderr(Stdio::piped())
-                .spawn()
-                .unwrap(),
-        );
-    }
-    let mut latencies = Vec::new();
-    for worker in workers {
-        let output = worker.wait_with_output().unwrap();
-        assert!(
-            output.status.success(),
-            "latency worker failed: {}",
-            String::from_utf8_lossy(&output.stderr)
-        );
-        for line in String::from_utf8_lossy(&output.stdout).lines() {
-            if let Some(raw) = line.strip_prefix("M3_LAT_US=") {
-                latencies.push(raw.parse::<u64>().unwrap());
-            }
-        }
-    }
-    assert_eq!(latencies.len(), 1000);
-    latencies.sort_unstable();
-    let p50 = latencies[latencies.len() / 2] as f64 / 1000.0;
-    let p95 = latencies[latencies.len() * 95 / 100] as f64 / 1000.0;
-    println!("claim latency, 8 processes over 1000 tasks: p50={p50:.3}ms p95={p95:.3}ms");
-    // Gross-regression ceilings, not targets: they only catch a claim path that
-    // has gone pathological. Measured on this box, 8 processes over 1000 tasks,
-    // otherwise idle, 2026-10-25: debug p50 1.5-11.8 ms, p95 35.7-51.1 ms;
-    // release p50 1.45 ms, p95 25.6-35.8 ms, plus one 51.5 ms run taken while the
-    // box was indexing. The 25 ms / 5 ms pair this replaces was never met here,
-    // so it measured the machine rather than the code. Headroom is deliberate and
-    // a busy machine can still overshoot: override in milliseconds with
-    // AGENTBOARD_CLAIM_P95_MS when measuring somewhere else.
-    let ceiling = claim_p95_ceiling();
-    assert!(
-        p95 <= ceiling,
-        "p95 {p95}ms exceeds the {ceiling}ms ceiling"
-    );
-}
-
-#[test]
-#[ignore = "measures large-board work counts; run with --ignored"]
 fn large_board_reads_scale_with_relevant_work() {
     const EPICS: usize = 10;
     const CHILDREN_PER_EPIC: usize = 250;
@@ -2047,7 +1965,7 @@ fn large_board_reads_scale_with_relevant_work() {
             let mut child = draft(
                 &format!("child {epic_index}-{child_index}"),
                 Status::Todo,
-                child_index as i32,
+                (child_index % 4) as i32,
                 None,
             );
             child.parent_id = Some(epic_id);
@@ -2108,27 +2026,6 @@ fn large_board_reads_scale_with_relevant_work() {
         wait.rows.len(),
         feed.events_visited,
     );
-}
-
-#[test]
-fn latency_worker() {
-    let Ok(path) = std::env::var("AGENTBOARD_M3_LAT_PATH") else {
-        return;
-    };
-    let actor = std::env::var("AGENTBOARD_M3_LAT_ACTOR").unwrap();
-    let board = Board::open_with_options(path, options()).unwrap();
-    loop {
-        let started = Instant::now();
-        let outcome = board.claim(&actor, None, 0).unwrap();
-        let elapsed = started.elapsed().as_micros() as u64;
-        match outcome {
-            ClaimOutcome::Claimed(_) => println!("M3_LAT_US={elapsed}"),
-            ClaimOutcome::NoWork => return,
-            ClaimOutcome::AlreadyHeld(task) => {
-                panic!("id-less claim answered AlreadyHeld for T{}", task.id)
-            }
-        }
-    }
 }
 
 #[test]

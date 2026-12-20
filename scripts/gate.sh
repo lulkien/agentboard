@@ -2,8 +2,7 @@
 # The AGENTS.md proof table as one command: every gate, in order, with its own
 # output, stopping at the first failure. Run it before calling a change done.
 #
-#   bash scripts/gate.sh                         # every gate but latency
-#   bash scripts/gate.sh --full                  # also measure claim_latency
+#   bash scripts/gate.sh                         # every gate
 #   bash scripts/gate.sh --prebuilt              # suites/docs against release binary
 #
 # Result lines are checked by shape: a suite must print N/N passed with N >= 1,
@@ -11,14 +10,12 @@
 set -u
 
 usage() {
-  echo "usage: ${0##*/} [--full | --prebuilt]"
+  echo "usage: ${0##*/} [--prebuilt]"
 }
 
-full=0
 prebuilt=0
 while [ "$#" -gt 0 ]; do
   case "$1" in
-    --full) full=1 ;;
     --prebuilt) prebuilt=1 ;;
     -h|--help) usage; exit 0 ;;
     *)
@@ -29,12 +26,6 @@ while [ "$#" -gt 0 ]; do
   esac
   shift
 done
-
-if [ "$full" -eq 1 ] && [ "$prebuilt" -eq 1 ]; then
-  echo 'gate: --prebuilt cannot be combined with --full' >&2
-  usage >&2
-  exit 2
-fi
 
 # Runs from the repo root whatever directory the caller is in.
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd) || exit 1
@@ -81,10 +72,6 @@ want() { # want <extended regex the command's output must contain>
   fi
 }
 
-# Ignored lib tests allowed. Drops to 0 when the claim_latency and large_board
-# ignored tests are retired.
-lib_ignored_max=2
-
 suite() { # suite <regex locating the "N/N passed" result line>
   local actual
   actual=$(grep -E -- "$1" "$log" | tail -n 1)
@@ -102,15 +89,14 @@ suite() { # suite <regex locating the "N/N passed" result line>
   exit 1
 }
 
-lib_result() { # the last cargo "test result:" line: ok, N >= 1, no failures, few ignores
+lib_result() { # the last cargo "test result:" line: ok, N >= 1, no failures, no ignores
   local actual
   actual=$(grep -E '^test result: ' "$log" | tail -n 1)
-  if [[ $actual =~ ^test\ result:\ ok\.\ ([0-9]+)\ passed\;\ 0\ failed\;\ ([0-9]+)\ ignored ]] \
-    && [ "${BASH_REMATCH[1]}" -ge 1 ] \
-    && [ "${BASH_REMATCH[2]}" -le "$lib_ignored_max" ]; then
+  if [[ $actual =~ ^test\ result:\ ok\.\ ([0-9]+)\ passed\;\ 0\ failed\;\ 0\ ignored ]] \
+    && [ "${BASH_REMATCH[1]}" -ge 1 ]; then
     return 0
   fi
-  printf 'GATE FAILED: %s (want ok, N >= 1 passed, 0 failed, at most %s ignored)\n' "$current" "$lib_ignored_max" >&2
+  printf 'GATE FAILED: %s (want ok, N >= 1 passed, 0 failed, 0 ignored)\n' "$current" >&2
   printf '  actual:   %s\n' "$actual" >&2
   exit 1
 }
@@ -182,12 +168,5 @@ want '^doc-names: [0-9]+ pages, [0-9]+ CLI names, [0-9]+ MCP names passed$'
 
 gate python3 scripts/doc-overlap.py
 refuse '^FAIL'
-
-if [ "$full" -eq 1 ]; then
-  gate cargo test --offline --lib -- --ignored --nocapture claim_latency
-  want '^claim latency, 8 processes over 1000 tasks: p50=[0-9.]+ms p95=[0-9.]+ms$'
-else
-  echo 'skip: claim_latency (--full)'
-fi
 
 printf 'GATES OK: %s gates passed\n' "$gates"
