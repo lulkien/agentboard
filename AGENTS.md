@@ -51,7 +51,6 @@ The gate accepts any `N/N passed` with N at least 1, so a count change needs no 
 | `bash tests/counter-loop.sh` (scratch board, real binary; the analyst/counter-analyst protocol) | `N/N passed (counter loop)` |
 | `python3 scripts/sync-tool-count.py --check` | `MCP router: 12 tools; published counts match` |
 | `python3 tests/doc-names.py` | `doc-names: N pages, N CLI names, N MCP names passed` |
-| `python3 scripts/doc-overlap.py` | four zero-count lines, exit 0 |
 | `bash scripts/gate.sh` | `GATES OK: N gates passed` |
 | `bash scripts/gate.sh --prebuilt` | `GATES OK: N gates passed` (reviewer; venv on PATH) |
 

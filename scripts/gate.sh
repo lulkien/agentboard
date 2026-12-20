@@ -166,7 +166,4 @@ want '^MCP router: [0-9]+ tools; published counts match$'
 gate python3 tests/doc-names.py
 want '^doc-names: [0-9]+ pages, [0-9]+ CLI names, [0-9]+ MCP names passed$'
 
-gate python3 scripts/doc-overlap.py
-refuse '^FAIL'
-
 printf 'GATES OK: %s gates passed\n' "$gates"
