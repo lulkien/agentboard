@@ -106,7 +106,7 @@ or merge the branch before killing the worker.
    `agentboard-coder/SKILL.md`. It checks a clean tree, creates
    `task-<id>-analyst-<n>-implement-<m>` from the working branch (or previous
    implement branch on reopen), edits only allowed paths, runs the goal and
-   repository checks, makes exactly one commit (`T<id>: <summary>`), writes the
+   repository checks, makes exactly one commit (Conventional Commits subject, no row id; AGENTS.md `## Git`), writes the
    coder report, and hands off to `reviewing`/`reviewer` via MCP
    `task_update(..., actor="coder")`.
 6. **Reviewer:** spawn a fresh `reviewer` subagent with the task ID, branch,
@@ -116,7 +116,7 @@ or merge the branch before killing the worker.
    `planning`/`analyst` at implement turn 3. Never open `implement-4`.
 7. **Land:** once the reviewer marks the row `done`, switch to the working
    branch, run `git merge --squash task-<id>-analyst-<n>-implement-<m>`, commit
-   as `T<id>: <title>`, and delete every `task-<id>-*` branch. Never push or tag
+   with `git log -1 --format=%s <branch>` as the subject, and delete every `task-<id>-*` branch. Never push or tag
    unless the human explicitly asks.
 
 Handle one task at a time unless using isolated workspaces. If a subagent

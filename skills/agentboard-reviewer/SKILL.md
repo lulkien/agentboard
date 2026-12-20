@@ -141,6 +141,8 @@ update (`task_comment` never bumps it).
    search for required and replaced text.
 7. Every new guard, refusal or branch needs mutation evidence (a test went red)
    and a test asserting the required observable value. Missing either blocks.
+   A new test or suite without a justification (AGENTS.md `## Prove it`), or a
+   row id in the commit subject (AGENTS.md `## Git`), also blocks.
 8. Search old/new forms of changed names, flags, text and counts when relevant.
    Stale docs, skills or tests block.
 

@@ -177,7 +177,8 @@ in the shared team manual.
    When the reviewer closes a row, land its branch chain as one commit:
    - `git switch <working>`; squash-merge the last task branch:
      `git merge --squash <branch>`, then commit once:
-     `git commit -m "<row title> (T<id>)"`.
+     `git commit -m "$(git log -1 --format=%s <branch>)"`, reusing the branch's
+     Conventional Commits subject (AGENTS.md `## Git`).
    - The working tree must be clean before the squash; if it is not, stop and ask
      the human.
    - If the row used a task worktree, remove it with `git worktree remove <path>` after the squash-merge and before deleting its branches. List task branches with `git branch --list 'task-<id>-*'` and delete each with `git branch -D <branch>`.

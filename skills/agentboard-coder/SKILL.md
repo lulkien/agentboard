@@ -65,7 +65,7 @@ verification requirements.
 
    A follow-up needed after this row merges is a sibling row with no `parent`; ask the manager to file it and never file it yourself or branch it from this row's unmerged task branch.
 
-   Commit exactly once on the branch, message `T<id>: <summary>`. If another edit
+   Commit exactly once on the branch, a Conventional Commits message with no row id (AGENTS.md `## Git`). Check existing tests before adding one and justify any new test in the report (AGENTS.md `## Prove it`). If another edit
    is needed before handoff, amend that commit; never add a second one, because the
    reviewer reads the last commit only. Never push, never merge into the working
    branch, and never switch to another task's branch.
