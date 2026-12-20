@@ -63,8 +63,19 @@ UI-affecting dashboard rows must include screenshot paths and overflow measureme
 in the coder report.
 Add or change behaviour with a test in the suite that owns that kind of check:
 `tests/cli.sh` for verbs, exit codes and text, `tests/mcp_client.py` for tool text
-and JSON-RPC shape, `tests/race.sh` for cross-process claims. When a count changes,
-update the expectation here.
+and JSON-RPC shape, `tests/race.sh` for cross-process claims.
+
+Keep verification small. Do not add a test, suite, gate or script by default:
+
+- First check whether an existing test or gate already covers the behaviour. If it
+  does, change nothing.
+- Next, extend or modify the closest existing test. Prefer a new case in an owning
+  suite over a new file, and edit a stale check rather than stacking a second one.
+- Add a new test only for a behaviour or failure no existing check can catch. Say in
+  the report which one you looked at and why it could not hold the case.
+- A new suite or gate needs the human's yes. Every new check needs a mutation: remove
+  the guard and confirm it fails; a check that cannot fail is deleted, not kept.
+- Do not pin counts, add timing assertions, or duplicate a check across suites.
 
 ## Layout
 
