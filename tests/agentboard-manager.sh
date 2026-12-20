@@ -58,6 +58,7 @@ export PATH="$tmp/bin:$PATH" HC_TERMINAL_ID=t4 STUB_HC_LOG="$tmp/hc.log" CLIENT_
 export CODEX_HOME=/inherited/codex CLAUDE_CONFIG_DIR=/inherited/claude GROK_HOME=/inherited/grok
 export COPILOT_HOME=/inherited/copilot
 export OPENCODE_CONFIG=/inherited/opencode.json OPENCODE_CONFIG_DIR=/inherited/opencode OPENCODE_CONFIG_CONTENT='{"model":"inherited/model"}'
+unset AGENTBOARD_ACTOR
 no_hc() { local v; for v in $(compgen -e HC_); do unset "$v"; done; }
 export HOME="$tmp/home"
 repo=$(pwd)

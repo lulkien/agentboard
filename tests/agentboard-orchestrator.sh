@@ -19,7 +19,7 @@ SH
 chmod +x "$tmp/bin/client"
 for c in claude codex grok agy opencode command-code freehand copilot; do ln -s client "$tmp/bin/$c"; done
 for v in $(compgen -e HC_); do unset "$v"; done
-unset AGENTBOARD_AGY_MODEL
+unset AGENTBOARD_AGY_MODEL AGENTBOARD_ACTOR
 export PATH="$tmp/bin:$PATH" CLIENT_LOG="$tmp/client.log"
 repo=$PWD
 # HERDR_ENV alone is ignored: orchestrator still launches directly in this shell.
