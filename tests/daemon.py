@@ -487,6 +487,30 @@ def main():
         events = {" ".join(line.split()[2:5]) for line in feed.splitlines() if " commented " in line}
         check("/mcp comment is attributed to bearer actor", True, "analyst commented T2" in events)
         check("/mcp/{actor} ignores bearer actor", True, "coder commented T2" in events)
+        mgr = {"Authorization": "Bearer manager"}
+        added_ov = daemon.call("/mcp?project=0", "task_add", {"title": "http override task", "status": "todo", "actor": "analyst"}, headers=mgr)
+        ov_id = int(added_ov.splitlines()[1].split()[0][1:])
+        daemon.call("/mcp", "task_comment", {"id": ov_id, "body": "http counter comment", "actor": "counter-analyst"}, headers=mgr)
+        daemon.call("/mcp", "task_claim", {"id": ov_id, "actor": "coder"}, headers=mgr)
+        daemon.call("/mcp", "task_update", {"id": ov_id, "if_revision": 2, "status": "reviewing", "assignee": "reviewer", "new_actor": True, "actor": "coder"}, headers=mgr)
+        daemon.call("/mcp", "task_update", {"id": ov_id, "if_revision": 3, "status": "done", "actor": "reviewer"}, headers=mgr)
+        daemon.call("/mcp", "task_comment", {"id": ov_id, "body": "manager default"}, headers=mgr)
+        ov_feed = daemon.call("/mcp", "board_feed", {"task": ov_id, "after": "0"}, headers=mgr)
+        ov_events = {" ".join(line.split()[2:5]) for line in ov_feed.splitlines() if len(line.split()) >= 5 and line.split()[0].isdigit()}
+        check("http explicit analyst add", True, f"analyst created T{ov_id}" in ov_events)
+        check("http explicit counter-analyst comment", True, f"counter-analyst commented T{ov_id}" in ov_events)
+        check("http explicit coder claim", True, f"coder claimed T{ov_id}" in ov_events)
+        check("http explicit coder update", True, f"coder updated T{ov_id}" in ov_events)
+        check("http explicit reviewer update", True, f"reviewer updated T{ov_id}" in ov_events)
+        check("http omitted actor uses bearer manager", True, f"manager commented T{ov_id}" in ov_events)
+        for bad_actor in ("", "   ", "analyst-9", "${AGENTBOARD_ACTOR}"):
+            status_code, body = daemon.rpc(
+                "/mcp", "tools/call",
+                {"name": "task_comment", "arguments": {"id": ov_id, "body": "must not write", "actor": bad_actor}},
+                headers=mgr,
+            )
+            check(f"http rejects invalid actor {bad_actor!r} with -32602", -32602, json.loads(body).get("error", {}).get("code"))
+        check("http invalid actor did not pollute roster", False, "analyst-9" in daemon.call("/mcp", "board_agents", headers=mgr))
         escaped = urllib.parse.quote("counter-analyst", safe="")
         daemon.call("/mcp/" + escaped + "?project=0", "task_add", {"title": "odd name"})
         has("the actor segment is percent-decoded", "counter-analyst", daemon.call("/mcp/analyst", "board_agents"))

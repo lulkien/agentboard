@@ -173,8 +173,8 @@ pin '^[0-9]+/[0-9]+ passed \(installer\)$'
 gate bash tests/agentboard-manager.sh
 pin '^[0-9]+/[0-9]+ passed \(manager launcher\)$'
 
-gate bash tests/agentboard-standalone.sh
-pin '^[0-9]+/[0-9]+ passed \(standalone launcher\)$'
+gate bash tests/agentboard-orchestrator.sh
+pin '^[0-9]+/[0-9]+ passed \(orchestrator launcher\)$'
 
 gate bash tests/counter-loop.sh
 pin '^[0-9]+/[0-9]+ passed \(counter loop\)$'

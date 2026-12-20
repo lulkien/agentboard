@@ -262,7 +262,7 @@ def main():
 
     if not selective:
         check(f"{home}/.local/bin/agentboard-manager")
-        check(f"{home}/.local/bin/agentboard-standalone")
+        check(f"{home}/.local/bin/agentboard-orchestrator")
         check(f"{home}/.config/systemd/user/agentboard.service")
     if refuse:
         sys.exit(1)
@@ -293,7 +293,7 @@ def main():
         os.makedirs(skill_dir, exist_ok=True)
         for name in ("agentboard-team", "agentboard-analyst", "agentboard-counter-analyst",
                      "agentboard-coder", "agentboard-reviewer", "agentboard-designer",
-                     "agentboard-librarian", "agentboard-manager", "agentboard-standalone"):
+                     "agentboard-librarian", "agentboard-manager", "agentboard-orchestrator"):
             source = os.path.join(repo, "skills", name)
             destination = os.path.join(skill_dir, name)
             if os.path.islink(destination) and os.readlink(destination) == source:
@@ -309,7 +309,7 @@ def main():
         install_skills(runner, repo, skill_agents)
     if not selective:
         link(f"{src}/agentboard-manager", f"{home}/.local/bin/agentboard-manager")
-        link(f"{src}/agentboard-standalone", f"{home}/.local/bin/agentboard-standalone")
+        link(f"{src}/agentboard-orchestrator", f"{home}/.local/bin/agentboard-orchestrator")
         link(f"{src}/systemd/agentboard.service", f"{home}/.config/systemd/user/agentboard.service")
     for agent in agents:
         register_global_mcp(agent)

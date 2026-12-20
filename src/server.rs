@@ -45,6 +45,18 @@ fn call_project(explicit: Option<u64>, scope: &RequestScope) -> Option<u64> {
     explicit.or(scope.project)
 }
 
+/// Actor for a call: an explicit canonical actor overrides the session actor
+/// for this mutation; omitted falls back to `scope.actor`.
+fn call_actor(explicit: Option<String>, scope: &RequestScope) -> Result<String, ErrorData> {
+    match explicit {
+        Some(actor) => {
+            crate::domain::validate_canonical_actor(&actor).map_err(|e| err(e.to_string()))?;
+            Ok(actor)
+        }
+        None => Ok(scope.actor.clone()),
+    }
+}
+
 fn text(body: String) -> CallToolResult {
     CallToolResult::success(vec![ContentBlock::text(body)])
 }
@@ -129,6 +141,9 @@ pub struct AddArgs {
     /// Register an unknown target assignee in this transaction
     #[serde(default)]
     pub new_actor: bool,
+    /// Canonical actor name overriding the session actor for this call
+    #[serde(default)]
+    pub actor: Option<String>,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -246,18 +261,27 @@ pub struct UpdateArgs {
     pub comment: Option<String>,
     #[serde(default)]
     pub new_actor: bool,
+    /// Canonical actor name overriding the session actor for this call
+    #[serde(default)]
+    pub actor: Option<String>,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct ClaimArgs {
     #[serde(default)]
     pub id: Option<u64>,
+    /// Canonical actor name overriding the session actor for this call
+    #[serde(default)]
+    pub actor: Option<String>,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct CommentArgs {
     pub id: u64,
     pub body: String,
+    /// Canonical actor name overriding the session actor for this call
+    #[serde(default)]
+    pub actor: Option<String>,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -301,7 +325,7 @@ impl Board {
         extensions: Extensions,
     ) -> Result<CallToolResult, ErrorData> {
         let scope = request_scope(&extensions)?;
-        let actor = scope.actor.clone();
+        let actor = call_actor(args.actor, &scope)?;
         if let Some(ref target) = args.assignee {
             crate::domain::validate_canonical_actor(target).map_err(|e| err(e.to_string()))?;
         }
@@ -439,7 +463,7 @@ impl Board {
         extensions: Extensions,
     ) -> Result<CallToolResult, ErrorData> {
         let scope = request_scope(&extensions)?;
-        let actor = scope.actor.clone();
+        let actor = call_actor(args.actor, &scope)?;
         let status = match args.status.as_deref() {
             Some(raw) => Some(Status::parse(raw).map_err(|e| err(e.to_string()))?),
             None => None,
@@ -507,7 +531,7 @@ impl Board {
         extensions: Extensions,
     ) -> Result<CallToolResult, ErrorData> {
         let scope = request_scope(&extensions)?;
-        let actor = scope.actor.clone();
+        let actor = call_actor(args.actor, &scope)?;
         let outcome = blocking(&self.board, move |board| {
             board.claim(&actor, args.id, domain::now_ms())
         })
@@ -525,7 +549,7 @@ impl Board {
         extensions: Extensions,
     ) -> Result<CallToolResult, ErrorData> {
         let scope = request_scope(&extensions)?;
-        let actor = scope.actor.clone();
+        let actor = call_actor(args.actor, &scope)?;
         let cursor = blocking(&self.board, move |board| -> crate::store::Result<_> {
             let event = board.comment(&actor, args.id, &args.body, domain::now_ms())?;
             let instance = board.metadata()?.instance_id;
@@ -697,6 +721,40 @@ mod tests {
                 description.len() < 120,
                 "{} description is too long for a tool list",
                 tool.name
+            );
+        }
+    }
+
+    #[test]
+    fn call_actor_falls_back_validates_and_mutating_schemas_expose_actor() {
+        let scope = RequestScope {
+            actor: "manager".to_string(),
+            project: Some(1),
+        };
+        assert_eq!(call_actor(None, &scope).unwrap(), "manager");
+        for canonical in domain::CANONICAL_ACTORS {
+            assert_eq!(
+                call_actor(Some((*canonical).to_string()), &scope).unwrap(),
+                *canonical
+            );
+        }
+        for bad in ["", "   ", "analyst-1", "${AGENTBOARD_ACTOR}"] {
+            let err = call_actor(Some(bad.to_string()), &scope).unwrap_err();
+            assert_eq!(err.code, rmcp::model::ErrorCode::INVALID_PARAMS, "{bad:?}");
+        }
+
+        let server = Board::new(Arc::new(scratch_board("actor-schema")));
+        for tool_name in ["task_add", "task_update", "task_claim", "task_comment"] {
+            let tool = server
+                .tool_router
+                .list_all()
+                .into_iter()
+                .find(|t| t.name == tool_name)
+                .expect("tool exists");
+            let encoded = serde_json::to_value(&tool).expect("tool serializes");
+            assert!(
+                encoded["inputSchema"]["properties"].get("actor").is_some(),
+                "{tool_name} inputSchema missing actor property"
             );
         }
     }

@@ -645,6 +645,46 @@ def main():
                 "unknown actor" in body and "analyst-7" in body and "manager, coder, reviewer, analyst, counter-analyst, librarian, designer" in body,
             )
 
+        with tempfile.TemporaryDirectory() as d_override, Server(d_override, actor="manager") as s_ov:
+            s_ov.start()
+            tools = {t["name"]: t for t in s_ov.send("tools/list").get("result", {}).get("tools", [])}
+            for tool_name in ("task_add", "task_update", "task_claim", "task_comment"):
+                check(
+                    f"{tool_name} inputSchema exposes actor",
+                    True,
+                    "actor" in tools[tool_name]["inputSchema"].get("properties", {}),
+                )
+            is_err, body = s_ov.call("task_add", {"title": "default manager row", "status": "todo"})
+            check("omitted actor task_add ok", False, is_err)
+            is_err, body = s_ov.call("task_add", {"title": "analyst row", "status": "planning", "assignee": "analyst", "new_actor": True, "actor": "analyst"})
+            check("explicit actor task_add ok", False, is_err)
+            is_err, body = s_ov.call("task_comment", {"id": 2, "body": "counter note", "actor": "counter-analyst"})
+            check("explicit actor task_comment ok", False, is_err)
+            reply = s_ov.send("tools/call", {"name": "task_update", "arguments": {"id": 2, "if_revision": 1, "title": "hijack", "actor": "coder"}})
+            check("explicit coder refused on analyst-held row", -32602, reply.get("error", {}).get("code"))
+            is_err, body = s_ov.call("task_update", {"id": 2, "if_revision": 1, "status": "implementing", "assignee": "coder", "new_actor": True, "actor": "analyst"})
+            check("explicit analyst update ok", False, is_err)
+            is_err, body = s_ov.call("task_claim", {"id": 1, "actor": "reviewer"})
+            check("explicit reviewer claim ok", False, is_err)
+            feed = s_ov.call("board_feed", {"after": "0"})[1]
+            events = {" ".join(line.split()[2:5]) for line in feed.splitlines() if len(line.split()) >= 5 and line.split()[0].isdigit()}
+            check("omitted actor attributed to manager", True, "manager created T1" in events)
+            check("explicit analyst attributed on add", True, "analyst created T2" in events)
+            check("explicit counter-analyst attributed on comment", True, "counter-analyst commented T2" in events)
+            check("explicit analyst attributed on update", True, "analyst updated T2" in events)
+            check("explicit reviewer attributed on claim", True, "reviewer claimed T1" in events)
+            for tool_name, base_args in [
+                ("task_add", {"title": "bad"}),
+                ("task_update", {"id": 1, "if_revision": 2, "title": "bad"}),
+                ("task_claim", {"id": 1}),
+                ("task_comment", {"id": 1, "body": "bad"}),
+            ]:
+                for bad_actor in ("", "   ", "analyst-7", "${AGENTBOARD_ACTOR}"):
+                    reply = s_ov.send("tools/call", {"name": tool_name, "arguments": {**base_args, "actor": bad_actor}})
+                    check(f"{tool_name} rejects actor {bad_actor!r} with -32602", -32602, reply.get("error", {}).get("code"))
+            agents = s_ov.call("board_agents")[1]
+            check("bad actors did not pollute roster", True, "analyst-7" not in agents and "${AGENTBOARD_ACTOR}" not in agents)
+
     print(f"{passed}/{passed + failed} passed (mcp, lmdb)")
     return 0 if failed == 0 else 1
 

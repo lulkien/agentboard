@@ -152,7 +152,7 @@ newhome
 STUB_MCP_LOG="$tmp/mcp.log" inst --skip-binary; code=$?
 is "fresh install exit" test "$code" -eq 0
 is "manager launcher linked" test "$(readlink "$home/.local/bin/agentboard-manager")" = "$launcher"
-is "standalone launcher linked" test "$(readlink "$home/.local/bin/agentboard-standalone")" = "$repo/seats/agentboard-standalone"
+is "orchestrator launcher linked" test "$(readlink "$home/.local/bin/agentboard-orchestrator")" = "$repo/seats/agentboard-orchestrator"
 is "user unit linked" test "$(readlink "$home/.config/systemd/user/agentboard.service")" = "$unit"
 has "unit restarts on failure" 'Restart=on-failure' "$home/.config/systemd/user/agentboard.service"
 has "unit prevents exit one restart" 'RestartPreventExitStatus=1' "$home/.config/systemd/user/agentboard.service"
@@ -225,12 +225,12 @@ inst --skip-binary --force
 is "force replaces launcher link" test "$(readlink "$home/.local/bin/agentboard-manager")" = "$launcher"
 newhome
 mkdir -p "$home/.local/bin"
-ln -s /old/checkout/agentboard-standalone "$home/.local/bin/agentboard-standalone"
+ln -s /old/checkout/agentboard-orchestrator "$home/.local/bin/agentboard-orchestrator"
 inst --skip-binary; code=$?
-is "foreign standalone link refused" test "$code" -eq 1
-is "foreign standalone link preserved" test "$(readlink "$home/.local/bin/agentboard-standalone")" = /old/checkout/agentboard-standalone
+is "foreign orchestrator link refused" test "$code" -eq 1
+is "foreign orchestrator link preserved" test "$(readlink "$home/.local/bin/agentboard-orchestrator")" = /old/checkout/agentboard-orchestrator
 inst --skip-binary --force
-is "force replaces standalone link" test "$(readlink "$home/.local/bin/agentboard-standalone")" = "$repo/seats/agentboard-standalone"
+is "force replaces orchestrator link" test "$(readlink "$home/.local/bin/agentboard-orchestrator")" = "$repo/seats/agentboard-orchestrator"
 newhome
 mkdir -p "$home/.config/systemd/user"
 ln -s /old/checkout/agentboard.service "$home/.config/systemd/user/agentboard.service"
@@ -250,7 +250,7 @@ for agent in codex grok claude agy opencode command-code copilot; do
   is "--agent $agent install succeeds" test "$code" -eq 0
   has "--agent $agent selects the planned skills target" "bunx skills@1.9.0 add $repo -g -a ${skill_target[$agent]} -s * -y | DO_NOT_TRACK=1" "$tmp/skills.log"
   is "--agent $agent creates no manual skill links" test ! -e "$home/.agents/skills" -a ! -e "$home/.claude/skills" -a ! -e "$home/.gemini/config/skills"
-  is "--agent $agent leaves launcher and unit alone" test ! -e "$home/.local/bin/agentboard-manager" -a ! -e "$home/.local/bin/agentboard-standalone" -a ! -e "$home/.config/systemd/user/agentboard.service"
+  is "--agent $agent leaves launcher and unit alone" test ! -e "$home/.local/bin/agentboard-manager" -a ! -e "$home/.local/bin/agentboard-orchestrator" -a ! -e "$home/.config/systemd/user/agentboard.service"
 done
 
 # copilot: skills through the skills CLI (universal target, shared with grok), one shim entry, a rerun replaces it
@@ -260,18 +260,18 @@ STUB_MCP_LOG="$tmp/mcp.log" inst --agent copilot --skip-binary; code=$?
 is "--agent copilot install succeeds" test "$code" -eq 0
 has "--agent copilot selects the universal skills target" "bunx skills@1.9.0 add $repo -g -a universal -s * -y | DO_NOT_TRACK=1" "$tmp/skills.log"
 has "--agent copilot removes then adds the binary entry" "copilot mcp add agentboard -- $home/.cargo/bin/agentboard mcp-stdio" "$tmp/mcp.log"
-is "--agent copilot leaves launcher and unit alone" test ! -e "$home/.local/bin/agentboard-manager" -a ! -e "$home/.local/bin/agentboard-standalone" -a ! -e "$home/.config/systemd/user/agentboard.service"
+is "--agent copilot leaves launcher and unit alone" test ! -e "$home/.local/bin/agentboard-manager" -a ! -e "$home/.local/bin/agentboard-orchestrator" -a ! -e "$home/.config/systemd/user/agentboard.service"
 # Freehand gets native skill links plus one header entry, and `add` replaces it
 newhome
 : >"$tmp/skills.log"; : >"$tmp/mcp.log"
 STUB_MCP_LOG="$tmp/mcp.log" inst --agent freehand --skip-binary; code=$?
 is "--agent freehand install succeeds" test "$code" -eq 0
 is "--agent freehand runs no skills CLI" test ! -s "$tmp/skills.log"
-for skill in agentboard-team agentboard-analyst agentboard-counter-analyst agentboard-coder agentboard-reviewer agentboard-designer agentboard-librarian agentboard-manager agentboard-standalone; do
+for skill in agentboard-team agentboard-analyst agentboard-counter-analyst agentboard-coder agentboard-reviewer agentboard-designer agentboard-librarian agentboard-manager agentboard-orchestrator; do
   is "--agent freehand links $skill" test "$(readlink "$home/.freehand/skills/$skill")" = "$repo/skills/$skill"
 done
 has "--agent freehand registers the actor header entry" 'freehand mcp add agentboard --url http://127.0.0.1:8765/mcp --header Authorization=Bearer ${AGENTBOARD_ACTOR}' "$tmp/mcp.log"
-is "--agent freehand leaves launcher and unit alone" test ! -e "$home/.local/bin/agentboard-manager" -a ! -e "$home/.local/bin/agentboard-standalone" -a ! -e "$home/.config/systemd/user/agentboard.service"
+is "--agent freehand leaves launcher and unit alone" test ! -e "$home/.local/bin/agentboard-manager" -a ! -e "$home/.local/bin/agentboard-orchestrator" -a ! -e "$home/.config/systemd/user/agentboard.service"
 
 # npx is the fallback when bunx is absent; no runner fails before cargo or writes.
 newhome

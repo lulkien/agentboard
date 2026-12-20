@@ -322,9 +322,10 @@ timeout or auto-retry.
   write refuses while the seat still holds the row.
 
 The host session's agentboard MCP server keeps its configured actor, often
-`manager`. A subagent sharing that session must use the CLI for mutations with its
-own seat actor and the manager's board directory. This is the subagent exception
-to the general rule below to write through MCP:
+`manager`. Internal subagents that share that session can pass the optional
+canonical `actor` argument on `task_add`, `task_update`, `task_claim`, and
+`task_comment`; when MCP is unavailable to a subagent, use the CLI with its own
+seat actor and the manager's board directory:
 
 ```bash
 agentboard --db DIR --actor coder comment ID --body "text"

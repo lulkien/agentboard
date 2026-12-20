@@ -30,7 +30,11 @@ validated against the seven canonical seat keys (`manager`, `coder`, `reviewer`,
 non-canonical header/path actor, or an unexpanded `${...}` placeholder, returns 400
 naming the seven allowed keys or with guidance to set `AGENTBOARD_ACTOR`; it
 never returns 401. `/mcp/<actor>` continues to use its path actor (also
-validated against the seven canonical keys) and ignores `Authorization`.
+validated against the seven canonical keys) and ignores `Authorization`. Mutating
+calls (`task_add`, `task_update`, `task_claim`, `task_comment`) also accept an
+optional canonical `actor` parameter that overrides the request's Bearer or path
+actor for that single call; empty, whitespace, or non-canonical values refuse with
+JSON-RPC `-32602`, and omission keeps the request actor.
 
 One guard runs before every route: `Host` must be the bound address, `localhost` or
 `127.0.0.1` (else 421); a present `Origin` must be `http://` plus such a host (else
@@ -106,7 +110,7 @@ asked, and an explicit claim of one refuses by name.
 ```json
 {"title": "...", "description": "optional", "goal": "optional",
  "status": "todo", "priority": "P2", "assignee": "optional",
- "parent": 3, "project": 1, "new_actor": false}
+ "parent": 3, "project": 1, "new_actor": false, "actor": "optional"}
 ```
 
 Answers `ok`, the record, and `cursor <instance>:<seq>` for the created event. Refuses an empty
@@ -177,7 +181,7 @@ refuses `task T7 does not exist`. Reads append no events.
  "status": "reviewing", "priority": "P1", "assignee": "...", "clear_assignee": false,
  "parent": 2, "clear_parent": false, "project": 1, "clear_project": false,
  "release": false, "force": false, "reason": "quota", "comment": "optional",
- "new_actor": false}
+ "new_actor": false, "actor": "optional"}
 ```
 
 Answers `ok`, the record and `cursor <instance>:<seq>`. Rules, each with its own refusal:
@@ -244,7 +248,7 @@ Answers `ok`, the record and `cursor <instance>:<seq>`. Rules, each with its own
 ### task_claim
 
 ```json
-{"id": 7}
+{"id": 7, "actor": "optional"}
 ```
 
 With no id, claims the first eligible non-`P3` task in `P0..P3`, then `id` order and answers the
@@ -259,7 +263,7 @@ you already hold in `implementing` or `reviewing` changes nothing and appends no
 ### task_comment
 
 ```json
-{"id": 7, "body": "..."}
+{"id": 7, "body": "...", "actor": "optional"}
 ```
 
 Answers `ok` and `cursor <instance>:<seq>`. The revision does not move. An empty comment

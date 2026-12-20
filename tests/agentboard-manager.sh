@@ -91,6 +91,12 @@ run_kind claude 'EXEC claude <--model> <claude-sonnet-5-5> <--dangerously-skip-p
 run_kind codex 'EXEC codex <--no-daemon> <--model> <gpt-6-sol> <-c> <model_reasoning_effort=medium> <--dangerously-bypass-approvals-and-sandbox> <$agentboard-manager>'
 run_kind grok 'EXEC grok <--trust> <--always-approve>'
 run_kind agy 'EXEC agy <--dangerously-skip-permissions> <--model> <gemini-4-hydrogen-medium> <-i> </agentboard-manager>'
+: >"$CLIENT_LOG"
+AGENTBOARD_AGY_MODEL=gemini-pro-orchestrator-neon "$repo/seats/agentboard-manager" agy >"$tmp/out" 2>"$tmp/err"
+exact "$CLIENT_LOG" 'EXEC agy <--dangerously-skip-permissions> <--model> <gemini-pro-orchestrator-neon> <-i> </agentboard-manager>' 'AGENTBOARD_AGY_MODEL overrides manager agy model'
+: >"$CLIENT_LOG"
+AGENTBOARD_AGY_MODEL="" "$repo/seats/agentboard-manager" agy >"$tmp/out" 2>"$tmp/err"
+exact "$CLIENT_LOG" 'EXEC agy <--dangerously-skip-permissions> <--model> <gemini-4-hydrogen-medium> <-i> </agentboard-manager>' 'empty AGENTBOARD_AGY_MODEL keeps manager default'
 run_kind command-code 'EXEC command-code <--skip-onboarding> <--trust> <--dangerously-skip-permissions> </agentboard-manager>'
 run_kind freehand 'EXEC freehand <>'
 run_kind copilot 'EXEC copilot <--yolo> <-i> </agentboard-manager>'

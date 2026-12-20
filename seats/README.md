@@ -8,7 +8,7 @@ The skills in `../skills/` say what a seat may do; nothing in the launch enforce
 | Path | What | Used by |
 |---|---|---|
 | `agentboard-manager` | the manager launcher | linked to `~/.local/bin/agentboard-manager` on a full install |
-| `agentboard-standalone` | single-agent team launcher | linked to `~/.local/bin/agentboard-standalone` on a full install |
+| `agentboard-orchestrator` | manager-only subagent orchestrator launcher | linked to `~/.local/bin/agentboard-orchestrator` on a full install |
 | `systemd/agentboard.service` | shared HTTP daemon | linked to `~/.config/systemd/user/agentboard.service` |
 
 ## Install
@@ -211,6 +211,6 @@ The installer suite checks the exact `mcp add` commands, a rerun against the rea
 CLIs (one entry, same shape, other servers kept), refusals, link handling, and that
 old role homes stay byte-identical while being named as leftovers.
 
-## Standalone workflow
+## Orchestrator workflow
 
-`agentboard-standalone {codex|grok|claude|agy|opencode|command-code|freehand|copilot} [-- <prompt>]` starts one manager process with the `agentboard-standalone` skill. It supports plain shell and hc; plain shell executes the client directly. The manager may spawn internal counter-analyst and reviewer subagents while using the existing seven canonical actor names.
+`agentboard-orchestrator {codex|grok|claude|agy|opencode|command-code|freehand|copilot} [-- <prompt>]` starts one manager-only orchestrator process with the `agentboard-orchestrator` skill. It supports plain shell and hc; plain shell executes the client directly. The manager delegates every worker seat to internal subagents communicating over MCP with canonical `actor` overrides. For `agy`, `AGENTBOARD_AGY_MODEL` overrides the default `gemini-pro-orchestrator-neon` model (`seats/agentboard-manager` keeps `gemini-4-hydrogen-medium` unless `AGENTBOARD_AGY_MODEL` is set).

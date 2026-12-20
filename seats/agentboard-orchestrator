@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-USAGE='usage: agentboard-standalone {codex|grok|claude|agy|opencode|command-code|freehand|copilot} [-- <prompt>]'
+USAGE='usage: agentboard-orchestrator {codex|grok|claude|agy|opencode|command-code|freehand|copilot} [-- <prompt>]'
 usage() {
   echo "$USAGE" >&2
   exit 1
@@ -12,11 +12,14 @@ if [[ $# -eq 1 && ( $1 == -h || $1 == --help ) ]]; then
   cat <<EOF
 $USAGE
 
-Start the standalone seat as the board actor "manager" (AGENTBOARD_ACTOR=manager; the
-client reads the global agentboard MCP entry that install.py registers). Inside hc (any HC_* variable, with HC_TERMINAL_ID) it starts the client in this
+Start the orchestrator seat as the board actor "manager" (AGENTBOARD_ACTOR=manager; the
+client reads the global agentboard MCP entry that install.py registers). The main agent
+manages only and delegates worker seats to internal subagents communicating over MCP.
+For agy, AGENTBOARD_AGY_MODEL overrides the default gemini-pro-orchestrator-neon model.
+Inside hc (any HC_* variable, with HC_TERMINAL_ID) it starts the client in this
 terminal. Command Code and Freehand work in plain shell and hc.
 Copilot runs with --yolo and COPILOT_ALLOW_ALL=true (which also trusts the working directory) on its default model.
-OpenCode runs standalone with automatic approval and the standalone skill prompt.
+OpenCode runs standalone with automatic approval and the orchestrator skill prompt.
 Pass an optional initial prompt as -- <prompt>; remaining words are joined with spaces.
 EOF
   exit 0
@@ -39,20 +42,20 @@ if [[ $# -gt 0 ]]; then
   [[ $PROMPT == *[![:space:]]* ]] || usage
 fi
 if [[ ( $KIND == grok || $KIND == freehand ) && $PROMPT == *$'\n'* ]]; then
-  echo "agentboard-standalone: prompt for $KIND cannot contain newlines" >&2
+  echo "agentboard-orchestrator: prompt for $KIND cannot contain newlines" >&2
   exit 1
 fi
-entry="/agentboard-standalone${PROMPT:+ $PROMPT}"
-codex_entry="\$agentboard-standalone${PROMPT:+ $PROMPT}"
-if [[ -n $PROMPT ]]; then opencode_prompt="Use skill agentboard-standalone. $PROMPT"
-else opencode_prompt='Use skill agentboard-standalone. Read the board and manage the standalone workflow.'
+entry="/agentboard-orchestrator${PROMPT:+ $PROMPT}"
+codex_entry="\$agentboard-orchestrator${PROMPT:+ $PROMPT}"
+if [[ -n $PROMPT ]]; then opencode_prompt="Use skill agentboard-orchestrator. $PROMPT"
+else opencode_prompt='Use skill agentboard-orchestrator. Read the board and manage the orchestrator workflow.'
 fi
 
 # Any HC_* variable means hc: replace this terminal. With neither, exec directly in this shell.
 if [[ -n $(compgen -e HC_) ]]; then
   world=hc needs=(hc jq setsid)
   [[ -n ${HC_TERMINAL_ID:-} ]] || {
-    echo 'agentboard-standalone: HC_TERMINAL_ID is required inside hc (the standalone runs in this terminal)' >&2
+    echo 'agentboard-orchestrator: HC_TERMINAL_ID is required inside hc (the orchestrator runs in this terminal)' >&2
     exit 1
   }
 else
@@ -60,7 +63,7 @@ else
   needs=()
 fi
 for command in "${needs[@]}"; do
-  command -v "$command" >/dev/null 2>&1 || { echo "agentboard-standalone: required command not found: $command" >&2; exit 1; }
+  command -v "$command" >/dev/null 2>&1 || { echo "agentboard-orchestrator: required command not found: $command" >&2; exit 1; }
 done
 
 case "$KIND" in
@@ -75,7 +78,8 @@ case "$KIND" in
     ;;
   agy)
     # the first prompt travels in -i, so no typing helper runs for agy
-    argv=(env AGENTBOARD_ACTOR=manager agy --dangerously-skip-permissions --model gemini-4-hydrogen-medium -i "$entry")
+    agy_model=${AGENTBOARD_AGY_MODEL:-gemini-pro-orchestrator-neon}
+    argv=(env AGENTBOARD_ACTOR=manager agy --dangerously-skip-permissions --model "$agy_model" -i "$entry")
     ;;
   command-code)
     argv=(env AGENTBOARD_ACTOR=manager command-code --skip-onboarding --trust --dangerously-skip-permissions "$entry")
@@ -92,19 +96,19 @@ case "$KIND" in
     ;;
 esac
 
-log=${XDG_RUNTIME_DIR:-/tmp}/agentboard-standalone-start.log
-# Prevent inherited role homes and client config from changing the standalone's identity.
+log=${XDG_RUNTIME_DIR:-/tmp}/agentboard-orchestrator-start.log
+# Prevent inherited role homes and client config from changing the orchestrator's identity.
 unset CODEX_HOME CLAUDE_CONFIG_DIR GROK_HOME OPENCODE_CONFIG OPENCODE_CONFIG_DIR OPENCODE_CONFIG_CONTENT
 if [[ $KIND == opencode ]]; then
   export OPENCODE_CONFIG_CONTENT='{"model":"opencode/deepseek-v4.1-flash-free"}'
 fi
 if [[ $world == shell ]]; then
   if [[ $KIND == grok || $KIND == freehand ]]; then
-    echo "agentboard-standalone: start $KIND, then type: $entry" >&2
+    echo "agentboard-orchestrator: start $KIND, then type: $entry" >&2
   fi
   exec "${argv[@]}"
 else
-  # hc: the standalone replaces this shell in this terminal. Grok and Freehand cannot
+  # hc: the orchestrator replaces this shell in this terminal. Grok and Freehand cannot
   # take the entry prompt in argv, so a detached helper types it here once the client
   # has settled, retrying while hc answers "still starting"; failures go to $log.
   if [[ $KIND == grok || $KIND == freehand ]]; then
