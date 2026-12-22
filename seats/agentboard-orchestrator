@@ -68,7 +68,7 @@ done
 
 case "$KIND" in
   claude)
-    argv=(env AGENTBOARD_ACTOR=manager claude --model claude-sonnet-5-5 --dangerously-skip-permissions "$entry")
+    argv=(env AGENTBOARD_ACTOR=manager claude --model claude-sonnet-5-6 --effort medium --dangerously-skip-permissions "$entry")
     ;;
   codex)
     argv=(env AGENTBOARD_ACTOR=manager codex --no-daemon --model gpt-6-sol -c model_reasoning_effort=medium --dangerously-bypass-approvals-and-sandbox "$codex_entry")

@@ -126,43 +126,46 @@ To start the manager in the current hc terminal, run the installed
 replaces that shell with the selected manager, so the manager's address is
 `$HC_TERMINAL_ID`.
 
-The models and efforts are the table above; the same no-home, no-profile, no-deny
-rule applies.
+### Launch table
+
+Default model and effort by seat. The recipes below take `<model>` and `<effort>`
+from it; the launcher scripts in `seats/` pin the manager row themselves.
+
+| Seat | Claude | Codex | agy |
+| --- | --- | --- | --- |
+| manager | `claude-sonnet-5-6`, `medium` | `gpt-6-sol`, `medium` | `gemini-4-hydrogen-medium` |
+| analyst, counter-analyst, designer, librarian | `claude-opus-5-6`, `medium` | `gpt-6-sol`, `medium` | `gemini-4-hydrogen-medium` |
+| coder | `claude-sonnet-5-6`, `low` | `gpt-6-luna`, `low` | `gemini-4-hydrogen-low` |
+| reviewer | `claude-sonnet-5-6`, `medium` | `gpt-6-luna`, `medium` | `gemini-4-hydrogen-low` |
+
+The other clients keep their configured model and effort, with three exceptions:
+Grok coder adds `--reasoning-effort low`, Command Code coder adds `--effort off`,
+and OpenCode uses the model in its recipe.
+
+### Recipes
+
+No seat gets a home variable, sandbox profile or deny flag.
 
 ```bash
 export REPO=/path/to/repo
 # For each concurrent task, isolate its branch in its own checkout:
 # git worktree add --detach "$WT" <working-branch>
-# set WT to that task worktree; coder/reviewer launches below use --cwd "$WT"
+# Set SEAT_CWD="$WT" for coder/reviewer and SEAT_CWD="$REPO" for the other seats.
 
-# Claude seats (interactive clients take the first prompt positionally)
-hc run --bg --name analyst-t<id> --cwd "$REPO" -- env AGENTBOARD_ACTOR=analyst claude \
-  --model claude-opus-5-5 --effort medium --dangerously-skip-permissions '/agentboard-analyst T<id>'
-hc run --bg --name counter-analyst-t<id> --cwd "$REPO" -- env AGENTBOARD_ACTOR=counter-analyst claude \
-  --model claude-opus-5-5 --effort medium --dangerously-skip-permissions '/agentboard-counter-analyst T<id>'
-hc run --bg --name coder-t<id> --cwd "$WT" -- env AGENTBOARD_ACTOR=coder claude \
-  --model claude-sonnet-5-5 --effort low --dangerously-skip-permissions '/agentboard-coder T<id>'
-hc run --bg --name reviewer-t<id> --cwd "$WT" -- env AGENTBOARD_ACTOR=reviewer claude \
-  --model claude-sonnet-5-5 --effort medium --dangerously-skip-permissions '/agentboard-reviewer T<id>'
+# Claude takes the first prompt positionally.
+hc run --bg --name <seat>-t<id> --cwd "$SEAT_CWD" -- env AGENTBOARD_ACTOR=<seat> claude \
+  --model <model> --effort <effort> --dangerously-skip-permissions '/agentboard-<seat> T<id>'
 
-# For generic client recipes, set SEAT_CWD="$WT" for coder/reviewer and
-# SEAT_CWD="$REPO" for analyst/counter-analyst.
+# Codex takes it positionally too; --no-daemon is mandatory for addressable child processes.
+hc run --bg --name <seat>-t<id> --cwd "$SEAT_CWD" -- env AGENTBOARD_ACTOR=<seat> codex --no-daemon \
+  --model <model> -c model_reasoning_effort=<effort> --dangerously-bypass-approvals-and-sandbox '$agentboard-<seat> T<id>'
+
 # Grok has no inline interactive prompt; start it, wait for boot, then send.
 hc run --bg --name <seat>-t<id> --cwd "$SEAT_CWD" -- env AGENTBOARD_ACTOR=<seat> grok --trust --always-approve
 
-# Codex seats; --no-daemon is mandatory for addressable child processes.
-hc run --bg --name analyst-t<id> --cwd "$REPO" -- env AGENTBOARD_ACTOR=analyst codex --no-daemon \
-  --model gpt-6-sol -c model_reasoning_effort=medium --dangerously-bypass-approvals-and-sandbox '$agentboard-analyst T<id>'
-hc run --bg --name counter-analyst-t<id> --cwd "$REPO" -- env AGENTBOARD_ACTOR=counter-analyst codex --no-daemon \
-  --model gpt-6-sol -c model_reasoning_effort=medium --dangerously-bypass-approvals-and-sandbox '$agentboard-counter-analyst T<id>'
-hc run --bg --name coder-t<id> --cwd "$WT" -- env AGENTBOARD_ACTOR=coder codex --no-daemon \
-  --model gpt-6-luna -c model_reasoning_effort=low --dangerously-bypass-approvals-and-sandbox '$agentboard-coder T<id>'
-hc run --bg --name reviewer-t<id> --cwd "$WT" -- env AGENTBOARD_ACTOR=reviewer codex --no-daemon \
-  --model gpt-6-luna -c model_reasoning_effort=medium --dangerously-bypass-approvals-and-sandbox '$agentboard-reviewer T<id>'
-
 # agy first prompt is supplied with -i at launch.
 hc run --bg --name <seat>-t<id> --cwd "$SEAT_CWD" -- env AGENTBOARD_ACTOR=<seat> agy \
-  --dangerously-skip-permissions --model <seat-model> -i '/agentboard-<seat> T<id>'
+  --dangerously-skip-permissions --model <model> -i '/agentboard-<seat> T<id>'
 
 # OpenCode first prompt is supplied with --prompt at launch.
 hc run --bg --name <seat>-t<id> --cwd "$SEAT_CWD" -- env AGENTBOARD_ACTOR=<seat> \
@@ -184,8 +187,8 @@ hc send --wait <seat>-t<id> '/agentboard-<seat> T<id>'   # '$agentboard-<seat> T
 ```
 
 Use one terminal per task (`<seat>-t<id>`), while `AGENTBOARD_ACTOR` remains the canonical seat name. In hc, start the counter-analyst alongside the analyst at planning start; start the reviewer alongside the coder at implementing start when a reviewer is named. Start only the seats the work needs: a reviewer with nothing to review is a
-terminal that idles. By default, pick one kind per team; do not mix Claude and
-Codex rows of the table in one launch unless `AGENTBOARD_<SEAT>` or the human
+terminal that idles. By default, pick one kind per team; do not mix
+launch-table columns in one launch unless `AGENTBOARD_<SEAT>` or the human
 asks.
 
 Wake every seat with a plain `hc send`, never `--if idle`: it accepts only `idle` or
@@ -224,17 +227,12 @@ launch recipes above; use the agentboard installation procedure for client setup
 | Grok | five core; designer on demand; librarian interactive | hc; manager via `agentboard-manager grok` | global entry (`grok mcp add -s user`), header `Bearer ${AGENTBOARD_ACTOR}` | `--trust --always-approve` | `/agentboard-<seat>` |
 | agy | five core; designer on demand; librarian interactive | hc `hc run --bg --name <seat>-t<id> -- env AGENTBOARD_ACTOR=<seat> agy -i <first-prompt>`; manager via `agentboard-manager agy`; first prompt in `-i`, no typing helper | global `agentboard mcp-stdio` entry (`agy mcp add agentboard <binary> mcp-stdio`), which reads `AGENTBOARD_ACTOR` from the launch environment | `--dangerously-skip-permissions` | `/agentboard-<seat>` |
 | Copilot | five core; designer on demand; librarian interactive | hc `hc run --bg --name <seat>-t<id> -- env AGENTBOARD_ACTOR=<seat> COPILOT_ALLOW_ALL=true copilot --yolo -i <first-prompt>`; manager via `agentboard-manager copilot`; first prompt in `-i`, no typing helper | global `agentboard mcp-stdio` entry (`copilot mcp add agentboard -- <binary> mcp-stdio`), reads `AGENTBOARD_ACTOR` from the launch environment | `--yolo`; `COPILOT_ALLOW_ALL=true` also trusts the working directory, so it loads that directory's hooks, MCP servers and plugins | `/agentboard-<seat>` |
-| Freehand | interactive sessions; manager via `agentboard-manager freehand` (hc only); workers: `env AGENTBOARD_ACTOR=<seat> freehand`, then ask it to use `agentboard-<seat>` | HTTP entry (`freehand mcp add agentboard --url ... --header 'Authorization=Bearer ${AGENTBOARD_ACTOR}'`); native skills in `~/.freehand/skills` | Freehand approval policy | `/agentboard-<seat>` |
+| Freehand | any seat, interactive sessions only | manager via `agentboard-manager freehand` (hc only); workers: `env AGENTBOARD_ACTOR=<seat> freehand`, then ask it to use `agentboard-<seat>` | HTTP entry (`freehand mcp add agentboard --url ... --header 'Authorization=Bearer ${AGENTBOARD_ACTOR}'`); native skills in `~/.freehand/skills` | Freehand approval policy | `/agentboard-<seat>` |
 | OpenCode | five core; designer on demand; librarian interactive; `--standalone` required | See OpenCode recipe above; manager via `agentboard-manager opencode` | global `agentboard` entry | `--auto` | See launch recipe |
 | Internal subagent | any seat, one-shot | the host's Agent call, when no `HC_*` variable is set | CLI with `--actor <seat>` (see the subagent section) | the host's | the seat's entry skill, named in the prompt |
 
-By default, model and effort by seat come from the launch table for Claude, agy,
-Codex and Command Code (subject to `AGENTBOARD_<SEAT>` and explicit user prompt
-overrides); designer and librarian follow the analyst row by default. Grok coder
-adds
-`--reasoning-effort low`. agy gives analyst, counter-analyst, designer and librarian
-`gemini-4-hydrogen-medium`, coder and reviewer `gemini-4-hydrogen-low`, and manager
-`gemini-4-hydrogen-medium`. Command Code coder pins `--effort off`. Copilot pins no model or effort (its default model; `copilot|model|effort` in `AGENTBOARD_<SEAT>` adds `--model` and `--reasoning-effort` only when set, and an inherited `COPILOT_MODEL` would pin one). Copilot emits OSC 7501, so hc reports its status like agy and Claude.
+Model and effort come from the launch table, subject to `AGENTBOARD_<SEAT>` and
+explicit user prompt overrides. Copilot pins no model or effort (its default model; `copilot|model|effort` in `AGENTBOARD_<SEAT>` adds `--model` and `--reasoning-effort` only when set, and an inherited `COPILOT_MODEL` would pin one). Copilot emits OSC 7501, so hc reports its status like agy and Claude.
 agy needs a one-time onboarding (terms and data-use screen) done by a human, and its working directory must be listed in `trustedWorkspaces` in `~/.gemini/antigravity-cli/settings.json`; the installer never writes either. Install the shared skills with the agentboard skill installer, then launch seats using the recipes above.
 
 ## Register a seat's MCP server
@@ -307,8 +305,11 @@ Supervise the subagents in prose; the binary adds no lease, heartbeat, stuck
 timeout or auto-retry.
 
 - Spawn each seat with the launch table's model and effort (the Agent call's
-  `model`/`effort` for Claude; the documented profile and model for Codex).
-- Spawn a fresh subagent on every wake. The row is the whole scope: no pasted
+  `model`/`effort` for Claude; the documented profile and model for Codex). Where
+  the Agent call takes only a family alias, pass `opus` or `sonnet` for the
+  table's model.
+- Spawn a fresh subagent on every wake, never a fork: a fork inherits the
+  manager's conversation, model and effort. The row is the whole scope: no pasted
   chat history.
 - Judge stalls by side effects: `board_agents` last activity, the row's feed, and
   `git status`. Pane or terminal output alone is not evidence (see `references/hc-mechanics.md`). Account for every
@@ -316,7 +317,7 @@ timeout or auto-retry.
 - If a subagent returns and the row did not move and carries no handoff comment,
   comment a failure note on the row (what you saw, the likely cause) and retry by
   cause: the same brief after a drop, a narrower row after a context limit,
-  another model after a tool error ("another model" is the other kind's row of
+  another model after a tool error ("another model" is another client's column of
   the launch table). After 2 retries set the row `blocked` with the question for
   the human, using `force` and the retry history as the `reason`: a plain status
   write refuses while the seat still holds the row.

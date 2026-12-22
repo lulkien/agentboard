@@ -88,7 +88,7 @@ run_kind() {
     is "$kind waits for nothing" bash -c '! grep -Fq "CALL <wait>" "$1"' _ "$STUB_HC_LOG"
   fi
 }
-run_kind claude 'EXEC claude <--model> <claude-sonnet-5-5> <--dangerously-skip-permissions> </agentboard-manager>'
+run_kind claude 'EXEC claude <--model> <claude-sonnet-5-6> <--effort> <medium> <--dangerously-skip-permissions> </agentboard-manager>'
 run_kind codex 'EXEC codex <--no-daemon> <--model> <gpt-6-sol> <-c> <model_reasoning_effort=medium> <--dangerously-bypass-approvals-and-sandbox> <$agentboard-manager>'
 run_kind grok 'EXEC grok <--trust> <--always-approve>'
 run_kind agy 'EXEC agy <--dangerously-skip-permissions> <--model> <gemini-4-hydrogen-medium> <-i> </agentboard-manager>'
@@ -215,7 +215,7 @@ run_kind_prompt() {
     is "$kind uses no wait helper" bash -c '! grep -Fq "CALL <wait>" "$1"' _ "$STUB_HC_LOG"
   fi
 }
-run_kind_prompt claude 'EXEC claude <--model> <claude-sonnet-5-5> <--dangerously-skip-permissions> </agentboard-manager focus on T467>'
+run_kind_prompt claude 'EXEC claude <--model> <claude-sonnet-5-6> <--effort> <medium> <--dangerously-skip-permissions> </agentboard-manager focus on T467>'
 run_kind_prompt codex 'EXEC codex <--no-daemon> <--model> <gpt-6-sol> <-c> <model_reasoning_effort=medium> <--dangerously-bypass-approvals-and-sandbox> <$agentboard-manager focus on T467>'
 run_kind_prompt grok 'EXEC grok <--trust> <--always-approve>'
 run_kind_prompt agy 'EXEC agy <--dangerously-skip-permissions> <--model> <gemini-4-hydrogen-medium> <-i> </agentboard-manager focus on T467>'

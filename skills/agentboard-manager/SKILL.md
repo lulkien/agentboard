@@ -24,13 +24,7 @@ prompt > env vars > launch-table defaults).
 
 Do these steps yourself:
 
-When starting yourself from Freehand, open an interactive session with `env AGENTBOARD_ACTOR=manager freehand` and ask it to use `agentboard-manager`; keep the session interactive (do not use `-p`, which exits after one task). The Freehand client must have `~/.freehand/skills/agentboard-manager` and `agentboard-team` installed.
-
-When starting yourself from an hc terminal at its shell prompt, use the installed
-`agentboard-manager codex|grok|claude|agy|opencode|command-code|freehand|copilot` helper.
-It replaces the shell in the current terminal, so your address is
-`$HC_TERMINAL_ID`. Use the installed launcher and the launch behavior documented
-in the shared team manual.
+In hc, your address is `$HC_TERMINAL_ID`.
 
 1. Resolve the active project before managing seats. Run `agentboard project ls`,
    choose the project whose registered path is the manager's current working
@@ -49,13 +43,8 @@ in the shared team manual.
    /api/health`) before launching HTTP seats. Each seat's actor is the
    `AGENTBOARD_ACTOR` it was launched with (`env AGENTBOARD_ACTOR=<seat> ...`); the
    global MCP entry sends it as a bearer token. The
-   manual's launch sections carry the default per-seat models and exact commands:
-   Claude runs manager and reviewer on Sonnet 5.5, analyst and counter at
-   Opus 5.5 medium, and coder at Sonnet 5.5 low; agy uses Hydrogen medium
-   for manager and analysis, Hydrogen low for coding and review;
-   Codex uses Sol medium for manager and analysis, Luna low for coding and
-   Luna medium for review; Command Code keeps client defaults except
-   coder's `--effort off`; Copilot pins no model or effort. When spawning worker seats in `hc`, apply
+   manual's **Launch table** and **Recipes** carry the default model and effort per
+   seat and the exact commands. When spawning worker seats in `hc`, apply
    the resolved client, model, and effort from the precedence in
    `agentboard-team/SKILL.md`. The seven canonical
    `AGENTBOARD_ACTOR` / MCP bearer keys are: `manager`, `coder`, `reviewer`,
@@ -215,9 +204,8 @@ Grok flags go after the `--` that ends `hc run`'s own options. `--trust` loads
 project instructions and skills only for trusted folders; Grok scans the canonical
 `~/.agents/skills` directory. `--always-approve` prevents tool calls from waiting
 for an unattended prompt. For board tools, use `use_tool` with catalog keys such as
-`agentboard__task_add`; bare `task_add` is not a catalog key. Row waits use the CLI
-`agentboard wait` remains a CLI capability; hc supervision uses direct worker wakes
-and periodic checks, with no MCP wait tool.
+`agentboard__task_add`; bare `task_add` is not a catalog key. hc supervision uses direct worker wakes
+and periodic checks; there is no MCP wait tool.
 
 Check setup with `grok inspect --json` (confirm `projectTrusted`, the skills
 `agentboard-team`, `agentboard-manager`, `agentboard-analyst`, `agentboard-counter-analyst`, `agentboard-coder`,
