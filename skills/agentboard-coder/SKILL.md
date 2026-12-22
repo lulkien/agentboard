@@ -55,8 +55,8 @@ verification requirements.
    manager before stopping.
 
    Before `git switch`, verify `git status --short` is empty. In a shared main
-   checkout, `git branch --show-current` must print the named working branch
-   (`master` here). In an isolated task worktree, verify `HEAD` is at `<base>`
+   checkout, `git branch --show-current` must print the working branch the
+   row names. In an isolated task worktree, verify `HEAD` is at `<base>`
    (the working branch on the first attempt, or the previous implement branch on
    reopen) and the tree is clean. If the checkout is wrong or dirty, follow **When
    stuck or blocked**: comment the reason, set `status="blocked"`, and wake the

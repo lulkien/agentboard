@@ -20,8 +20,9 @@ stop because no board is available.
 
 Use the shared workflow and analyst role from `agentboard-team` (Freehand: `~/.freehand/skills/agentboard-team/`; other clients: `~/.agents/skills/agentboard-team/`) as the canonical process instructions. When `HC_TERMINAL_ID` is set, also read `agentboard-team/references/hc-mechanics.md`.
 
-1. Find your row: `board_feed` unfiltered for the newest assignment to
-   `analyst`, or `task_list(assignee="analyst")`. On a first visit read
+1. Work the `T<id>` your prompt names: other live sessions of this seat may hold
+   the other rows assigned to `analyst`. If the prompt names no row, use
+   `task_list(assignee="analyst")` and proceed only when it lists exactly one. On a first visit read
    `task_get(id, fields=["title","description","goal","revision","status","assignee","parent","project"], full=true)`
    and compact `board_feed(task=id)`; fetch a needed event/comment with
    `after="<seq-1>", limit=1, full=true`. Add `reviewer_report` to the selected

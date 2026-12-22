@@ -20,8 +20,9 @@ Follow the shared process and counter-analyst role in
 `agentboard-team` skill (Freehand reads it from `~/.freehand/skills/agentboard-team/`; other clients use `~/.agents/skills/agentboard-team/`). When `HC_TERMINAL_ID` is set, also read
 `agentboard-team/references/hc-mechanics.md`.
 
-1. Find your row: `board_feed` unfiltered for the newest assignment to
-   `counter-analyst`, or `task_list(assignee="counter-analyst")`. Proceed when the
+1. Work the `T<id>` your prompt names: other live sessions of this seat may hold
+   the other rows assigned to `counter-analyst`. If the prompt names no row, use
+   `task_list(assignee="counter-analyst")` and proceed only when it lists exactly one. Proceed when the
    row is `planning` and held by `counter-analyst`; otherwise report that and stop
    for the manager. Do not `task_claim`.
 2. On a first visit read
@@ -68,7 +69,7 @@ Follow the shared process and counter-analyst role in
        # Comment `manager terminal unknown` on the task and stop.
        :
      else
-       hc send "$MANAGER_ID" "T<id> rev <N> <cap|blocked>"
+       hc send "$MANAGER_ID" "T<id> rev <N> <blocked|peer-send-failed>"
      fi
    fi
    ```

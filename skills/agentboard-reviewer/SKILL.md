@@ -24,7 +24,9 @@ acting. When `HC_TERMINAL_ID` is set, also read
 `agentboard-team/references/hc-mechanics.md`. You read and judge; the row is your
 work product.
 
-1. Find the row: `board_feed` unfiltered, or `task_list(status="reviewing")`.
+1. Work the `T<id>` your prompt names: other live sessions of this seat may hold
+   the other rows assigned to `reviewer`. If the prompt names no row, use
+   `task_list(status="reviewing", assignee="reviewer")` and proceed only when it lists exactly one.
 2. Read `task_get(id, fields=["title","description","goal","analyst_report","coder_report","revision","status","assignee","parent","project"], full=true)`
    on a first visit or after a coder handoff to review. Read compact
    `board_feed(task=id)` and fetch a specific event/comment with
@@ -161,8 +163,8 @@ A finding without evidence is a doubt. Shape:
 ## Verdict
 
 Write one per clause: `Verified: read <file:line>`, `Verified: re-ran <command> -> <line>`,
-`Verified: probed <command> -> <line>`, or `not-verified (<reason accepted by the row or repository instructions>)`.
-Others unrun are inconclusive. `done` needs evidence for every clause; reopen as
+`Verified: probed <command> -> <line>`, or `not-verified (accepted coder <level>: <reason>)`. On a code row, only `needs a build`
+is an accepted reason. Others unrun are inconclusive. `done` needs evidence for every clause; reopen as
 `partial` if blockers fit allowed paths (comment names blockers and next branch).
 Use `blocked` for an unfalsifiable/contradictory goal, forbidden-path fix, or
 inconclusive check the coder cannot fix.

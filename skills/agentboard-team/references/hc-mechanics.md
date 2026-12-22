@@ -21,12 +21,12 @@ name.
 
 ## One terminal per seat
 
-The manager stays in its own terminal. Every worker gets one of its own, named after
-the seat: one agent per terminal, never two agents in one terminal, because a read
+The manager stays in its own terminal. Every worker gets one of its own, named
+`<seat>-t<id>`, which is the address peers send to: one agent per terminal, never two agents in one terminal, because a read
 then shows the wrong seat and the two share one set of keys.
 
 ```bash
-hc run --bg --name coder --cwd "$REPO" -- \
+hc run --bg --name coder-t<id> --cwd "$REPO" -- \
   env AGENTBOARD_ACTOR=coder claude --dangerously-skip-permissions
 ```
 
@@ -39,10 +39,10 @@ starts is addressable.
 ## Start, prompt and read a seat
 
 ```bash
-hc wait coder                                               # until it reports; before then it is working
-hc send --wait coder '/agentboard-coder T<id>'   # Codex: '$agentboard-coder T<id>'
-hc read --lines 40 coder                                   # screen plus history
-hc get coder                                               # state, status, exit_code
+hc wait coder-t<id>                                               # until it reports; before then it is working
+hc send --wait coder-t<id> '/agentboard-coder T<id>'   # Codex: '$agentboard-coder T<id>'
+hc read --lines 40 coder-t<id>                                   # screen plus history
+hc get coder-t<id>                                               # state, status, exit_code
 hc ls                                                      # the roster
 ```
 
@@ -62,8 +62,8 @@ guess from screen text.
 
 ## Prompt recovery
 
-Use the shared [prompt delivery and quoting procedure](../SKILL.md#prompt-delivery-and-quoting)
-for overlays, quoting and delivery checks. `hc run` without `--bg` streams the
+If a prompt does not turn the agent busy, read its terminal before sending again: an
+overlay or approval prompt may be holding the input. `hc run` without `--bg` streams the
 agent screen and holds the shell; use `--bg`, then `hc wait` and `hc read`.
 
 Before restarting an idle seat, inspect `task_get` and `board_agents`. If it was
@@ -88,9 +88,9 @@ Check ownership first, then end and remove. A live program needs `hc kill` befor
 `finished`, so `hc rm` alone removes it.
 
 ```bash
-hc get coder --json | jq -e --arg me "$HC_TERMINAL_ID" '.parent == $me'
-hc kill coder    # live only: a finished terminal answers exit 11 finished
-hc rm coder
+hc get coder-t<id> --json | jq -e --arg me "$HC_TERMINAL_ID" '.parent == $me'
+hc kill coder-t<id>    # live only: a finished terminal answers exit 11 finished
+hc rm coder-t<id>
 ```
 
 Closing a terminal does not touch the board: rows stay, claims stay attributed, and a

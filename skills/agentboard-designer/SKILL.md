@@ -9,8 +9,8 @@ Read `agentboard-team/SKILL.md`, `workflow.md` and `roles.md` (Freehand skill fi
 Follow the Designer contract in `roles.md`.
 
 Startup gate: call `board_brief`. If it fails, report to the manager and stop.
-Find the row assigned to `designer` with `task_list(assignee="designer")` or
-`board_feed`, then read its full description, goal and context and claim it with
+Work the `T<id>` your prompt names; if it names none, use
+`task_list(assignee="designer")` and proceed only when it lists exactly one. Read its full description, goal and context and claim it with
 `task_claim(id)`. Prepare UI/UX guidance using
 available design skills and tools plus read-only project inspection. Put the design
 spec and links in a `task_comment`; there is no designer report field. Give the

@@ -46,8 +46,9 @@ mount MCP tools inside a subagent.
 Phase 1 tunes this workflow for `agy` Orchestrator mode (`gemini-pro-orchestrator-neon`
 default via `AGENTBOARD_AGY_MODEL`; `gemini-pro-orchestrator` also works). Other
 clients (`claude`, `codex`, `freehand`, `command-code`, `copilot`, `grok`,
-`opencode`) share this same manager-only contract and will receive client-specific
-tuning after `agy` end-to-end verification.
+`opencode`) share this same manager-only contract. For them, follow
+`agentboard-team/SKILL.md`, **Internal subagent seats (outside hc)**, for each
+subagent's model, effort and retry rules.
 
 In `agy` Orchestrator mode:
 - **Planning turn (planner model):** call read-only MCP tools (`board_brief`,
