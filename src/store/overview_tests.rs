@@ -220,13 +220,14 @@ fn status_counts_ignore_status_but_honour_project_parent_assignee() {
         5,
     );
     let filter = ListFilter {
-        status: Some(Status::Todo),
+        statuses: &[Status::Todo],
         assignee: Some("amy"),
         parent: Some(parent),
         project: Some(a),
         include_terminal: false,
         limit: 1,
         offset: 10,
+        ..ListFilter::default()
     };
     let counts = board.status_counts(&filter).unwrap();
     assert_eq!(counts.iter().map(|(_, n)| n).sum::<u64>(), 2);
@@ -315,13 +316,12 @@ fn epics_read_model_matches_brief_and_counts_one_task_walk() {
             );
             let listed = board
                 .list(&ListFilter {
-                    status: None,
-                    assignee: None,
                     parent: Some(epic.task.id),
                     project: scope,
                     include_terminal: true,
                     limit: 4,
                     offset: 0,
+                    ..ListFilter::default()
                 })
                 .unwrap();
             assert_eq!(row.children_total, listed.total);

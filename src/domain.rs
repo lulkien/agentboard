@@ -85,6 +85,37 @@ impl Priority {
     }
 }
 
+/// Sort order for task list queries.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum ListSort {
+    #[default]
+    Priority,
+    Newest,
+    Oldest,
+    Updated,
+}
+
+impl ListSort {
+    pub fn parse(value: &str) -> Result<Self, Error> {
+        match value {
+            "priority" => Ok(Self::Priority),
+            "newest" => Ok(Self::Newest),
+            "oldest" => Ok(Self::Oldest),
+            "updated" => Ok(Self::Updated),
+            _ => Err(Error::InvalidSort(value.to_owned())),
+        }
+    }
+
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Priority => "priority",
+            Self::Newest => "newest",
+            Self::Oldest => "oldest",
+            Self::Updated => "updated",
+        }
+    }
+}
+
 pub(crate) fn deserialize_project_id<'de, D>(deserializer: D) -> Result<u64, D::Error>
 where
     D: serde::Deserializer<'de>,
@@ -255,6 +286,15 @@ pub enum Error {
     InvalidProjectPath,
     EmptyProjectPatch,
     SetAndClear(&'static str),
+    InvalidTaskId(String),
+    InvalidSort(String),
+    EmptyPriorityFilter,
+    EmptyStatusFilter,
+    EmptyIdFilter,
+    ConflictingFilter {
+        left: &'static str,
+        right: &'static str,
+    },
 }
 
 impl std::fmt::Display for Error {
@@ -328,6 +368,26 @@ impl std::fmt::Display for Error {
             ),
             Self::EmptyProjectPatch => f.write_str("project update has no field changes"),
             Self::SetAndClear(field) => write!(f, "choose {field} or clear_{field}, not both"),
+            Self::InvalidTaskId(value) => {
+                write!(
+                    f,
+                    "invalid task id {value:?}; expected positive integer or T<id>"
+                )
+            }
+            Self::InvalidSort(value) => {
+                write!(
+                    f,
+                    "unknown sort {value:?}; expected priority, newest, oldest or updated"
+                )
+            }
+            Self::EmptyPriorityFilter => {
+                f.write_str("priority filter must name at least one of P0, P1, P2, P3 or 0..3")
+            }
+            Self::EmptyStatusFilter => f.write_str("status filter must name at least one status"),
+            Self::EmptyIdFilter => f.write_str("id filter must name at least one positive task id"),
+            Self::ConflictingFilter { left, right } => {
+                write!(f, "choose {left} or {right}, not both")
+            }
         }
     }
 }

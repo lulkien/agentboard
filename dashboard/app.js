@@ -58,8 +58,18 @@
     return pairs.map(([key, value]) => `${key}=${enc(String(value))}`).join('&');
   }
   function tasksUrl(f, offset) {
-    const q = query([['status', f.status], ['assignee', f.assignee], ['parent', f.parent],
-      ['offset', offset], ['project', f.project]]);
+    const q = query([
+      ['q', f.q],
+      ['id', f.id],
+      ['status', f.status],
+      ['priority', f.priority],
+      ['assignee', f.unassigned ? null : f.assignee],
+      ['unassigned', f.unassigned ? 'true' : null],
+      ['parent', f.parent],
+      ['sort', f.sort && f.sort !== 'newest' ? f.sort : null],
+      ['offset', offset],
+      ['project', f.project],
+    ]);
     return q ? `/tasks?${q}` : '/tasks';
   }
   function feedUrl(f, before) {
@@ -208,14 +218,25 @@
   }
 
   function tasks(d, projects) {
-    const f = { status: d.status, assignee: d.assignee, parent: d.parent, project: d.project };
+    const f = {
+      q: d.q || null,
+      id: d.id || null,
+      status: d.status || null,
+      priority: d.priority || null,
+      assignee: d.unassigned ? null : (d.assignee || null),
+      unassigned: Boolean(d.unassigned),
+      parent: d.parent,
+      sort: d.sort || 'newest',
+      project: d.project,
+    };
     const total = d.counts.reduce((sum, entry) => sum + entry.count, 0);
+    const selectedStatuses = f.status ? f.status.split(',').filter(Boolean) : [];
     const current = (on) => (on ? { 'aria-current': 'true' } : {});
     const chips = h('nav', { class: 'status-chips', 'aria-label': 'Task status' },
-      h('a', { class: 'status-chip', href: tasksUrl({ ...f, status: null }, null), ...current(d.status === null) },
+      h('a', { class: 'status-chip', href: tasksUrl({ ...f, status: null }, null), ...current(selectedStatuses.length === 0) },
         `All ${total}`),
       d.counts.map((entry) => h('a', { class: `status-chip status-${entry.status}`,
-        href: tasksUrl({ ...f, status: entry.status }, null), ...current(d.status === entry.status) },
+        href: tasksUrl({ ...f, status: entry.status }, null), ...current(selectedStatuses.includes(entry.status)) },
       `${entry.status} ${entry.count}`)));
 
     const offset = Math.min(d.offset, d.total);
@@ -226,17 +247,69 @@
       ? h('span', { class: 'page-arrow', 'aria-label': `${label} page`, 'aria-disabled': 'true' }, glyphText)
       : h('a', { class: 'page-arrow', 'aria-label': `${label} page`, rel, href }, glyphText));
 
+    const assigneeInput = h('input', {
+      name: 'assignee',
+      value: f.unassigned ? '' : (d.assignee || ''),
+      autocomplete: 'off',
+      disabled: f.unassigned,
+    });
+    const unassignedInput = h('input', {
+      type: 'checkbox',
+      name: 'unassigned',
+      value: 'true',
+      checked: f.unassigned,
+    });
+    const syncUnassigned = () => {
+      if (unassignedInput.checked) {
+        assigneeInput.value = '';
+        assigneeInput.disabled = true;
+      } else {
+        assigneeInput.disabled = false;
+      }
+    };
+    unassignedInput.addEventListener('change', syncUnassigned);
+    assigneeInput.addEventListener('input', () => {
+      if (assigneeInput.value.trim().length > 0 && unassignedInput.checked) {
+        unassignedInput.checked = false;
+        assigneeInput.disabled = false;
+      }
+    });
+    syncUnassigned();
+
+    const statusOptions = h('datalist', { id: 'status-options' },
+      d.counts.map((entry) => h('option', { value: entry.status })));
+    const priorityOptions = h('datalist', { id: 'priority-options' },
+      ['P0', 'P1', 'P2', 'P3'].map((prio) => h('option', { value: prio })));
+
+    const sortOptions = [
+      ['newest', 'Newest'],
+      ['priority', 'Priority'],
+      ['oldest', 'Oldest'],
+      ['updated', 'Recently updated'],
+    ];
+
     const panel = h('section', { class: 'panel' },
       h('form', { id: 'task-filter', method: 'get', action: '/tasks' },
+        h('label', null, 'Search',
+          h('input', { type: 'search', name: 'q', value: d.q || '', placeholder: 'ID, title, desc, goal', autocomplete: 'off' })),
+        h('label', null, 'IDs',
+          h('input', { name: 'id', value: d.id || '', placeholder: 'e.g. 12,T34', autocomplete: 'off' })),
         h('label', null, 'Status',
-          h('select', { name: 'status' }, h('option', { value: '' }, 'All statuses'),
-            d.counts.map((entry) => h('option', { value: entry.status,
-              selected: d.status === entry.status }, entry.status)))),
-        h('label', null, 'Assignee',
-          h('input', { name: 'assignee', value: d.assignee || '', autocomplete: 'off' })),
+          h('input', { name: 'status', value: d.status || '', list: 'status-options', placeholder: 'e.g. todo,blocked', autocomplete: 'off' })),
+        h('label', null, 'Priority',
+          h('input', { name: 'priority', value: d.priority || '', list: 'priority-options', placeholder: 'e.g. P0,P1', autocomplete: 'off' })),
+        h('label', null, 'Assignee', assigneeInput),
+        h('label', { class: 'checkbox-label' }, unassignedInput, 'Unassigned only'),
         h('label', null, 'Parent ID',
           h('input', { name: 'parent', inputmode: 'numeric', value: d.parent === null ? '' : d.parent })),
-        h('button', { type: 'submit' }, 'Apply filters')),
+        h('label', null, 'Sort',
+          h('select', { name: 'sort' },
+            sortOptions.map(([value, label]) => h('option', { value, selected: f.sort === value }, label)))),
+        h('div', { class: 'filter-actions' },
+          h('button', { type: 'submit' }, 'Apply filters'),
+          h('a', { class: 'filter-clear', href: url('/tasks') }, 'Clear'))),
+      statusOptions,
+      priorityOptions,
       d.project !== null
         ? h('input', { form: 'task-filter', type: 'hidden', name: 'project', value: d.project }) : null,
       d.parent !== null

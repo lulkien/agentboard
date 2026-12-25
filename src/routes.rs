@@ -1,5 +1,7 @@
-use crate::domain::{EventKind, Status};
-use crate::store::Cursor;
+use crate::domain::{EventKind, ListSort, Priority, Status};
+use crate::store::{
+    Cursor, normalize_query, parse_id_csv, parse_list_status_csv, parse_priority_csv,
+};
 
 /// A path or query the query grammar refuses.
 #[derive(Debug)]
@@ -23,9 +25,14 @@ pub struct Route {
 #[derive(Clone, Debug, Default)]
 pub struct Filters {
     pub project: Option<u64>,
-    pub status: Option<Status>,
+    pub q: Option<String>,
+    pub ids: Vec<u64>,
+    pub statuses: Vec<Status>,
+    pub priorities: Vec<Priority>,
     pub assignee: Option<String>,
+    pub unassigned: bool,
     pub parent: Option<u64>,
+    pub sort: Option<ListSort>,
     pub offset: usize,
     pub feed_task: Option<u64>,
     pub feed_kind: Option<EventKind>,
@@ -50,7 +57,7 @@ pub fn parse(path: &str, query: &str) -> Result<Route, BadQuery> {
         return Err(BadQuery);
     };
     let mut filters = Filters::default();
-    let mut seen = [false; 8];
+    let mut seen = [false; 13];
     if !query.is_empty() {
         for pair in query.split('&') {
             if pair.is_empty() {
@@ -68,6 +75,11 @@ pub fn parse(path: &str, query: &str) -> Result<Route, BadQuery> {
                 "kind" => 5,
                 "before" => 6,
                 "project" => 7,
+                "q" => 8,
+                "id" => 9,
+                "priority" => 10,
+                "unassigned" => 11,
+                "sort" => 12,
                 _ => return Err(BadQuery),
             };
             if seen[slot] {
@@ -76,7 +88,7 @@ pub fn parse(path: &str, query: &str) -> Result<Route, BadQuery> {
             seen[slot] = true;
             match key.as_str() {
                 "status" if !value.is_empty() => {
-                    filters.status = Some(Status::parse(&value).map_err(|_| BadQuery)?)
+                    filters.statuses = parse_list_status_csv(&value).map_err(|_| BadQuery)?
                 }
                 "status" => {}
                 "assignee" => {
@@ -105,13 +117,31 @@ pub fn parse(path: &str, query: &str) -> Result<Route, BadQuery> {
                     filters.project = Some(value.parse().map_err(|_| BadQuery)?)
                 }
                 "project" => {}
+                "q" => filters.q = normalize_query(&value),
+                "id" if !value.is_empty() => {
+                    filters.ids = parse_id_csv(&value).map_err(|_| BadQuery)?
+                }
+                "id" => {}
+                "priority" if !value.is_empty() => {
+                    filters.priorities = parse_priority_csv(&value).map_err(|_| BadQuery)?
+                }
+                "priority" => {}
+                "unassigned" => match value.as_str() {
+                    "" | "0" | "false" => filters.unassigned = false,
+                    "1" | "true" => filters.unassigned = true,
+                    _ => return Err(BadQuery),
+                },
+                "sort" if !value.is_empty() => {
+                    filters.sort = Some(ListSort::parse(&value).map_err(|_| BadQuery)?)
+                }
+                "sort" => {}
                 _ => unreachable!(),
             }
         }
     }
     let allowed = match page {
         Page::Board | Page::Epics | Page::Detail(_) => [7].as_slice(),
-        Page::Tasks => [0, 1, 2, 3, 7].as_slice(),
+        Page::Tasks => [0, 1, 2, 3, 7, 8, 9, 10, 11, 12].as_slice(),
         Page::Feed => [4, 5, 6, 7].as_slice(),
     };
     if seen
@@ -119,6 +149,9 @@ pub fn parse(path: &str, query: &str) -> Result<Route, BadQuery> {
         .enumerate()
         .any(|(slot, present)| *present && !allowed.contains(&slot))
     {
+        return Err(BadQuery);
+    }
+    if page == Page::Tasks && filters.unassigned && filters.assignee.is_some() {
         return Err(BadQuery);
     }
     Ok(Route { page, filters })
@@ -203,5 +236,62 @@ mod tests {
         );
         assert!(parse("/tasks", "project=1&project=2").is_err());
         assert!(parse("/", "foo=1").is_err());
+
+        // Extended /tasks query params.
+        let ok = parse(
+            "/tasks",
+            "q=+hello+world+&id=T1,2,T1&status=todo,blocked,review&priority=P2,0&unassigned=true&sort=updated",
+        )
+        .unwrap()
+        .filters;
+        assert_eq!(ok.q.as_deref(), Some("hello world"));
+        assert_eq!(ok.ids, vec![1, 2]);
+        assert_eq!(
+            ok.statuses,
+            vec![Status::Todo, Status::Blocked, Status::Reviewing]
+        );
+        assert_eq!(ok.priorities, vec![Priority::P0, Priority::P2]);
+        assert!(ok.unassigned);
+        assert_eq!(ok.sort, Some(ListSort::Updated));
+        assert_eq!(parse("/tasks", "q=%20%20").unwrap().filters.q, None);
+        assert!(parse("/tasks", "unassigned=true&assignee=").is_ok());
+        assert!(parse("/tasks", "unassigned=1").unwrap().filters.unassigned);
+        assert!(!parse("/tasks", "unassigned=0").unwrap().filters.unassigned);
+        assert!(
+            !parse("/tasks", "unassigned=false")
+                .unwrap()
+                .filters
+                .unassigned
+        );
+        assert!(!parse("/tasks", "unassigned=").unwrap().filters.unassigned);
+        for query in [
+            "id=0",
+            "id=1,",
+            "id=-1",
+            "id=abc",
+            "id=1&id=2",
+            "status=todo,",
+            "priority=p0",
+            "priority=4",
+            "priority=P0,",
+            "priority=P0&priority=P1",
+            "q=a&q=b",
+            "unassigned=yes",
+            "unassigned=true&assignee=coder",
+            "unassigned=true&assignee=%20",
+            "sort=bogus",
+            "all_projects=true",
+        ] {
+            assert!(parse("/tasks", query).is_err(), "accepted /tasks?{query}");
+        }
+        for (page, query) in [
+            ("/", "q=hi"),
+            ("/epics", "id=1"),
+            ("/feed", "priority=P0"),
+            ("/tasks/1", "unassigned=true"),
+            ("/feed", "sort=newest"),
+        ] {
+            assert!(parse(page, query).is_err(), "accepted {page}?{query}");
+        }
     }
 }

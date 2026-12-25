@@ -89,7 +89,9 @@ other's writes as `held by …`.
 agentboard add "title" [--description TEXT] [--goal TEXT] [--status S]
                       [--priority P0|P1|P2|P3] [--assignee NAME] [--parent ID]
                       [--project ID] [--new-actor]
-agentboard ls [--status S] [--assignee NAME] [--parent ID] [--project ID]
+agentboard ls [-q|--query TEXT] [--id CSV]... [--status CSV] [--priority CSV]...
+              [--assignee NAME] [--unassigned] [--parent ID] [--project ID]
+              [--all-projects] [--sort priority|newest|oldest|updated]
               [--all] [--limit N] [--offset N]
 agentboard get ID [--full] [--fields CSV] [--tail-comments N] [--comments-after CURSOR]
 agentboard epic ID
@@ -124,7 +126,14 @@ agentboard mcp-stdio
 Statuses: `todo`, `planning`, `implementing`, `blocked`, `reviewing`, `done`, `canceled`
 (the old input names `in_progress` and `review` are still accepted).
 
-- `ls` hides `done` and `canceled` unless `--all` is passed or a status is named.
+- `ls` hides `done` and `canceled` unless `--all`, `--status`, or `--id` is passed.
+  `-q`/`--query` runs case-insensitive whitespace-separated AND terms matching task ID (`N` or `TN`, exact token), title, description, and goal.
+  `--id` accepts CSV or repeatable positive IDs (`N` or `TN`); missing IDs return no match instead of erroring.
+  `--status` accepts a single status or CSV (e.g. `todo,blocked`).
+  `--priority` accepts `P0..P3` or `0..3` (CSV or repeatable).
+  `--unassigned` matches rows with no assignee and refuses beside `--assignee`.
+  `--all-projects` queries across all projects, ignoring `AGENTBOARD_PROJECT` and cwd, and refuses beside `--project`.
+  `--sort` chooses `priority` (default), `newest`, `oldest`, or `updated`.
 - Priority has four levels: `P0` (drop everything, do it right now), `P1` (really important, do as soon as possible), `P2` (do it after every P0 and P1 task is complete; default), and `P3` (parked, do only when the owner asks). Ordering is `P0..P3`, then `id`, and `claim` with no id skips `P3` and work assigned to someone else.
 - `get --tail-comments N` returns up to N newest comment events; `--comments-after CURSOR` returns comments after a bare sequence or board cursor. The output includes `comments_cursor` for the next delta read.
 - `get` truncates long text with `…`; `--full` prints stored text untouched, title
@@ -221,7 +230,7 @@ startup line and `GET /api/health` print the resolved board path and instance id
 While it runs it holds the board open, so `reset`, `grow` and migration refuse until it is stopped. See `PROTOCOL.md` for the guard and the stateless mode.
 
 The same port serves a read-only JSON API: `GET /api/board`, `/api/epics`,
-`/api/tasks`, `/api/tasks/ID`, `/api/feed` and `/api/projects`, all accepting
+`/api/tasks` (accepting `q`, `id`, `status`, `priority`, `assignee`, `unassigned`, `parent`, `sort`, `offset`, `project`), `/api/tasks/ID`, `/api/feed` and `/api/projects`, all accepting
 `?project=ID`; task `project_id` values in the API are always integers, never
 `null`. `PROTOCOL.md` lists the shapes and refusals.
 

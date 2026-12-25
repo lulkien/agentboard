@@ -685,6 +685,85 @@ def main():
             agents = s_ov.call("board_agents")[1]
             check("bad actors did not pollute roster", True, "analyst-7" not in agents and "${AGENTBOARD_ACTOR}" not in agents)
 
+        # Extended task_list query capabilities and refusals.
+        with tempfile.TemporaryDirectory() as d_query:
+            for name, path in [("A", "/qa"), ("B", "/qb")]:
+                subprocess.run([BIN, "--db", d_query, "project", "add", "--name", name, "--path", path], check=True, capture_output=True, text=True)
+            with Server(d_query, "manager", extra_env={"AGENTBOARD_PROJECT": "2"}) as sq:
+                sq.start()
+                sq.call("task_add", {"title": "Alpha parser", "description": "csv input", "goal": "zero overflow", "priority": "P2", "project": 1})
+                sq.call("task_add", {"title": "Beta ui", "status": "blocked", "assignee": "coder", "new_actor": True, "priority": "P0", "project": 2})
+                sq.call("task_add", {"title": "Gamma done", "description": "alpha archive", "status": "done", "priority": "P1", "project": 1})
+                for _ in range(7):
+                    sq.call("task_add", {"title": "filler", "priority": "P3", "assignee": "analyst", "new_actor": True, "project": 1})
+                # Bump T1 updated_at_ms above T2..T10.
+                sq.call("task_update", {"id": 1, "if_revision": 1, "title": "Alpha parser v2"})
+
+                is_err, body = sq.call("task_list", {"all_projects": True, "query": "ALPHA csv"})
+                check("task_list query AND matches", False, is_err)
+                has("task_list query finds T1", "T1 ", body)
+                check("task_list query total 1", True, "total 1 " in body)
+
+                is_err, body = sq.call("task_list", {"all_projects": True, "query": "1", "all": True})
+                has("task_list exact ID query matches T1", "T1 ", body)
+                check("task_list exact ID query skips T10", False, "T10 " in body)
+
+                is_err, body = sq.call("task_list", {"all_projects": True, "ids": [3, 999, 1]})
+                check("task_list ids ok", False, is_err)
+                has("task_list ids includes terminal T3", "T3 done", body)
+                has("task_list ids includes T1", "T1 ", body)
+                check("task_list ids skips missing ID", True, "total 2 " in body)
+
+                is_err, body = sq.call("task_list", {"all_projects": True, "status": "blocked,review,done"})
+                check("task_list status CSV ok", False, is_err)
+                has("task_list status CSV includes T2", "T2 blocked", body)
+                has("task_list status CSV includes T3", "T3 done", body)
+                check("task_list status CSV excludes T1", False, "T1 " in body)
+
+                for prio_arg, want_t1, want_t2, want_t3 in [
+                    (0, False, True, False),
+                    ("P0,1", False, True, True),
+                    (["P1", 0], False, True, True),
+                ]:
+                    is_err, body = sq.call("task_list", {"all_projects": True, "priority": prio_arg, "all": True})
+                    check(f"task_list priority {prio_arg!r} ok", False, is_err)
+                    check(f"task_list priority {prio_arg!r} T1", want_t1, "T1 " in body)
+                    check(f"task_list priority {prio_arg!r} T2", want_t2, "T2 " in body)
+                    check(f"task_list priority {prio_arg!r} T3", want_t3, "T3 " in body)
+
+                is_err, body = sq.call("task_list", {"all_projects": True, "unassigned": True, "all": True})
+                check("task_list unassigned ok", False, is_err)
+                has("task_list unassigned keeps T1", "T1 ", body)
+                has("task_list unassigned keeps T3", "T3 ", body)
+                check("task_list unassigned drops T2", False, "T2 " in body)
+
+                # all_projects overrides AGENTBOARD_PROJECT=2.
+                is_err, body = sq.call("task_list", {"all_projects": True, "all": True})
+                has("task_list all_projects sees project 1", "T1 ", body)
+                has("task_list all_projects sees project 2", "T2 ", body)
+
+                is_err, body = sq.call("task_list", {"all_projects": True, "ids": [1, 2, 3], "sort": "oldest"})
+                check("task_list sort oldest", ["T1", "T2", "T3"], [line.split()[0] for line in body.splitlines() if line.startswith("T")])
+                is_err, body = sq.call("task_list", {"all_projects": True, "ids": [1, 2, 3], "sort": "newest"})
+                check("task_list sort newest", ["T3", "T2", "T1"], [line.split()[0] for line in body.splitlines() if line.startswith("T")])
+                is_err, body = sq.call("task_list", {"all_projects": True, "ids": [1, 2, 3], "sort": "updated"})
+                check("task_list sort updated puts T1 first", "T1", body.splitlines()[0].split()[0])
+
+                for label, bad_args in [
+                    ("empty ids", {"ids": []}),
+                    ("zero id", {"ids": [0]}),
+                    ("empty priority array", {"priority": []}),
+                    ("CSV inside priority array", {"priority": ["P0,P1"]}),
+                    ("bad priority string", {"priority": "p0"}),
+                    ("out of range priority int", {"priority": 4}),
+                    ("unassigned with assignee", {"unassigned": True, "assignee": "coder"}),
+                    ("unassigned with empty assignee", {"unassigned": True, "assignee": ""}),
+                    ("all_projects with project", {"all_projects": True, "project": 1}),
+                    ("bad sort", {"sort": "bogus"}),
+                ]:
+                    reply = sq.send("tools/call", {"name": "task_list", "arguments": bad_args})
+                    check(f"task_list rejects {label} with -32602", -32602, reply.get("error", {}).get("code"))
+
     print(f"{passed}/{passed + failed} passed (mcp, lmdb)")
     return 0 if failed == 0 else 1
 

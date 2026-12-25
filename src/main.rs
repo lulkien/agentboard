@@ -9,7 +9,8 @@ use clap::Parser;
 use agentboard::domain::{self, EventKind, NewProject, NewTask, Status, TaskPatch};
 use agentboard::store::{
     AssigneeMatch, Board, BoardOptions, ClaimOutcome, Error as StoreError, FeedFilter, ListFilter,
-    TaskCommentsQuery, UpdateInput, WaitSpec, parse_status_csv,
+    TaskCommentsQuery, UpdateInput, WaitSpec, normalize_query, parse_id_csv, parse_list_status_csv,
+    parse_priority_csv, parse_status_csv,
 };
 use agentboard::{cli, render};
 
@@ -209,23 +210,79 @@ fn run(
             ))
         }
         Cmd::Ls {
+            query,
+            id,
             status,
+            priority,
             assignee,
+            unassigned,
             parent,
             project,
+            all_projects,
+            sort,
             all,
             limit,
             offset,
         } => {
-            let status = parse_status(status.as_deref())?;
+            if all_projects && project.is_some() {
+                return Err(domain::Error::ConflictingFilter {
+                    left: "all-projects",
+                    right: "project",
+                }
+                .into());
+            }
+            if unassigned && assignee.is_some() {
+                return Err(domain::Error::ConflictingFilter {
+                    left: "unassigned",
+                    right: "assignee",
+                }
+                .into());
+            }
+            let query = query.as_deref().and_then(normalize_query);
+            let mut ids = Vec::new();
+            for raw in &id {
+                for parsed in parse_id_csv(raw)? {
+                    if !ids.contains(&parsed) {
+                        ids.push(parsed);
+                    }
+                }
+            }
+            let statuses = status
+                .as_deref()
+                .map(parse_list_status_csv)
+                .transpose()?
+                .unwrap_or_default();
+            let mut priorities = Vec::new();
+            for raw in &priority {
+                for parsed in parse_priority_csv(raw)? {
+                    if !priorities.contains(&parsed) {
+                        priorities.push(parsed);
+                    }
+                }
+            }
+            priorities.sort_by_key(|p| p.rank());
+            let sort = sort
+                .as_deref()
+                .map(domain::ListSort::parse)
+                .transpose()?
+                .unwrap_or_default();
             let board = open(&path)?;
-            let project = resolve_project(&board, project)?;
+            let project = if all_projects {
+                None
+            } else {
+                resolve_project(&board, project)?
+            };
             let page = board.list(&ListFilter {
-                status,
+                statuses: &statuses,
+                priorities: &priorities,
+                ids: (!ids.is_empty()).then_some(ids.as_slice()),
+                query: query.as_deref(),
                 assignee: assignee.as_deref(),
+                unassigned,
                 parent,
                 project,
                 include_terminal: all,
+                sort,
                 limit,
                 offset,
             })?;

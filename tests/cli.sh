@@ -947,5 +947,81 @@ out=$(AGENTBOARD_DB="$canon_db" "$B" ls 2>&1); code=$?
 check "read-only ls without actor exit" "0" "$code"
 rm -rf "$canon_db"
 
+# --- extended ls query filters, all-projects, sort, and refusals ----------
+fresh ls-query
+"$B" project add --name alpha-proj --path "$PWD" >/dev/null
+"$B" project add --name beta-proj --path "$S/beta-proj" >/dev/null
+"$B" add "- dash alpha" --description "csv input" --goal "zero overflow" --priority P2 --project 1 >/dev/null
+"$B" add "beta blocked" --description "filter bar" --goal "fast" --status blocked --assignee coder --new-actor --priority P0 --project 2 >/dev/null
+"$B" add "gamma done" --description "alpha archive" --status done --priority P1 --project 0 >/dev/null
+for i in 4 5 6 7 8 9 10; do
+  "$B" add "filler item" --priority P3 --assignee analyst --new-actor --project 0 >/dev/null
+done
+# Bump T1 updated_at_ms after T2..T10.
+"$B" update 1 --if-revision 1 --title "- dash alpha v2" >/dev/null
+
+out=$("$B" ls --all-projects -q "- dash" --all)
+has "ls -q hyphen-leading query finds T1" "T1 " "$out"
+check "ls -q hyphen-leading total" 1 "$(printf '%s\n' "$out" | sed -n 's/^total \([0-9]*\).*/\1/p')"
+
+out=$("$B" ls --all-projects -q "1" --all)
+has "ls exact ID query matches T1" "T1 " "$out"
+lacks "ls exact ID query skips T10" "T10 " "$out"
+
+out=$("$B" ls --all-projects --id "T3,999" --id 1)
+has "ls --id CSV/repeatable includes terminal T3" "T3 done" "$out"
+has "ls --id CSV/repeatable includes T1" "T1 " "$out"
+check "ls --id skips missing ID non-corrupt" 2 "$(printf '%s\n' "$out" | sed -n 's/^total \([0-9]*\).*/\1/p')"
+
+out=$("$B" ls --all-projects --status blocked,review,done)
+has "ls --status CSV includes blocked" "T2 blocked" "$out"
+has "ls --status CSV includes done" "T3 done" "$out"
+lacks "ls --status CSV excludes todo" "T1 todo" "$out"
+
+out=$("$B" ls --all-projects --priority P0,1 --priority P1 --all)
+has "ls --priority CSV/repeatable includes P0" "T2 " "$out"
+has "ls --priority CSV/repeatable includes P1" "T3 " "$out"
+lacks "ls --priority excludes P2" "T1 " "$out"
+
+out=$("$B" ls --all-projects --unassigned --all)
+has "ls --unassigned includes T1" "T1 " "$out"
+has "ls --unassigned includes T3" "T3 " "$out"
+lacks "ls --unassigned excludes assigned T2" "T2 " "$out"
+
+# --all-projects ignores AGENTBOARD_PROJECT (even malformed) and cwd.
+out=$(AGENTBOARD_PROJECT=notanumber "$B" ls --all-projects --all)
+code=$?
+check "ls --all-projects ignores malformed AGENTBOARD_PROJECT" 0 "$code"
+has "ls --all-projects sees project 1" "T1 " "$out"
+has "ls --all-projects sees project 2" "T2 " "$out"
+has "ls --all-projects sees standalone" "T3 " "$out"
+
+out=$("$B" ls --all-projects --id 1,2,3 --sort oldest)
+check "ls --sort oldest order" "T1 T2 T3" "$(printf '%s ' $(printf '%s\n' "$out" | sed -n 's/^\(T[0-9]*\) .*/\1/p') | sed 's/ $//')"
+out=$("$B" ls --all-projects --id 1,2,3 --sort newest)
+check "ls --sort newest order" "T3 T2 T1" "$(printf '%s ' $(printf '%s\n' "$out" | sed -n 's/^\(T[0-9]*\) .*/\1/p') | sed 's/ $//')"
+out=$("$B" ls --all-projects --id 1,2,3 --sort updated)
+check "ls --sort updated puts T1 first" "T1" "$(printf '%s\n' "$out" | sed -n '1p' | awk '{print $1}')"
+
+for bad in "0" "-1" "" "abc" "1,"; do
+  out=$("$B" ls --id "$bad" 2>&1); code=$?
+  check "ls --id '$bad' exits 1" 1 "$code"
+done
+for bad in "-3" "p0" "4" ""; do
+  out=$("$B" ls --priority "$bad" 2>&1); code=$?
+  check "ls --priority '$bad' exits 1" 1 "$code"
+done
+out=$("$B" ls --unassigned --assignee coder 2>&1); code=$?
+check "ls --unassigned --assignee exits 1" 1 "$code"
+has "ls --unassigned --assignee names conflict" "not both" "$out"
+out=$("$B" ls --unassigned --assignee "" 2>&1); code=$?
+check "ls --unassigned --assignee empty exits 1" 1 "$code"
+out=$("$B" ls --all-projects --project 1 2>&1); code=$?
+check "ls --all-projects --project exits 1" 1 "$code"
+has "ls --all-projects --project names conflict" "not both" "$out"
+out=$("$B" ls --sort bogus 2>&1); code=$?
+check "ls --sort bogus exits 1" 1 "$code"
+has "ls --sort bogus names options" "priority, newest, oldest or updated" "$out"
+
 echo "$pass/$n passed (cli, lmdb)"
 [ "$fail" -eq 0 ]

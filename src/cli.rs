@@ -82,14 +82,43 @@ pub enum Cmd {
     },
     /// List tasks, lowest priority first
     Ls {
-        #[arg(long)]
+        /// Keyword search (matches ID, title, description, goal; AND terms)
+        #[arg(short = 'q', long, allow_hyphen_values = true)]
+        query: Option<String>,
+        /// Explicit task ID(s) (CSV or repeatable; accepts N or TN)
+        #[arg(
+            long,
+            value_name = "ID",
+            action = clap::ArgAction::Append,
+            allow_hyphen_values = true
+        )]
+        id: Vec<String>,
+        /// Status name or CSV of statuses
+        #[arg(long, value_name = "CSV")]
         status: Option<String>,
+        /// Priority filter (P0..P3 or 0..3; CSV or repeatable)
+        #[arg(
+            long,
+            value_name = "PRIO",
+            action = clap::ArgAction::Append,
+            allow_hyphen_values = true
+        )]
+        priority: Vec<String>,
         #[arg(long)]
         assignee: Option<String>,
+        /// Match only unassigned tasks
+        #[arg(long)]
+        unassigned: bool,
         #[arg(long, value_name = "ID")]
         parent: Option<u64>,
         #[arg(long, value_name = "ID")]
         project: Option<u64>,
+        /// Query across all projects, ignoring AGENTBOARD_PROJECT and cwd
+        #[arg(long)]
+        all_projects: bool,
+        /// Sort order: priority, newest, oldest, or updated
+        #[arg(long)]
+        sort: Option<String>,
         /// Include done and canceled rows
         #[arg(long)]
         all: bool,

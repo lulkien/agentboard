@@ -11,7 +11,7 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use serde_json::{Value, json};
 
-use crate::domain::{Event, Status, Task, now_ms};
+use crate::domain::{Event, ListSort, Status, Task, now_ms};
 use crate::routes::{self, Filters, Page, Route};
 use crate::store::{
     Board, Cursor, EpicRow, Error as StoreError, FeedFilter, ListFilter, MAX_LIST_LIMIT, TaskPage,
@@ -162,31 +162,67 @@ pub(super) fn epics_json_for_test(board: &Board, project: Option<u64>) -> Value 
 fn tasks_json(board: &Board, route: Route) -> Result<Value, ApiError> {
     let Filters {
         project,
-        status,
+        q,
+        ids,
+        statuses,
+        priorities,
         assignee,
+        unassigned,
         parent,
+        sort,
         offset,
         ..
     } = route.filters;
     if let Some(parent) = parent {
         board.get(parent)?.ok_or(ApiError::Missing)?;
     }
+    let sort = sort.unwrap_or(ListSort::Newest);
     let filter = ListFilter {
-        status,
+        statuses: &statuses,
+        priorities: &priorities,
+        ids: (!ids.is_empty()).then_some(ids.as_slice()),
+        query: q.as_deref(),
         assignee: assignee.as_deref(),
+        unassigned,
         parent,
         project,
         include_terminal: true,
+        sort,
         limit: PAGE_SIZE.min(MAX_LIST_LIMIT),
         offset,
     };
-    let page = board.list_newest(&filter)?;
+    let page = if sort == ListSort::Newest {
+        board.list_newest(&filter)?
+    } else {
+        board.list(&filter)?
+    };
     let status_counts = board.status_counts(&filter)?;
+    let id_csv =
+        (!ids.is_empty()).then(|| ids.iter().map(u64::to_string).collect::<Vec<_>>().join(","));
+    let status_csv = (!statuses.is_empty()).then(|| {
+        statuses
+            .iter()
+            .map(|status| status.as_str())
+            .collect::<Vec<_>>()
+            .join(",")
+    });
+    let priority_csv = (!priorities.is_empty()).then(|| {
+        priorities
+            .iter()
+            .map(|priority| priority.as_str())
+            .collect::<Vec<_>>()
+            .join(",")
+    });
     Ok(json!({
         "project": project,
-        "status": status.map(Status::as_str),
+        "q": q,
+        "id": id_csv,
+        "status": status_csv,
+        "priority": priority_csv,
         "assignee": assignee,
+        "unassigned": unassigned,
         "parent": parent,
+        "sort": sort.as_str(),
         "offset": offset,
         "page_size": PAGE_SIZE,
         "total": page.total,
@@ -202,13 +238,11 @@ fn detail_json(board: &Board, route: Route) -> Result<Value, ApiError> {
     };
     let task = board.get(id)?.ok_or(ApiError::Missing)?;
     let children: TaskPage = board.list(&ListFilter {
-        status: None,
-        assignee: None,
         parent: Some(id),
-        project: None,
         include_terminal: true,
         limit: DETAIL_CHILDREN,
         offset: 0,
+        ..ListFilter::default()
     })?;
     let epic = if children.total > 0 {
         let epic = board.epic(id)?;

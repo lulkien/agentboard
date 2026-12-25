@@ -41,7 +41,10 @@ pub use feed::{
     Cursor, FeedFilter, FeedPage, OlderFeedPage, TaskComments, TaskCommentsQuery, TaskRecord,
     WAIT_DEFAULT_MS, WAIT_MAX_MS,
 };
-pub use list::{Brief, Epic, ListFilter, MAX_LIST_LIMIT, TaskPage};
+pub use list::{
+    Brief, Epic, ListFilter, ListSort, MAX_LIST_LIMIT, TaskPage, normalize_query, parse_id_csv,
+    parse_id_token, parse_list_status_csv, parse_priority_csv,
+};
 pub use open::{Board, BoardOptions, Error, GrowOutcome, Metadata, ResetOutcome, Result};
 pub use overview::{Held, Lane, Overview};
 pub use tasks::{Added, Agent, ClaimOutcome, UpdateInput, Updated};

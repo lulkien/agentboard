@@ -57,18 +57,21 @@ non-null `id`, while notifications and non-JSON lines without an `id` receive no
 
 Six GET endpoints, one per dashboard page, behind the same guard: `/api/board`,
 `/api/epics`, `/api/tasks`, `/api/tasks/ID`, `/api/feed` and `/api/projects`. They
-take the dashboard's query grammar (`project`; `status`, `assignee`, `parent`,
-`offset` on tasks; `task`, `kind`, `before` on the feed) and refuse it the same
-way: unknown, duplicate or malformed keys and a key the endpoint does not take are
-400; a missing task, parent or `project` is 404; any non-GET method is 405. There
+take the dashboard's query grammar (`project`; `q`, `id`, `status` CSV, `priority` CSV,
+`assignee`, `unassigned`, `parent`, `sort`, `offset` on tasks; `task`, `kind`, `before`
+on the feed) and refuse it the same way: unknown, duplicate or malformed keys,
+`unassigned` combined with a non-empty `assignee`, and a key the endpoint does not take are
+400; a missing task, parent or `project` is 404 (a missing explicit `id` returns 200 with
+empty `tasks` and `total: 0`); any non-GET method is 405. There
 is no write route. Bodies are JSON; task rows are summaries (`id`, `title`,
 `status`, `priority`, `assignee`, `parent_id`, `project_id`, `revision`,
 `created_at_ms`, `updated_at_ms`) with the client-facing status names. `project_id`
 is always an integer, including `0` for `standalone`, never `null`, and only
 `/api/tasks/ID` adds `description`, `goal`, `reporter` and the three reports.
-`counts` is every status as `{status, count}`. `/api/board` caps each lane,
+`counts` is every status as `{status, count}` (honouring all task filters except
+`status`, including terminal rows). `/api/board` caps each lane,
 the attention list and each held list at 8 rows beside their `total`; `/api/tasks`
-pages 20 newest-first with `total`/`more`; `/api/feed` pages 20 events in ascending
+pages 20 rows defaulting to `newest` (with `priority`, `oldest`, `updated` optional) and `total`/`more`; `/api/feed` pages 20 events in ascending
 order with `older` and an opaque `before` cursor (`instance:seq`) for the next
 older page. Reads never move the event cursor.
 
@@ -124,13 +127,22 @@ by `{ "old_chars": 0, "new_chars": N }` size pairs rather than their text.
 ### task_list
 
 ```json
-{"status": "optional", "assignee": "optional", "parent": 3,
- "project": 1, "all": false, "limit": 20, "offset": 0}
+{"query": "optional", "ids": [1, 2], "status": "todo,blocked",
+ "priority": "P0,P1", "assignee": "optional", "unassigned": false,
+ "parent": 3, "project": 1, "all_projects": false, "sort": "priority",
+ "all": false, "limit": 20, "offset": 0}
 ```
 
 One line per task, or the single line `no tasks` when the filter matches nothing, then
-`total N cursor <cursor>`, then `more true` when another page follows. `limit` clamps to 1..200. An explicit `status` is honoured even when
-it is terminal.
+`total N cursor <cursor>`, then `more true` when another page follows. `limit` clamps to 1..200.
+`query` runs case-insensitive whitespace-separated AND terms matching ID (`N` or `TN`, exact token), title, description, and goal.
+`ids` takes positive integers and includes terminal rows unless `status` excludes them; missing IDs match nothing.
+`status` accepts a single status or CSV (legacy names `in_progress`/`review` remain accepted).
+`priority` accepts `P0..P3`/`0..3`, CSV string, integer `0..3`, or an array of single values.
+`unassigned: true` refuses beside `assignee`.
+`all_projects: true` ignores URL `?project=` and refuses beside `project`.
+`sort` accepts `priority` (default), `newest`, `oldest`, or `updated`.
+An explicit `status` or `ids` filter is honoured even when matching terminal rows.
 
 ### task_get
 

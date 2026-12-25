@@ -71,13 +71,10 @@ fn status_patch(status: Status) -> TaskPatch {
 
 fn list_all() -> ListFilter<'static> {
     ListFilter {
-        status: None,
-        assignee: None,
-        parent: None,
-        project: None,
         include_terminal: true,
         limit: 50,
         offset: 0,
+        ..ListFilter::default()
     }
 }
 
@@ -237,7 +234,7 @@ fn claim_walks_the_index_and_skips_foreign_rows() {
     };
     assert_eq!(updated.task.id, held.id);
     let mut filter = list_all();
-    filter.status = Some(Status::Todo);
+    filter.statuses = &[Status::Todo];
     assert!(board.list(&filter).unwrap().tasks.is_empty());
 }
 
@@ -473,7 +470,7 @@ fn holder_releases_a_row_to_todo_in_one_write() {
     assert_eq!(after.next_event_seq, before.next_event_seq + 1);
     // Both indexes agree with the new record.
     let mut filter = list_all();
-    filter.status = Some(Status::Todo);
+    filter.statuses = &[Status::Todo];
     assert_eq!(
         board
             .list(&filter)
@@ -484,7 +481,7 @@ fn holder_releases_a_row_to_todo_in_one_write() {
             .collect::<Vec<_>>(),
         vec![task.id]
     );
-    filter.status = None;
+    filter.statuses = &[];
     filter.assignee = Some("alice");
     assert!(board.list(&filter).unwrap().tasks.is_empty());
     assert_eq!(
@@ -827,7 +824,7 @@ fn list_filters_pages_and_brief_counts() {
     );
     filter.offset = 0;
     filter.limit = 50;
-    filter.status = Some(Status::Todo);
+    filter.statuses = &[Status::Todo];
     assert_eq!(
         board
             .list_newest(&filter)
@@ -838,7 +835,7 @@ fn list_filters_pages_and_brief_counts() {
             .collect::<Vec<_>>(),
         vec![child.id, middle.id, low.id]
     );
-    filter.status = None;
+    filter.statuses = &[];
     filter.assignee = Some("alice");
     assert_eq!(
         board
@@ -863,7 +860,7 @@ fn list_filters_pages_and_brief_counts() {
         vec![child.id]
     );
     filter.parent = None;
-    filter.status = Some(Status::Done);
+    filter.statuses = &[Status::Done];
     assert_eq!(
         board
             .list(&filter)
@@ -1914,7 +1911,7 @@ fn eight_processes_claim_each_task_exactly_once() {
     }
     assert_eq!(claimed_events, 24);
     let mut filter = list_all();
-    filter.status = Some(Status::Implementing);
+    filter.statuses = &[Status::Implementing];
     assert_eq!(board.list(&filter).unwrap().total, 24);
     assert!(board.claim("worker-0", None, 99).unwrap() == ClaimOutcome::NoWork);
 }
@@ -2313,13 +2310,13 @@ fn explicit_status_filter_reaches_terminal_rows() {
         .task;
     let mut filter = list_all();
     filter.include_terminal = false;
-    filter.status = Some(Status::Done);
+    filter.statuses = &[Status::Done];
     let page = board.list(&filter).unwrap();
     assert_eq!(
         page.tasks.iter().map(|task| task.id).collect::<Vec<_>>(),
         vec![done.id]
     );
-    filter.status = None;
+    filter.statuses = &[];
     assert!(board.list(&filter).unwrap().tasks.is_empty());
 }
 

@@ -18,7 +18,7 @@ use crate::domain::{self, EventKind, NewTask, Status, TaskPatch};
 use crate::render;
 use crate::store::{
     Board as BoardHandle, Error as StoreError, FeedFilter, ListFilter, TaskCommentsQuery,
-    UpdateInput,
+    UpdateInput, normalize_query, parse_list_status_csv, parse_priority_csv,
 };
 
 const NAME: &str = "agentboard";
@@ -77,6 +77,64 @@ fn parse_priority_value(value: serde_json::Value) -> Result<i32, ErrorData> {
                 domain::Error::UnknownPriority(n.to_string()).to_string()
             )),
         },
+        other => Err(err(
+            domain::Error::UnknownPriority(other.to_string()).to_string()
+        )),
+    }
+}
+
+fn parse_priority_filter_value(
+    value: serde_json::Value,
+) -> Result<Vec<domain::Priority>, ErrorData> {
+    match value {
+        serde_json::Value::String(s) => parse_priority_csv(&s).map_err(|e| err(e.to_string())),
+        serde_json::Value::Number(n) => match n.as_i64() {
+            Some(raw) if (0..=3).contains(&raw) => {
+                Ok(vec![domain::Priority::from_stored(raw as i32)])
+            }
+            Some(raw) => Err(err(domain::Error::InvalidPriority(raw as i32).to_string())),
+            None => Err(err(
+                domain::Error::UnknownPriority(n.to_string()).to_string()
+            )),
+        },
+        serde_json::Value::Array(items) => {
+            if items.is_empty() {
+                return Err(err(domain::Error::EmptyPriorityFilter.to_string()));
+            }
+            let mut priorities = Vec::new();
+            for item in items {
+                let priority = match item {
+                    serde_json::Value::String(s) => {
+                        domain::Priority::parse(s.trim()).map_err(|e| err(e.to_string()))?
+                    }
+                    serde_json::Value::Number(n) => match n.as_i64() {
+                        Some(raw) if (0..=3).contains(&raw) => {
+                            domain::Priority::from_stored(raw as i32)
+                        }
+                        Some(raw) => {
+                            return Err(
+                                err(domain::Error::InvalidPriority(raw as i32).to_string()),
+                            );
+                        }
+                        None => {
+                            return Err(err(
+                                domain::Error::UnknownPriority(n.to_string()).to_string()
+                            ));
+                        }
+                    },
+                    other => {
+                        return Err(err(
+                            domain::Error::UnknownPriority(other.to_string()).to_string()
+                        ));
+                    }
+                };
+                if !priorities.contains(&priority) {
+                    priorities.push(priority);
+                }
+            }
+            priorities.sort_by_key(|p| p.rank());
+            Ok(priorities)
+        }
         other => Err(err(
             domain::Error::UnknownPriority(other.to_string()).to_string()
         )),
@@ -148,14 +206,36 @@ pub struct AddArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct ListArgs {
+    /// Keyword search (matches ID, title, description, goal; AND terms)
+    #[serde(default)]
+    pub query: Option<String>,
+    /// Explicit task IDs (positive integers; includes terminal rows unless excluded by status)
+    #[serde(default)]
+    pub ids: Option<Vec<u64>>,
+    /// Status name or CSV of statuses
     #[serde(default)]
     pub status: Option<String>,
+    #[schemars(
+        with = "Option<String>",
+        description = "Priority filter: P0..P3 or 0..3, CSV string, integer 0..3, or array of them"
+    )]
+    #[serde(default)]
+    pub priority: Option<serde_json::Value>,
     #[serde(default)]
     pub assignee: Option<String>,
+    /// Match only unassigned tasks
+    #[serde(default)]
+    pub unassigned: bool,
     #[serde(default)]
     pub parent: Option<u64>,
     #[serde(default)]
     pub project: Option<u64>,
+    /// Query across all projects, ignoring URL ?project=
+    #[serde(default)]
+    pub all_projects: bool,
+    /// Sort order: priority (default), newest, oldest, or updated
+    #[serde(default)]
+    pub sort: Option<String>,
     /// Include done and canceled rows
     #[serde(default)]
     pub all: bool,
@@ -364,7 +444,7 @@ impl Board {
 
     #[tool(
         name = "task_list",
-        description = "List tasks by status, assignee, parent or project",
+        description = "List tasks with keyword, id, status, priority, assignee, parent, project and sort filters",
         annotations(read_only_hint = true)
     )]
     async fn task_list(
@@ -373,27 +453,83 @@ impl Board {
         extensions: Extensions,
     ) -> Result<CallToolResult, ErrorData> {
         let scope = request_scope(&extensions)?;
-        let status = match args.status.as_deref() {
-            Some(raw) => Some(Status::parse(raw).map_err(|e| err(e.to_string()))?),
-            None => None,
-        };
         let ListArgs {
+            query,
+            ids,
+            status,
+            priority,
             assignee,
+            unassigned,
             parent,
             project,
+            all_projects,
+            sort,
             all,
             limit,
             offset,
-            ..
         } = args;
+        if all_projects && project.is_some() {
+            return Err(err(domain::Error::ConflictingFilter {
+                left: "all_projects",
+                right: "project",
+            }
+            .to_string()));
+        }
+        if unassigned && assignee.is_some() {
+            return Err(err(domain::Error::ConflictingFilter {
+                left: "unassigned",
+                right: "assignee",
+            }
+            .to_string()));
+        }
+        let query = query.as_deref().and_then(normalize_query);
+        let ids = match ids {
+            Some(list) => {
+                if list.is_empty() {
+                    return Err(err(domain::Error::EmptyIdFilter.to_string()));
+                }
+                let mut deduped = Vec::with_capacity(list.len());
+                for id in list {
+                    if id == 0 {
+                        return Err(err(domain::Error::InvalidTaskId("0".into()).to_string()));
+                    }
+                    if !deduped.contains(&id) {
+                        deduped.push(id);
+                    }
+                }
+                Some(deduped)
+            }
+            None => None,
+        };
+        let statuses = match status.as_deref() {
+            Some(raw) => parse_list_status_csv(raw).map_err(|e| err(e.to_string()))?,
+            None => Vec::new(),
+        };
+        let priorities = match priority {
+            Some(value) => parse_priority_filter_value(value)?,
+            None => Vec::new(),
+        };
+        let sort = match sort.as_deref() {
+            Some(raw) => domain::ListSort::parse(raw).map_err(|e| err(e.to_string()))?,
+            None => domain::ListSort::default(),
+        };
         let page = blocking(&self.board, move |board| {
-            let project = call_project(project, &scope);
+            let project = if all_projects {
+                None
+            } else {
+                call_project(project, &scope)
+            };
             board.list(&ListFilter {
-                status,
+                statuses: &statuses,
+                priorities: &priorities,
+                ids: ids.as_deref(),
+                query: query.as_deref(),
                 assignee: assignee.as_deref(),
+                unassigned,
                 parent,
                 project,
                 include_terminal: all,
+                sort,
                 limit: limit.unwrap_or(20),
                 offset: offset.unwrap_or(0),
             })

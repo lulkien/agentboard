@@ -212,6 +212,40 @@ def api_checks(scratch):
         check("project 2 lists only its row", [53], [t["id"] for t in scoped["tasks"]])
         check("scoped status counts add up", 1, sum(c["count"] for c in scoped["counts"]))
 
+        # Extended /api/tasks filters, counts, missing id, whitespace q, and sort.
+        status, qres = get_json(daemon, "/api/tasks?q=Page%20task%2005")
+        check("q filter is 200", 200, status)
+        check("q filter echoes q", "Page task 05", qres["q"])
+        check("q filter finds matching row", 1, qres["total"])
+        check("q filter counts reflect q", 1, sum(c["count"] for c in qres["counts"]))
+        status, qblank = get_json(daemon, "/api/tasks?q=%20%20")
+        check("whitespace q is unfiltered", (200, None, 56), (status, qblank["q"], qblank["total"]))
+        status, idres = get_json(daemon, "/api/tasks?id=T2,999,3")
+        check("id CSV filter is 200", 200, status)
+        check("id CSV includes terminal T2 and T3, skips missing 999", [3, 2], [t["id"] for t in idres["tasks"]])
+        check("id CSV echoes id", "2,999,3", idres["id"])
+        check("id CSV status counts reflect ids", 2, sum(c["count"] for c in idres["counts"]))
+        status, idmiss = get_json(daemon, "/api/tasks?id=999")
+        check("missing id returns 200 empty", (200, 0, []), (status, idmiss["total"], idmiss["tasks"]))
+        status, ms = get_json(daemon, "/api/tasks?status=blocked,review")
+        check("multi-status CSV works", [7, 6], [t["id"] for t in ms["tasks"]])
+        check("multi-status CSV echoes canonical names", "blocked,reviewing", ms["status"])
+        status, prio = get_json(daemon, "/api/tasks?priority=P0,0")
+        check("priority filter matches P0", [3], [t["id"] for t in prio["tasks"]])
+        check("priority filter echoes P0", "P0", prio["priority"])
+        status, unass = get_json(daemon, "/api/tasks?unassigned=true&assignee=")
+        check("unassigned with empty assignee is 200", 200, status)
+        check("unassigned excludes held rows", True, all(t["assignee"] is None for t in unass["tasks"]))
+        check("unassigned echoes true", True, unass["unassigned"])
+        status, oldest = get_json(daemon, "/api/tasks?id=2,3,4&sort=oldest")
+        check("sort oldest works", (200, "oldest", [2, 3, 4]), (status, oldest["sort"], [t["id"] for t in oldest["tasks"]]))
+        status, newest_s = get_json(daemon, "/api/tasks?id=2,3,4&sort=newest")
+        check("sort newest works", (200, "newest", [4, 3, 2]), (status, newest_s["sort"], [t["id"] for t in newest_s["tasks"]]))
+        status, prio_s = get_json(daemon, "/api/tasks?id=2,3,4&sort=priority")
+        check("sort priority puts P0 T3 first", (200, "priority", 3), (status, prio_s["sort"], prio_s["tasks"][0]["id"]))
+        status, upd_s = get_json(daemon, "/api/tasks?id=2,3,4&sort=updated")
+        check("sort updated is 200", (200, "updated"), (status, upd_s["sort"]))
+
         # Detail.
         status, detail = get_json(daemon, "/api/tasks/3")
         check("detail is 200", 200, status)
@@ -272,7 +306,13 @@ def api_checks(scratch):
                        "/api/epics?task=1", "/api/feed?before=zzz", "/api/feed?before=foreign:5", "/api/feed?kind=bogus",
                        "/api/feed?status=todo", "/api/projects?kind=x", "/api/tasks/abc", "/api/tasks/0",
                        "/api/board?project=x", "/api/board?project=1&project=1",
-                       "/api/tasks?x", "/api/tasks?&", "/api/tasks?status=%zz"]:
+                       "/api/tasks?x", "/api/tasks?&", "/api/tasks?status=%zz",
+                       "/api/tasks?all_projects=true", "/api/tasks?unassigned=true&assignee=coder",
+                       "/api/tasks?unassigned=true&assignee=%20", "/api/tasks?id=0",
+                       "/api/tasks?id=1&id=2", "/api/tasks?priority=p0", "/api/tasks?priority=P0&priority=P1",
+                       "/api/tasks?q=a&q=b", "/api/tasks?sort=bogus", "/api/board?q=hi",
+                       "/api/epics?id=1", "/api/feed?priority=P0", "/api/tasks/1?unassigned=true",
+                       "/api/feed?sort=newest"]:
             check(f"400 for {target}", 400, daemon.request("GET", target)[0])
         for target in ["/api/tasks/999", "/api/tasks?parent=999", "/api/board?project=9", "/api/feed?project=9",
                        "/api/epics?project=9", "/api/projects?project=9", "/api/tasks/1/extra", "/api/nope"]:
@@ -600,6 +640,12 @@ def main():
         listing = daemon.call("/mcp/coder?project=1", "task_list", {"project": 2})
         has("a tool argument beats the URL project", "B row", listing)
         check("a tool argument replaces the URL project", False, "A row" in listing)
+        listing = daemon.call("/mcp/coder?project=1", "task_list", {"all_projects": True})
+        has("all_projects beats URL project (A)", "A row", listing)
+        has("all_projects beats URL project (B)", "B row", listing)
+        has("all_projects beats URL project (loose)", "loose row", listing)
+        status, body = daemon.rpc("/mcp/coder?project=1", "tools/call", {"name": "task_list", "arguments": {"all_projects": True, "project": 2}})
+        check("all_projects with project is -32602 over HTTP", -32602, json.loads(body).get("error", {}).get("code"))
         brief = daemon.call("/mcp/coder?project=1", "board_brief")
         has("?project= scopes board_brief", "todo 1 ", brief)
         has("the unscoped brief counts the whole board", "todo 3 ", daemon.call("/mcp/coder", "board_brief"))

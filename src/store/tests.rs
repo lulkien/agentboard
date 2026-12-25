@@ -430,8 +430,11 @@ fn task_head_decodes_scan_fields_without_allocating_long_text() {
             .collect::<Vec<_>>()
     };
     let filter_matches = |task: &&crate::domain::Task, filter: &super::ListFilter<'_>| {
-        (filter.status.is_none_or(|status| task.status == status))
-            && (filter.include_terminal || filter.status.is_some() || !task.status.is_terminal())
+        (filter.statuses.is_empty() || filter.statuses.contains(&task.status))
+            && (filter.include_terminal
+                || !filter.statuses.is_empty()
+                || filter.ids.is_some()
+                || !task.status.is_terminal())
             && filter
                 .assignee
                 .is_none_or(|assignee| task.assignee.as_deref() == Some(assignee))
@@ -450,13 +453,13 @@ fn task_head_decodes_scan_fields_without_allocating_long_text() {
         (Some(escaped), None, Some(project_b)),
     ] {
         let filter = super::ListFilter {
-            status: None,
             assignee,
             parent,
             project,
             include_terminal: true,
             limit: 200,
             offset: 0,
+            ..super::ListFilter::default()
         };
         let expected: Vec<_> = full_tasks
             .iter()
@@ -614,13 +617,10 @@ fn task_head_decodes_scan_fields_without_allocating_long_text() {
     }
 
     let page_filter = super::ListFilter {
-        status: None,
-        assignee: None,
-        parent: None,
-        project: None,
         include_terminal: true,
         limit: 5,
         offset: 0,
+        ..super::ListFilter::default()
     };
     let matches: Vec<_> = full_tasks
         .iter()
@@ -695,13 +695,11 @@ fn legacy_null_and_missing_project_ids_read_as_standalone() {
     assert_eq!(board.get(second.id).unwrap().unwrap().project_id, 0);
     let page = board
         .list(&super::ListFilter {
-            status: None,
-            assignee: None,
-            parent: None,
             project: Some(0),
             include_terminal: true,
             limit: 20,
             offset: 0,
+            ..super::ListFilter::default()
         })
         .unwrap();
     assert_eq!(page.total, 2);
@@ -2079,4 +2077,379 @@ fn legacy_raw_priority_rows_remain_readable_without_rewrite() {
         crate::domain::Priority::from_stored(read.priority),
         crate::domain::Priority::P0
     );
+}
+
+#[test]
+fn extended_list_filter_queries_sorts_counts_and_refusals() {
+    use crate::domain::{ListSort, Priority};
+
+    let scratch = Scratch::new();
+    let board = Board::open_with_options(scratch.path(), options()).unwrap();
+    let p1 = board
+        .add_project(NewProject {
+            project_name: "p1".into(),
+            project_path: "/p1".into(),
+        })
+        .unwrap()
+        .project_id;
+    let add_task = |title: &str,
+                    desc: &str,
+                    goal: &str,
+                    status: Status,
+                    prio: i32,
+                    assignee: Option<&str>,
+                    project: u64,
+                    at: i64| {
+        board
+            .add(
+                "manager",
+                NewTask {
+                    title: title.into(),
+                    description: desc.into(),
+                    goal: goal.into(),
+                    status,
+                    priority: prio,
+                    assignee: assignee.map(str::to_owned),
+                    parent_id: None,
+                    project_id: Some(project),
+                },
+                true,
+                at,
+            )
+            .unwrap()
+            .task
+    };
+
+    let t1 = add_task(
+        "Alpha parser",
+        "handles CSV input",
+        "zero crashes",
+        Status::Todo,
+        2,
+        None,
+        0,
+        10,
+    );
+    let t2 = add_task(
+        "Beta UI",
+        "responsive filter bar",
+        "zero overflow",
+        Status::Blocked,
+        0,
+        Some("coder"),
+        p1,
+        20,
+    );
+    let t3 = add_task(
+        "Gamma done",
+        "alpha archival",
+        "complete",
+        Status::Done,
+        1,
+        None,
+        0,
+        30,
+    );
+    let t10 = loop {
+        let task = add_task(
+            "Filler item",
+            "misc note",
+            "none",
+            Status::Todo,
+            3,
+            Some("analyst"),
+            0,
+            40,
+        );
+        if task.id == 10 {
+            break task;
+        }
+    };
+    // Bump t1 updated_at_ms above everything else for Updated sort.
+    board
+        .update(UpdateInput {
+            id: t1.id,
+            actor: "manager",
+            expected_revision: t1.revision,
+            patch: &TaskPatch {
+                title: Some("Alpha parser v2".into()),
+                ..TaskPatch::default()
+            },
+            release: false,
+            force: false,
+            force_reason: None,
+            new_actor: false,
+            comment: None,
+            now_ms: 999,
+        })
+        .unwrap();
+
+    // Keyword search: AND terms across ID/title/description/goal, case-insensitive, whitespace-only ignored.
+    let q_page = board
+        .list(&super::ListFilter {
+            query: Some("ALPHA   csv"),
+            include_terminal: true,
+            limit: 20,
+            ..super::ListFilter::default()
+        })
+        .unwrap();
+    assert_eq!(
+        q_page.tasks.iter().map(|t| t.id).collect::<Vec<_>>(),
+        vec![t1.id]
+    );
+    let q_goal = board
+        .list(&super::ListFilter {
+            query: Some("OVERFLOW"),
+            limit: 20,
+            ..super::ListFilter::default()
+        })
+        .unwrap();
+    assert_eq!(
+        q_goal.tasks.iter().map(|t| t.id).collect::<Vec<_>>(),
+        vec![t2.id]
+    );
+    // Exact ID query: "1" matches T1 only, NOT T10.
+    let q_id = board
+        .list(&super::ListFilter {
+            query: Some("1"),
+            include_terminal: true,
+            limit: 20,
+            ..super::ListFilter::default()
+        })
+        .unwrap();
+    assert_eq!(
+        q_id.tasks.iter().map(|t| t.id).collect::<Vec<_>>(),
+        vec![t1.id]
+    );
+    let q_tag = board
+        .list(&super::ListFilter {
+            query: Some("T10"),
+            include_terminal: true,
+            limit: 20,
+            ..super::ListFilter::default()
+        })
+        .unwrap();
+    assert_eq!(
+        q_tag.tasks.iter().map(|t| t.id).collect::<Vec<_>>(),
+        vec![t10.id]
+    );
+
+    // Explicit IDs bypass terminal exclusion, skip missing IDs without Error::Corrupt.
+    let id_page = board
+        .list(&super::ListFilter {
+            ids: Some(&[t3.id, 999, t1.id, t3.id]),
+            include_terminal: false,
+            limit: 20,
+            ..super::ListFilter::default()
+        })
+        .unwrap();
+    assert_eq!(
+        id_page.tasks.iter().map(|t| t.id).collect::<Vec<_>>(),
+        vec![t3.id, t1.id]
+    );
+    // Explicit IDs still respect status exclusion.
+    let id_status = board
+        .list(&super::ListFilter {
+            ids: Some(&[t3.id, t1.id]),
+            statuses: &[Status::Todo],
+            limit: 20,
+            ..super::ListFilter::default()
+        })
+        .unwrap();
+    assert_eq!(
+        id_status.tasks.iter().map(|t| t.id).collect::<Vec<_>>(),
+        vec![t1.id]
+    );
+    let missing_only = board
+        .list(&super::ListFilter {
+            ids: Some(&[999]),
+            limit: 20,
+            ..super::ListFilter::default()
+        })
+        .unwrap();
+    assert_eq!(missing_only.total, 0);
+    assert!(missing_only.tasks.is_empty());
+
+    // Multi-status CSV + duplicate status in direct ListFilter.
+    let ms = board
+        .list(&super::ListFilter {
+            statuses: &[Status::Blocked, Status::Done, Status::Blocked],
+            limit: 20,
+            ..super::ListFilter::default()
+        })
+        .unwrap();
+    assert_eq!(
+        ms.tasks.iter().map(|t| t.id).collect::<Vec<_>>(),
+        vec![t2.id, t3.id]
+    );
+
+    // Priority filter.
+    let prio = board
+        .list(&super::ListFilter {
+            priorities: &[Priority::P0, Priority::P1],
+            include_terminal: true,
+            limit: 20,
+            ..super::ListFilter::default()
+        })
+        .unwrap();
+    assert_eq!(
+        prio.tasks.iter().map(|t| t.id).collect::<Vec<_>>(),
+        vec![t2.id, t3.id]
+    );
+
+    // Unassigned filter.
+    let unassigned = board
+        .list(&super::ListFilter {
+            unassigned: true,
+            include_terminal: true,
+            limit: 20,
+            ..super::ListFilter::default()
+        })
+        .unwrap();
+    assert_eq!(
+        unassigned.tasks.iter().map(|t| t.id).collect::<Vec<_>>(),
+        vec![t3.id, t1.id]
+    );
+
+    // Sort orders on list() vs descending invariant on list_newest().
+    let by_oldest = board
+        .list(&super::ListFilter {
+            ids: Some(&[t3.id, t1.id, t2.id]),
+            sort: ListSort::Oldest,
+            limit: 20,
+            ..super::ListFilter::default()
+        })
+        .unwrap();
+    assert_eq!(
+        by_oldest.tasks.iter().map(|t| t.id).collect::<Vec<_>>(),
+        vec![t1.id, t2.id, t3.id]
+    );
+    let by_newest = board
+        .list(&super::ListFilter {
+            ids: Some(&[t1.id, t3.id, t2.id]),
+            sort: ListSort::Newest,
+            limit: 20,
+            ..super::ListFilter::default()
+        })
+        .unwrap();
+    assert_eq!(
+        by_newest.tasks.iter().map(|t| t.id).collect::<Vec<_>>(),
+        vec![t3.id, t2.id, t1.id]
+    );
+    let by_updated = board
+        .list(&super::ListFilter {
+            ids: Some(&[t1.id, t2.id, t3.id]),
+            sort: ListSort::Updated,
+            limit: 20,
+            ..super::ListFilter::default()
+        })
+        .unwrap();
+    assert_eq!(
+        by_updated.tasks.iter().map(|t| t.id).collect::<Vec<_>>(),
+        vec![t1.id, t3.id, t2.id]
+    );
+    let newest_invariant = board
+        .list_newest(&super::ListFilter {
+            ids: Some(&[t1.id, t3.id, t2.id, 999]),
+            sort: ListSort::Oldest,
+            limit: 20,
+            ..super::ListFilter::default()
+        })
+        .unwrap();
+    assert_eq!(
+        newest_invariant
+            .tasks
+            .iter()
+            .map(|t| t.id)
+            .collect::<Vec<_>>(),
+        vec![t3.id, t2.id, t1.id]
+    );
+    assert_eq!(newest_invariant.total, 3);
+
+    // status_counts honours query/ids/priorities/unassigned while ignoring statuses.
+    let counts_q = board
+        .status_counts(&super::ListFilter {
+            query: Some("alpha"),
+            statuses: &[Status::Todo],
+            limit: 20,
+            ..super::ListFilter::default()
+        })
+        .unwrap();
+    assert_eq!(counts_q.iter().map(|(_, n)| n).sum::<u64>(), 2);
+    assert_eq!(
+        counts_q.iter().find(|(s, _)| *s == Status::Todo).unwrap().1,
+        1
+    );
+    assert_eq!(
+        counts_q.iter().find(|(s, _)| *s == Status::Done).unwrap().1,
+        1
+    );
+    let counts_ids = board
+        .status_counts(&super::ListFilter {
+            ids: Some(&[t2.id, 999]),
+            limit: 20,
+            ..super::ListFilter::default()
+        })
+        .unwrap();
+    assert_eq!(counts_ids.iter().map(|(_, n)| n).sum::<u64>(), 1);
+    assert_eq!(
+        counts_ids
+            .iter()
+            .find(|(s, _)| *s == Status::Blocked)
+            .unwrap()
+            .1,
+        1
+    );
+
+    // Validation & conflict refusals (including assignee: Some("")).
+    for bad in [
+        super::ListFilter {
+            unassigned: true,
+            assignee: Some("coder"),
+            limit: 20,
+            ..super::ListFilter::default()
+        },
+        super::ListFilter {
+            unassigned: true,
+            assignee: Some(""),
+            limit: 20,
+            ..super::ListFilter::default()
+        },
+        super::ListFilter {
+            ids: Some(&[]),
+            limit: 20,
+            ..super::ListFilter::default()
+        },
+        super::ListFilter {
+            ids: Some(&[0]),
+            limit: 20,
+            ..super::ListFilter::default()
+        },
+    ] {
+        assert!(matches!(board.list(&bad), Err(e) if e.is_refusal()));
+        assert!(matches!(board.list_newest(&bad), Err(e) if e.is_refusal()));
+        assert!(matches!(board.status_counts(&bad), Err(e) if e.is_refusal()));
+    }
+
+    // Shared parser helpers.
+    assert_eq!(super::parse_id_token("T42").unwrap(), 42);
+    assert_eq!(super::parse_id_token("t7").unwrap(), 7);
+    assert!(super::parse_id_token("0").is_err());
+    assert!(super::parse_id_token("+1").is_err());
+    assert!(super::parse_id_token("-1").is_err());
+    assert_eq!(super::parse_id_csv("T1, 2, 1").unwrap(), vec![1, 2]);
+    assert!(super::parse_id_csv("").is_err());
+    assert_eq!(
+        super::parse_priority_csv("P2,0,P2").unwrap(),
+        vec![Priority::P0, Priority::P2]
+    );
+    assert!(super::parse_priority_csv("p0").is_err());
+    assert!(super::parse_priority_csv("P0,").is_err());
+    assert_eq!(
+        super::parse_list_status_csv("review,todo,todo").unwrap(),
+        vec![Status::Todo, Status::Reviewing]
+    );
+    assert!(super::parse_list_status_csv("").is_err());
+    assert_eq!(super::normalize_query("   "), None);
+    assert_eq!(super::normalize_query("  hi  ").as_deref(), Some("hi"));
 }

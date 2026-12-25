@@ -352,7 +352,7 @@ agentboard --db DIR --actor reviewer feed --task ID --after 0 --full
 | Tool | Use |
 | --- | --- |
 | `task_add` | file work; assigns on creation when you name an assignee |
-| `task_list` | status, assignee, parent, project; `all=true` includes closed rows |
+| `task_list` | filter by `query`, `ids`, `status` CSV, `priority`, `assignee`/`unassigned`, `parent`, `project`/`all_projects`, `sort`; `all=true` includes closed rows |
 | `task_get` | one task and its revision; `full=true` for stored text and reports; `fields` selects task fields |
 | `task_epic` | umbrella row, direct-child counts and done/total progress |
 | `task_update` | fields, status, owner, reports; needs `if_revision`; `force`+`reason` to override; `release` to return a held row to `todo` |
@@ -369,6 +369,7 @@ CLI parity: `add`, `ls`, `get`, `epic`, `update`, `claim`, `comment`, `feed`, `w
 `grow --map-size-mb MB`, `daemon`, `mcp-stdio`. `ls` and `brief`
 scope to the selected project: explicit ID, then `AGENTBOARD_PROJECT`, then a registered
 project path matching the current directory; otherwise they show the whole board.
+(`ls --all-projects` and `task_list` `all_projects: true` ignore that scope and conflict with `project`.)
 Project `0` is called `standalone`; it is part of the board and its name and ID
 are fixed.
 The manager runs `agentboard project ls`, selects the row whose path matches its
