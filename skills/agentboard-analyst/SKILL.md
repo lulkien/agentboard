@@ -37,18 +37,18 @@ Use the shared workflow and analyst role from `agentboard-team` (Freehand: `~/.f
    plan is challenged before it reaches the coder or the manager, so you never hand
    a row on from here.
    - A plan, at file, function and behaviour level: what changes, what must not
-     change, and the command that will prove it. Post it as one row comment
-     `analyst <n>.<r> draft:` with `Files`, `Functions`, `Behaviour`, `Must not
-     change` and `Proof` (the command and the line that proves it).
-   - A split plan (too big): the same comment, carrying why it is too big,
-     proposed child titles, each child's scope and paths, each child's falsifiable
-     goal, and the order or dependencies. Never file the children yourself and never
-     hand an oversized row to the coder.
+     change, and the command that will prove it. Write the full draft (`Files`,
+     `Functions`, `Behaviour`, `Must not change` and `Proof`, the command and the
+     line that proves it) to `/tmp/agentboard/scratch/t<id>-analyst-<n>-<r>.md`.
+   - A split plan (too big): write the full split plan to the same scratch path,
+     carrying why it is too big, proposed child titles, each child's scope and
+     paths, each child's falsifiable goal, and the order or dependencies. Never
+     file the children yourself and never hand an oversized row to the coder.
    Children are only pieces of an umbrella row that the parent waits on while it stays unmerged; a follow-up that needs this row merged or closed is filed as a sibling row with no `parent`, and its description names this row. A plan must never make this row's close or merge conditional on such a follow-up, including one whose branch would start from this row's task branch.
    Name the analyst turn: `n` is one more than the plans already on the row (`1`
-   for the first); `r` counts your drafts and answers in this turn, from `1`. The
-   board refuses a comment over 32768 characters, so keep each one under it and
-   split a longer draft across consecutive comments.
+   for the first); `r` counts your drafts and answers in this turn, from `1`. Post
+   only a one-line pointer comment on the row:
+   `analyst <n>.<r> draft: /tmp/agentboard/scratch/t<id>-analyst-<n>-<r>.md`.
    Then hand it over: `task_update(id, if_revision, assignee="counter-analyst",
    new_actor=true)`. The status stays `planning`. After that update succeeds, run
    the direct peer wake with its returned revision:
@@ -67,11 +67,15 @@ Use the shared workflow and analyst role from `agentboard-team` (Freehand: `~/.f
    and `task_get(id, fields=["revision","status","assignee"])`; a return from
    review at the implement cap also needs `reviewer_report` in the targeted read.
    In a round, the
-   counter-analyst has commented `counter-analyst <n>.<r>:`.
-   - `pass`: write the final agreed plan into the analyst report with `task_update(id,
-     if_revision, analyst_report=...)`: heading `## Analyst plan <n>`, the line
-     `Turn: analyst <n>`, and the text of the draft that passed, with the accepted
-     changes applied. Only this plan goes in the report; the exchange stays comments.
+   counter-analyst has commented `counter-analyst <n>.<r>:`. Read that latest
+   pointer comment and open `/tmp/agentboard/scratch/t<id>-counter-analyst-<n>-<r>.md`
+   when present.
+   - `pass`: read the passed draft scratch file and write the final agreed plan into
+     the analyst report with `task_update(id, if_revision, analyst_report=...)`:
+     heading `## Analyst plan <n>`, the line `Turn: analyst <n>`, and the text of
+     the draft that passed, with the accepted changes applied. Only this final plan
+     goes in the report; intermediate drafts and reviews stay in scratch files with
+     one-line pointer comments on the row.
      The report write moves the revision; make the terminal move with the revision it
      returns. A plan goes to the coder: `task_update(id, if_revision,
      status="implementing", assignee="coder")`, with one short comment naming the
@@ -95,9 +99,12 @@ Use the shared workflow and analyst role from `agentboard-team` (Freehand: `~/.f
      parent terminal from `hc get "$HC_TERMINAL_ID" --json`; if it is empty/null,
      comment `manager terminal unknown` and stop instead of sending an empty target.
      Outside hc, the manager prompts the next seat.
-   - `objections`: answer every `Blocking` item in a new comment `analyst <n>.<r+1>:
-     answers` (accept and change the plan, or reject with evidence), include the
-     revised draft when it changed, and hand back to `counter-analyst` as in step 4.
+   - `objections`: answer every `Blocking` item (accept and change the plan, or
+     reject with evidence), include the revised draft when it changed, and write
+     them to `/tmp/agentboard/scratch/t<id>-analyst-<n>-<r+1>.md`. Post only the
+     one-line pointer comment
+     `analyst <n>.<r+1> answers: /tmp/agentboard/scratch/t<id>-analyst-<n>-<r+1>.md`
+     and hand back to `counter-analyst` as in step 4.
      A `Note` needs no answer. The counter-analyst reviews at most 5 times per analyst
      turn; at the cap with a blocking objection it sets the row `blocked` and the
      manager asks the human.
@@ -123,8 +130,9 @@ Use the shared workflow and analyst role from `agentboard-team` (Freehand: `~/.f
    A failed peer send must be recorded as `hc send <peer>-t<id> failed (exit
    <code>)` before notifying manager. After a cap `blocked`, the manager returns the row to you with the human's decision
    in a comment: rework (the counter-analyst gets 5 fresh reviews, counted from that
-   decision) or accept a named draft as it stands. For an accept, write that draft
-   into the report as under `pass` and make the terminal move; the coder is never
+   decision) or accept a named draft as it stands. For an accept, read the named
+   draft from `/tmp/agentboard/scratch/t<id>-analyst-<n>-<r>.md`, write that draft
+   into the report as under `pass`, and make the terminal move; the coder is never
    handed a row whose plan is not in the report.
 
    A return after three implement turns is a new analyst turn; the coder starts

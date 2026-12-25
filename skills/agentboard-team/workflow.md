@@ -85,42 +85,55 @@ Every plan and every split plan from the analyst is challenged by the counter-an
 before it reaches the coder or the manager; there is no size threshold and no
 opt-out. The two seats are one role with two names: each researches the row on its
 own, and the counter-analyst's job is the counter-argument. The row stays `planning`
-the whole time; only the assignee alternates, and the exchange is row comments, not
-report sections.
+the whole time; only the assignee alternates. Draft plans, answers, and
+counter-analyst reviews live in scratch files under `/tmp/agentboard/scratch/`, and
+task comments carry only one-line pointers to them, not full bodies or report
+sections.
 
-1. The analyst comments its draft `analyst <n>.<r> draft:` (`Files`, `Functions`,
-   `Behaviour`, `Must not change`, `Proof`, or a split plan) and hands the row to
-   `counter-analyst`. `n` is the analyst turn, `r` counts the analyst's drafts and
-   answers in it, from `1`.
-2. The counter-analyst does its own read-only research, then comments
-   `counter-analyst <n>.<r>: objections` with numbered `Blocking` and `Note` items,
-   each with evidence, or `counter-analyst <n>.<r>: pass`, and hands the row back to
-   `analyst` either way. A `Note` never blocks a pass.
-3. Below the cap the analyst answers every Blocking item in a comment
-   (`analyst <n>.<r+1>: answers`, with the revised draft) and hands back to the
-   counter-analyst.
-4. After a `pass` the analyst writes the one agreed plan into the analyst report
-   (heading `## Analyst plan <n>`, line `Turn: analyst <n>`, the text of the passed
-   draft) and makes the terminal move: `implementing`/`coder` for a plan,
-   `todo`/`manager` for a split plan. The counter-analyst never writes the report or
-   moves a row onward.
+1. The analyst writes its full draft (`Files`, `Functions`, `Behaviour`, `Must not
+   change`, `Proof`, or a split plan) to
+   `/tmp/agentboard/scratch/t<id>-analyst-<n>-<r>.md`, posts the one-line pointer
+   comment `analyst <n>.<r> draft: /tmp/agentboard/scratch/t<id>-analyst-<n>-<r>.md`,
+   and hands the row to `counter-analyst`. `n` is the analyst turn, `r` counts the
+   analyst's drafts and answers in it, from `1`.
+2. The counter-analyst reads the draft from that scratch file, does its own
+   read-only research, writes full objections (numbered `Blocking` and `Note` items,
+   each with evidence) or optional pass notes to
+   `/tmp/agentboard/scratch/t<id>-counter-analyst-<n>-<r>.md`, posts the one-line
+   pointer comment `counter-analyst <n>.<r>: objections -> /tmp/agentboard/scratch/t<id>-counter-analyst-<n>-<r>.md`
+   (optionally with a short blocking/note count) or `counter-analyst <n>.<r>: pass`
+   (optionally `-> /tmp/agentboard/scratch/t<id>-counter-analyst-<n>-<r>.md` if notes
+   were written), and hands the row back to `analyst` either way. A `Note` never
+   blocks a pass.
+3. Below the cap the analyst answers every Blocking item (with the revised draft) in
+   `/tmp/agentboard/scratch/t<id>-analyst-<n>-<r+1>.md`, posts the one-line pointer
+   comment `analyst <n>.<r+1> answers: /tmp/agentboard/scratch/t<id>-analyst-<n>-<r+1>.md`,
+   and hands back to the counter-analyst.
+4. After a `pass` the analyst reads the passed draft scratch file, writes the one
+   final agreed plan into the analyst report (heading `## Analyst plan <n>`, line
+   `Turn: analyst <n>`, the text of the passed draft), and makes the terminal move:
+   `implementing`/`coder` for a plan, `todo`/`manager` for a split plan. The
+   counter-analyst never writes the report or moves a row onward.
 5. The cap is 5 counter reviews per analyst turn. When review 5 still holds a
-   Blocking objection, the counter-analyst comments `cap: <one-line disagreement>`
-   and sets `blocked`, assignee still `counter-analyst`; the manager asks the human.
-   The human's answer comes back as a comment and the manager returns the row to
-   `planning`/`analyst` with that decision, never straight to the coder: either
-   rework, with a fresh 5 reviews counted from the decision, or accept a named draft
-   as it stands, in which case the analyst writes that draft into the analyst report
-   (`## Analyst plan <n>`, `Turn: analyst <n>`) and makes the terminal move, so the
-   coder always finds a plan in the report.
+   Blocking objection, the counter-analyst writes full objections to
+   `/tmp/agentboard/scratch/t<id>-counter-analyst-<n>-5.md`, posts the short pointer
+   `counter-analyst <n>.5: objections -> /tmp/agentboard/scratch/t<id>-counter-analyst-<n>-5.md`
+   plus `cap: <one-line disagreement>`, and sets `blocked`, assignee still
+   `counter-analyst`; the manager asks the human. The human's answer comes back as a
+   comment and the manager returns the row to `planning`/`analyst` with that
+   decision, never straight to the coder: either rework, with a fresh 5 reviews
+   counted from the decision, or accept a named draft as it stands, in which case
+   the analyst reads that draft from its scratch file, writes it into the analyst
+   report (`## Analyst plan <n>`, `Turn: analyst <n>`), and makes the terminal move,
+   so the coder always finds a plan in the report.
 6. A return to the analyst after the implement cap opens analyst turn `n+1`, and `r`
    restarts at `1`.
 
 One-shot managers wait for analyst-stage assignments and prompt the named
 seat. In hc, the analyst and counter-analyst wake each other directly using the
 revision returned by their update; the manager does not watch those alternations.
-A comment is limited to 32768 characters; a longer draft or objection list is split
-across consecutive comments.
+Intermediate planning bodies live in scratch files under `/tmp/agentboard/scratch/`
+rather than in split comments on the board.
 
 ## Transitions
 
@@ -196,12 +209,12 @@ the one printed by its last write on the row. A later status check uses
 the role-specific selections below, with `full=true` so requested text and
 reports retain their stored bytes:
 
-- Analyst: `task_get(id, fields=["title","description","goal","revision","status","assignee","parent","project"], full=true)`; add `reviewer_report` when returned from review at the implement cap. Read `board_feed(task=id)` compactly, then fetch a specific event with `after="<seq-1>", limit=1, full=true` when its full comment is needed.
-- Counter-analyst: `task_get(id, fields=["title","description","goal","revision","status","assignee","parent","project"], full=true)`, then `board_feed(task=id, kind="commented", limit=1, full=true)` for the analyst's latest draft. This assumes that draft is the latest comment at handoff. Otherwise read compact `board_feed(task=id)` and fetch the draft with `after="<seq-1>", limit=1, full=true`.
+- Analyst: `task_get(id, fields=["title","description","goal","revision","status","assignee","parent","project"], full=true)`; add `reviewer_report` when returned from review at the implement cap. Read `board_feed(task=id)` compactly, then fetch a specific event with `after="<seq-1>", limit=1, full=true` to locate the latest short pointer comment and read the referenced body from `/tmp/agentboard/scratch/`.
+- Counter-analyst: `task_get(id, fields=["title","description","goal","revision","status","assignee","parent","project"], full=true)`, then `board_feed(task=id, kind="commented", limit=1, full=true)` for the analyst's latest one-line pointer comment and read the body from `/tmp/agentboard/scratch/`. This assumes the pointer is the latest comment at handoff. Otherwise read compact `board_feed(task=id)` and fetch the pointer with `after="<seq-1>", limit=1, full=true`.
 - Coder: `task_get(id, fields=["title","description","goal","analyst_report","revision","status","assignee","parent","project"], full=true)`; add `reviewer_report` on reopen. The coder skips the planning debate because the plan it builds is the analyst report.
 - Reviewer: `task_get(id, fields=["title","description","goal","analyst_report","coder_report","revision","status","assignee","parent","project"], full=true)`. Read compact `board_feed(task=id)` and fetch the specific event/comment needed with `after="<seq-1>", limit=1, full=true`.
 
-On a later wake, read `board_feed(task=<id>, after=<cursor of your last write on the row>, full=true)` and follow the printed cursor while `more` is true. Fetch full text again only when a report was written: coder report on handoff to review, reviewer report on reopen or return to the analyst at the cap, and analyst report on handoff to the coder. The analyst/counter-analyst exchange, an answer to `blocked`, and a cap unblock write comments only. A seat with no cursor of its own for the row (a new session, compacted context, or replacement) uses the first-visit reads; quota/replacement recovery follows the separate read in **Quota**.
+On a later wake, read `board_feed(task=<id>, after=<cursor of your last write on the row>, full=true)` and follow the printed cursor while `more` is true. Fetch full text again only when a report was written: coder report on handoff to review, reviewer report on reopen or return to the analyst at the cap, and analyst report on handoff to the coder. The analyst/counter-analyst exchange writes scratch files under `/tmp/agentboard/scratch/` and one-line pointer comments, while an answer to `blocked` and a cap unblock write comments only. A seat with no cursor of its own for the row (a new session, compacted context, or replacement) uses the first-visit reads; quota/replacement recovery follows the separate read in **Quota**.
 
 ## Wakeups without polling
 
@@ -321,7 +334,9 @@ Follow-ups: <optional>
   row, only `needs a build` is an accepted reason. A mismatch with coder output
   blocks the row.
 - The analyst's report is not a handoff of finished work, and it holds only the
-  plan the counter-analyst passed (the exchange stays comments). It lists `Files`,
+  final plan the counter-analyst passed (intermediate drafts and reviews stay in
+  scratch files under `/tmp/agentboard/scratch/` with one-line pointer comments).
+  It lists `Files`,
   `Functions`, `Behaviour`, `Must not change` and `Proof` (the command and the
   line that proves it). It also names its analyst turn (`Turn: analyst <n>`) so
   the coder builds the branch name from a stated number, not a guess.

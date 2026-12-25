@@ -404,7 +404,7 @@ attachment. This never happens automatically.
   no greeting, hedging, recap, or closing line. Stay on the problem and the row;
   say what was done and what proved it, keeping code, commands, paths, errors, and
   numbers exact. Put long implementation or proof detail in a seat report where
-  one exists (required draft, objection, and design-spec comments are exempt).
+  one exists (design-spec comments are exempt).
   `librarian` is exempt (talks to the human); `manager` follows this rule when
   reporting to a seat, not to the human.
 - The task row is the prompt: `task_get` returns `description` and `goal` verbatim.

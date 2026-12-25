@@ -139,8 +139,10 @@ May:
 - write only under `/tmp/agentboard/scratch/`
 - read the row the manager set to `planning` with the analyst as assignee; it does
   not `task_claim` it, because a claim starts `implementing`
-- `task_comment` its draft plan (`analyst <n>.<r> draft:`) and its answers to the
-  counter-analyst's Blocking objections, each comment under 32768 characters
+- write full draft plans and answers to
+  `/tmp/agentboard/scratch/t<id>-analyst-<n>-<r>.md`, and `task_comment` only
+  one-line pointer comments (`analyst <n>.<r> draft: <path>` or
+  `analyst <n>.<r> answers: <path>`)
 - `task_update` the row to hand it to `counter-analyst` (status stays `planning`)
 - after the counter-analyst's `pass`, write the one agreed plan into the analyst
   report and hand the row to the coder (`status="implementing"`, `assignee="coder"`),
@@ -165,12 +167,17 @@ May:
 - read code with the file tools and the shell's read-only searches (`rg`, git reads)
 - write only under `/tmp/agentboard/scratch/`
 - read the row held by `counter-analyst` in `planning`; it does not `task_claim` it
-- `task_comment` its review, `counter-analyst <n>.<r>: objections` with numbered
-  `Blocking` and `Note` items and their evidence, or `counter-analyst <n>.<r>: pass`
+- write full review objections (numbered `Blocking` and `Note` items with their
+  evidence) or optional pass notes to
+  `/tmp/agentboard/scratch/t<id>-counter-analyst-<n>-<r>.md`, and `task_comment`
+  only one-line pointer comments (`counter-analyst <n>.<r>: objections -> <path>`
+  or `counter-analyst <n>.<r>: pass`, optionally `-> <path>`)
 - `task_update` the row to hand it back to `analyst` (status stays `planning`), for a
   pass and for objections alike
-- at review 5, if a Blocking item stands, comment `cap: <disagreement>` and
-  `task_update(status="blocked")`, the assignee staying `counter-analyst`
+- at review 5, if a Blocking item stands, write full objections to
+  `/tmp/agentboard/scratch/t<id>-counter-analyst-<n>-5.md`, comment the short
+  pointer plus `cap: <disagreement>`, and `task_update(status="blocked")`, the
+  assignee staying `counter-analyst`
 
 Never:
 - implement, edit product files (the file tools included), build, install, commit

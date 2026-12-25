@@ -61,14 +61,15 @@ Configure fresh internal `agy` subagents per seat:
 
 | Seat | `EnableMCPTools` | `EnableWriteTools` | `Workspace` | Actor | Entry skill |
 | --- | --- | --- | --- | --- | --- |
-| `analyst` | `true` | `false` | `inherit` | `analyst` | `agentboard-analyst/SKILL.md` |
-| `counter-analyst` | `true` | `false` | `inherit` | `counter-analyst` | `agentboard-counter-analyst/SKILL.md` |
+| `analyst` | `true` | `true` (scratch files only) | `inherit` | `analyst` | `agentboard-analyst/SKILL.md` |
+| `counter-analyst` | `true` | `true` (scratch files only) | `inherit` | `counter-analyst` | `agentboard-counter-analyst/SKILL.md` |
 | `coder` | `true` | `true` | `inherit` (sequential) or `share` (concurrent) | `coder` | `agentboard-coder/SKILL.md` |
 | `reviewer` | `true` | `true` (read-only git and checks only) | `inherit` | `reviewer` | `agentboard-reviewer/SKILL.md` |
 
-For `reviewer`, instruct it explicitly never to edit tracked files, build,
-install, commit, or push. For concurrent `coder` subagents using `share`, land
-or merge the branch before killing the worker.
+For `analyst`, `counter-analyst`, and `reviewer`, instruct them explicitly never
+to edit tracked files, build, install, commit, or push; `analyst` and
+`counter-analyst` may write only under `/tmp/agentboard/scratch/`. For concurrent
+`coder` subagents using `share`, land or merge the branch before killing the worker.
 
 ## Startup
 
@@ -87,22 +88,33 @@ or merge the branch before killing the worker.
    `status="planning"`, and `assignee="analyst"`. Include working branch,
    allowed paths, exclusions, and a goal command with its expected output.
 2. **Analyst draft:** spawn a fresh `analyst` subagent with the task ID and
-   `agentboard-analyst/SKILL.md`. It researches read-only, comments
-   `analyst <n>.1 draft:` via MCP `task_comment(..., actor="analyst")`, and hands
-   off via `task_update(..., assignee="counter-analyst", new_actor=true, actor="analyst")`.
+   `agentboard-analyst/SKILL.md`. It researches read-only, writes the full draft
+   to `/tmp/agentboard/scratch/t<id>-analyst-<n>-1.md`, posts only the one-line
+   pointer `analyst <n>.1 draft: /tmp/agentboard/scratch/t<id>-analyst-<n>-1.md`
+   via MCP `task_comment(..., actor="analyst")`, and hands off via
+   `task_update(..., assignee="counter-analyst", new_actor=true, actor="analyst")`.
 3. **Counter-analyst loop:** spawn a fresh `counter-analyst` subagent with the
-   task ID and `agentboard-counter-analyst/SKILL.md`. It researches
-   independently, posts `counter-analyst <n>.<r>: objections` or `pass` via MCP
+   task ID and `agentboard-counter-analyst/SKILL.md`. It reads the draft from
+   the scratch path in the pointer comment, researches independently, writes full
+   objections (or optional pass notes) to
+   `/tmp/agentboard/scratch/t<id>-counter-analyst-<n>-<r>.md`, posts only the
+   one-line pointer (`counter-analyst <n>.<r>: objections -> <path>` or
+   `counter-analyst <n>.<r>: pass`, optionally `-> <path>`) via MCP
    `task_comment(..., actor="counter-analyst")`, and hands back to `analyst` via
    `task_update(..., assignee="analyst", actor="counter-analyst")`. On
-   objections, spawn a fresh `analyst` subagent to answer every Blocking item
-   and hand back; repeat with a fresh `counter-analyst` up to five reviews per
-   analyst turn. At review 5 with a Blocking item left, the counter-analyst
-   blocks the row for human decision. Never skip the pass.
-4. **Plan approval:** after `pass`, spawn a fresh `analyst` subagent to record
-   `## Analyst plan <n>` with `Turn: analyst <n>` in `analyst_report` and move
-   to `implementing`/`coder` via `task_update(..., actor="analyst")`. For a
-   split plan, return `todo`/`manager` and ask the human before filing children.
+   objections, spawn a fresh `analyst` subagent to write answers and the revised
+   draft to `/tmp/agentboard/scratch/t<id>-analyst-<n>-<r+1>.md`, post
+   `analyst <n>.<r+1> answers: <path>`, and hand back; repeat with a fresh
+   `counter-analyst` up to five reviews per analyst turn. At review 5 with a
+   Blocking item left, the counter-analyst writes full objections to
+   `/tmp/agentboard/scratch/t<id>-counter-analyst-<n>-5.md`, posts the short
+   pointer plus `cap: <disagreement>`, and blocks the row for human decision.
+   Never skip the pass.
+4. **Plan approval:** after `pass`, spawn a fresh `analyst` subagent to read the
+   final agreed plan from the passed scratch draft, record `## Analyst plan <n>`
+   with `Turn: analyst <n>` in `analyst_report`, and move to
+   `implementing`/`coder` via `task_update(..., actor="analyst")`. For a split
+   plan, return `todo`/`manager` and ask the human before filing children.
 5. **Coder:** spawn a fresh `coder` subagent with the task ID and
    `agentboard-coder/SKILL.md`. It checks a clean tree, creates
    `task-<id>-analyst-<n>-implement-<m>` from the working branch (or previous

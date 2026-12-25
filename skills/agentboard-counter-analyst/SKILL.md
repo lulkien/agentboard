@@ -28,25 +28,32 @@ Follow the shared process and counter-analyst role in
 2. On a first visit read
    `task_get(id, fields=["title","description","goal","revision","status","assignee","parent","project"], full=true)`
    for the brief, then `board_feed(task=id, kind="commented", limit=1, full=true)`
-   for the analyst's latest draft. This assumes the draft is the latest comment
-   at handoff; otherwise read compact `board_feed(task=id)` and fetch the draft
-   with `after="<seq-1>", limit=1, full=true`. On a later review read
+   for the analyst's latest one-line pointer comment. This assumes the pointer is
+   the latest comment at handoff; otherwise read compact `board_feed(task=id)` and
+   fetch the pointer with `after="<seq-1>", limit=1, full=true`. Read the full
+   draft or answers from the referenced `/tmp/agentboard/scratch/t<id>-analyst-<n>-<r>.md`
+   file. On a later review read
    `board_feed(task=<id>, after=<cursor of your last write on the row>, full=true)`
-   (the answers and revised draft) and
+   (the latest pointer comment) and open its scratch file, plus
    `task_get(id, fields=["revision","status","assignee"])` for the revision
    (workflow.md, Reading a row).
 3. Research the row yourself in the tree: the files and callers the brief touches,
    the goal's proof command, what the draft leaves out. Do not take the draft's
    claims on trust; each finding is a command and the line it printed.
    Reject as `Blocking` any draft that files a follow-up under the planned row with `parent`, or that makes the parent's close or merge wait on a row that needs the parent merged first; a child blocks its parent's close with `epic T<id> has N open children`, so the follow-up must be a sibling with no `parent`. Apply the same objection when the follow-up's branch would start from the parent's unmerged task branch.
-4. Argue against the draft in one comment. The board refuses a comment over 32768
-   characters, so split a longer one across consecutive comments.
-   - `counter-analyst <n>.<r>: objections`, then numbered items, each marked
-     `Blocking` (the plan is wrong, incomplete or unfalsifiable as it stands) or
-     `Note` (worth doing, not a reason to stop), each with its evidence. Cover wrong
+4. Argue against the draft in a scratch file and post only a one-line pointer
+   comment on the row:
+   - `objections`: write numbered items, each marked `Blocking` (the plan is wrong,
+     incomplete or unfalsifiable as it stands) or `Note` (worth doing, not a reason
+     to stop), each with its evidence, to
+     `/tmp/agentboard/scratch/t<id>-counter-analyst-<n>-<r>.md`. Cover wrong
      assumptions, missed files and callers, weak or unfalsifiable goals, a split that
-     should or should not happen, and risks.
-   - or `counter-analyst <n>.<r>: pass` when no Blocking item remains.
+     should or should not happen, and risks. Post only
+     `counter-analyst <n>.<r>: objections -> /tmp/agentboard/scratch/t<id>-counter-analyst-<n>-<r>.md`
+     (optionally with a short blocking/note count).
+   - `pass`: when no Blocking item remains, post `counter-analyst <n>.<r>: pass`
+     (optionally `-> /tmp/agentboard/scratch/t<id>-counter-analyst-<n>-<r>.md` if
+     notes were written to that file).
    `n` is the analyst turn in the analyst's draft; `r` counts your reviews in this
    turn, from `1`.
 5. Move the row with `task_update(id, if_revision, assignee="analyst")`; the status
@@ -76,10 +83,12 @@ Follow the shared process and counter-analyst role in
 
    Outside hc, the manager wakes the assigned seat.
 6. The cap is 5 reviews per analyst turn. When review `r=5` still holds a Blocking
-   objection, do not hand back: comment `counter-analyst <n>.5: objections`, add one
-   comment line `cap: <the disagreement in one sentence>`, and `task_update(id,
-   if_revision, status="blocked")` with the assignee left as `counter-analyst`. The
-   manager asks the human.
+   objection, do not hand back: write full objections to
+   `/tmp/agentboard/scratch/t<id>-counter-analyst-<n>-5.md`, post the short pointer
+   `counter-analyst <n>.5: objections -> /tmp/agentboard/scratch/t<id>-counter-analyst-<n>-5.md`
+   and one comment line `cap: <the disagreement in one sentence>`, and
+   `task_update(id, if_revision, status="blocked")` with the assignee left as
+   `counter-analyst`. The manager asks the human.
 7. A question only the human can answer is a comment plus `blocked`, as for any seat.
 8. Before stopping, check that hc peer-send followed the analyst handoff update, or that a guarded parent send followed any blocked update, cap or peer-send failure. Outside hc no send is needed. Return your findings; do not poll or wait.
 
