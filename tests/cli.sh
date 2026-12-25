@@ -29,8 +29,19 @@ out=$("$B" serve 2>&1); code=$?
 check "removed serve command exits usage" 2 "$code"
 has "removed serve names the invalid subcommand" "unrecognized subcommand 'serve'" "$out"
 out=$("$B" daemon 0.0.0.0:0 --db "$S/daemon-board" 2>&1); code=$?
-check "daemon refuses an unspecified bind" 1 "$code"
-has "daemon refusal names the unspecified address" "cannot bind the unspecified address 0.0.0.0; name one address" "$out"
+check "daemon refuses 0.0.0.0 without the flag" 1 "$code"
+has "daemon 0.0.0.0 refusal names the flag" "--allow-non-loopback" "$out"
+out=$("$B" daemon [::]:0 --db "$S/daemon-board" 2>&1); code=$?
+check "daemon refuses [::] without the flag" 1 "$code"
+has "daemon [::] refusal names the flag" "--allow-non-loopback" "$out"
+out=$("$B" daemon 127.0.0.1:0 --allow-mcp-ip 0.0.0.0 --db "$S/daemon-board" 2>&1); code=$?
+check "daemon refuses --allow-mcp-ip 0.0.0.0" 1 "$code"
+has "daemon --allow-mcp-ip 0.0.0.0 names unspecified" "unspecified" "$out"
+out=$("$B" daemon 127.0.0.1:0 --allow-mcp-ip :: --db "$S/daemon-board" 2>&1); code=$?
+check "daemon refuses --allow-mcp-ip ::" 1 "$code"
+has "daemon --allow-mcp-ip :: names unspecified" "unspecified" "$out"
+out=$("$B" daemon 127.0.0.1:0 --allow-mcp-ip not-an-ip --db "$S/daemon-board" 2>&1); code=$?
+check "daemon rejects invalid --allow-mcp-ip" 2 "$code"
 out=$("$B" daemon 192.168.1.50:0 --db "$S/daemon-board" 2>&1); code=$?
 check "daemon refuses a non-loopback bind without the flag" 1 "$code"
 has "daemon refusal names the flag" "--allow-non-loopback" "$out"

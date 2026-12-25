@@ -58,16 +58,20 @@ def has(name, needle, hay):
 
 
 class Daemon:
-    def __init__(self, db, extra_env=None, cwd=None, address="127.0.0.1:0"):
+    def __init__(self, db, extra_env=None, cwd=None, address="127.0.0.1:0", extra_args=()):
         env = {k: v for k, v in os.environ.items() if not k.startswith("AGENTBOARD_")}
         env.update(extra_env or {})
         self.proc = subprocess.Popen(
-            [BIN, "--db", db, "daemon", address],
+            [BIN, "--db", db, "daemon", address, *extra_args],
             stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env, text=True, cwd=cwd,
         )
         self.line = self.proc.stdout.readline()
         assert "listening on http://" in self.line, (self.line, self.proc.stderr.read())
         self.host, port = self.line.split("http://")[1].split()[0].rsplit(":", 1)
+        if self.host == "0.0.0.0":
+            self.host = "127.0.0.1"
+        elif self.host == "[::]":
+            self.host = "::1"
         self.port = int(port)
         self.seq = 0
 
@@ -610,17 +614,89 @@ def main():
     check("non-loopback bind without the flag exits 1", 1, refused.returncode)
     has("non-loopback refusal names the flag", "--allow-non-loopback", refused.stderr)
 
-    # A wildcard bind is refused with or without the flag: the Host guard would 421
-    # every remote client, so the daemon asks for one named address instead.
-    for wildcard, shown in (("0.0.0.0:0", "0.0.0.0"), ("[::]:0", "::")):
-        for extra in ([], ["--allow-non-loopback"]):
-            refused = subprocess.run(
-                [BIN, "--db", db, "daemon", wildcard, *extra], capture_output=True, text=True, timeout=30
+    # Wildcard binds require --allow-non-loopback.
+    for wildcard in ("0.0.0.0:0", "[::]:0"):
+        refused = subprocess.run(
+            [BIN, "--db", db, "daemon", wildcard], capture_output=True, text=True, timeout=30
+        )
+        check(f"wildcard bind {wildcard} without the flag exits 1", 1, refused.returncode)
+        has(f"wildcard bind {wildcard} names --allow-non-loopback", "--allow-non-loopback", refused.stderr)
+        check(f"wildcard bind {wildcard} opens no listener", "", refused.stdout)
+
+    # --allow-mcp-ip refuses unspecified addresses.
+    for bad_ip in ("0.0.0.0", "::"):
+        refused = subprocess.run(
+            [BIN, "--db", db, "daemon", "127.0.0.1:0", "--allow-mcp-ip", bad_ip],
+            capture_output=True, text=True, timeout=30,
+        )
+        check(f"--allow-mcp-ip {bad_ip} exits 1", 1, refused.returncode)
+        has(f"--allow-mcp-ip {bad_ip} names unspecified", "unspecified", refused.stderr)
+        check(f"--allow-mcp-ip {bad_ip} opens no listener", "", refused.stdout)
+
+    # Wildcard IPv4 bind serves read-only dashboard/API for LAN Hosts on bound port,
+    # while keeping /mcp strict for loopback peers.
+    wc4 = Daemon(db, address="0.0.0.0:0", extra_args=("--allow-non-loopback",))
+    try:
+        p = wc4.port
+        for path in ("/", "/api/health", "/api/board"):
+            status, _ = wc4.request("GET", path, headers={"Host": f"192.168.1.50:{p}"})
+            check(f"wildcard v4 {path} accepts LAN IP Host", 200, status)
+            status, _ = wc4.request("GET", path, headers={"Host": f"board.lan:{p}"})
+            check(f"wildcard v4 {path} accepts LAN DNS Host", 200, status)
+        for bad_host in (f"192.168.1.50:{p + 1}", f"192.168.1.50:{p - 1}", "bad/host", ""):
+            status, _ = wc4.request("GET", "/api/health", headers={"Host": bad_host})
+            check(f"wildcard v4 rejects bad Host {bad_host!r}", 421, status)
+        status, _ = wc4.request(
+            "GET", "/api/health",
+            headers={"Host": f"192.168.1.50:{p}", "Origin": f"http://192.168.1.50:{p}"},
+        )
+        check("wildcard v4 accepts matching Origin", 200, status)
+        status, _ = wc4.request(
+            "GET", "/api/health",
+            headers={"Host": f"192.168.1.50:{p}", "Origin": f"http://127.0.0.1:{p}"},
+        )
+        check("wildcard v4 accepts loopback Origin", 200, status)
+        for bad_origin in ("http://evil.example", "null", "http://192.168.1.50"):
+            status, _ = wc4.request(
+                "GET", "/api/health",
+                headers={"Host": f"192.168.1.50:{p}", "Origin": bad_origin},
             )
-            label = f"wildcard bind {wildcard} {' '.join(extra) or 'without the flag'}"
-            check(f"{label} exits 1", 1, refused.returncode)
-            has(f"{label} names the unspecified address", f"cannot bind the unspecified address {shown}", refused.stderr)
-            check(f"{label} opens no listener", "", refused.stdout)
+            check(f"wildcard v4 rejects bad Origin {bad_origin!r}", 403, status)
+        status, _ = wc4.rpc("/mcp/analyst", "tools/list", headers={"Host": f"127.0.0.1:{p}"})
+        check("wildcard v4 /mcp allows loopback Host", 200, status)
+        for bad_host in ("evil.example", f"192.168.1.50:{p}"):
+            status, _ = wc4.rpc("/mcp/analyst", "tools/list", headers={"Host": bad_host})
+            check(f"wildcard v4 /mcp rejects non-loopback Host {bad_host!r}", 421, status)
+    finally:
+        wc4.close()
+
+    # Wildcard IPv6 bind serves read-only dashboard/API and allows [::1] on /mcp.
+    wc6 = Daemon(db, address="[::]:0", extra_args=("--allow-non-loopback",))
+    try:
+        p = wc6.port
+        status, _ = wc6.request(
+            "GET", "/api/health",
+            headers={"Host": f"192.168.1.50:{p}", "Origin": f"http://[::1]:{p}"},
+        )
+        check("wildcard v6 /api/health accepts LAN Host with [::1] Origin", 200, status)
+        status, _ = wc6.rpc("/mcp/analyst", "tools/list", headers={"Host": f"[::1]:{p}"})
+        check("wildcard v6 /mcp allows [::1] Host", 200, status)
+        for bad_host in (f"192.168.1.50:{p}", "evil.example"):
+            status, _ = wc6.rpc("/mcp/analyst", "tools/list", headers={"Host": bad_host})
+            check(f"wildcard v6 /mcp rejects non-loopback Host {bad_host!r}", 421, status)
+    finally:
+        wc6.close()
+
+    # Repeatable / comma-separated --allow-mcp-ip starts and serves /api/health.
+    allow_daemon = Daemon(
+        db,
+        extra_args=("--allow-mcp-ip", "192.0.2.10", "--allow-mcp-ip", "198.51.100.2,2001:db8::1"),
+    )
+    try:
+        status, _ = allow_daemon.request("GET", "/api/health")
+        check("--allow-mcp-ip daemon serves /api/health", 200, status)
+    finally:
+        allow_daemon.close()
 
     # Project scope: argument, else the URL, never the daemon's env or cwd.
     pdb = os.path.join(scratch, "projects")

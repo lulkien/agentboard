@@ -111,7 +111,8 @@ fn run(
         Cmd::Daemon {
             address,
             allow_non_loopback,
-        } => daemon(path, address, allow_non_loopback),
+            allow_mcp_ip,
+        } => daemon(path, address, allow_non_loopback, allow_mcp_ip),
         Cmd::Path => Ok((path.display().to_string(), ExitCode::SUCCESS)),
         Cmd::Project { cmd } => {
             let board = open(&path)?;
@@ -498,6 +499,7 @@ fn daemon(
     path: PathBuf,
     address: std::net::SocketAddr,
     allow_non_loopback: bool,
+    allow_mcp_ip: Vec<std::net::IpAddr>,
 ) -> Result<(String, ExitCode), Box<dyn std::error::Error>> {
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
@@ -505,7 +507,7 @@ fn daemon(
         .map_err(|e| format!("runtime: {e}"))?;
     runtime.block_on(async move {
         let board = open(&path)?;
-        agentboard::daemon::serve(board, address, allow_non_loopback).await?;
+        agentboard::daemon::serve(board, address, allow_non_loopback, allow_mcp_ip).await?;
         Ok((String::new(), ExitCode::SUCCESS))
     })
 }

@@ -119,7 +119,7 @@ agentboard project add --name NAME --path PATH
 agentboard project ls
 agentboard project update ID [--name NAME] [--path PATH]
 agentboard project delete ID
-agentboard daemon [IP:PORT] [--allow-non-loopback]
+agentboard daemon [IP:PORT] [--allow-non-loopback] [--allow-mcp-ip IP]
 agentboard mcp-stdio
 ```
 
@@ -219,11 +219,15 @@ agentboard: agent "bob" still holds open tasks (count 2); release or reassign th
 
 ## Daemon
 
-`agentboard daemon [IP:PORT] [--allow-non-loopback]` (default `127.0.0.1:8765`) is a
+`agentboard daemon [IP:PORT] [--allow-non-loopback] [--allow-mcp-ip IP]` (default `127.0.0.1:8765`) is a
 foreground process that opens the board once and serves the twelve MCP tools over
 streamable HTTP at `/mcp` (actor from the `Authorization: Bearer <actor>` header)
 and `/mcp/<actor>` (actor from the URL segment). One process serves every seat and
-attributes each write to that actor. The
+attributes each write to that actor. Wildcard binds (`0.0.0.0:PORT`, `[::]:PORT`)
+require `--allow-non-loopback` and serve the read-only dashboard and `/api/*` to LAN
+`Host` headers on the bound port; `/mcp` stays restricted to loopback peers unless
+specific remote peer IPs are passed with repeatable or comma-separated `--allow-mcp-ip`
+(which refuses `0.0.0.0` and `::`). The
 project is the tool argument, else `?project=ID` on the MCP URL, else the whole
 board; the daemon's own environment and working directory are never read. The
 startup line and `GET /api/health` print the resolved board path and instance id. The dashboard footer has an off-by-default **Live update** toggle that polls its `cursor` every 5 s and reloads the page when it moves.

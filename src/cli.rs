@@ -47,9 +47,12 @@ pub enum Cmd {
         /// Address to listen on
         #[arg(value_name = "IP:PORT", default_value = "127.0.0.1:8765")]
         address: SocketAddr,
-        /// Permit binding to a non-loopback interface (/mcp still serves loopback peers only)
+        /// Permit binding to a non-loopback interface including 0.0.0.0 and [::] (/mcp still serves loopback peers unless --allow-mcp-ip is passed)
         #[arg(long)]
         allow_non_loopback: bool,
+        /// Allow this remote peer IP on /mcp (repeatable or comma-separated; refuses 0.0.0.0 and ::)
+        #[arg(long = "allow-mcp-ip", value_name = "IP", value_delimiter = ',')]
+        allow_mcp_ip: Vec<std::net::IpAddr>,
     },
     /// Forward stdio JSON-RPC lines to the running daemon's /mcp endpoint
     McpStdio,
@@ -394,5 +397,40 @@ mod tests {
         );
         assert_eq!(parse(&["--assignee", "--epic"]), (Some(None), true));
         assert_eq!(parse(&["--assignee=-x"]), (Some(Some("-x".into())), false));
+    }
+
+    #[test]
+    fn daemon_allow_mcp_ip_parsing() {
+        let cli = Cli::try_parse_from(["agentboard", "daemon"]).unwrap();
+        let Cmd::Daemon { allow_mcp_ip, .. } = cli.cmd else {
+            panic!("expected daemon")
+        };
+        assert!(allow_mcp_ip.is_empty());
+
+        let cli = Cli::try_parse_from([
+            "agentboard",
+            "daemon",
+            "--allow-mcp-ip",
+            "192.0.2.10",
+            "--allow-mcp-ip",
+            "198.51.100.2,2001:db8::1",
+        ])
+        .unwrap();
+        let Cmd::Daemon { allow_mcp_ip, .. } = cli.cmd else {
+            panic!("expected daemon")
+        };
+        assert_eq!(
+            allow_mcp_ip,
+            vec![
+                "192.0.2.10".parse::<std::net::IpAddr>().unwrap(),
+                "198.51.100.2".parse::<std::net::IpAddr>().unwrap(),
+                "2001:db8::1".parse::<std::net::IpAddr>().unwrap(),
+            ]
+        );
+
+        let err = Cli::try_parse_from(["agentboard", "daemon", "--allow-mcp-ip", "not-an-ip"])
+            .unwrap_err();
+        assert_eq!(err.kind(), clap::error::ErrorKind::ValueValidation);
+        assert_ne!(err.exit_code(), 0);
     }
 }

@@ -14,14 +14,17 @@ also tools.
 
 ## Daemon
 
-`agentboard daemon [ip:port] [--db PATH] [--allow-non-loopback]` serves the same twelve
+`agentboard daemon [ip:port] [--db PATH] [--allow-non-loopback] [--allow-mcp-ip IP]` serves the same twelve
 tools over streamable HTTP, protocol `2025-11-25`, tools capability only, stateless
 with JSON responses (no session ids), at
 `POST /mcp/<actor>`. The percent-decoded segment is the actor; a missing or empty
 segment is 404. `?project=ID` on that URL scopes
 `task_list` and `board_brief` when the call names no `project`; with neither, the
-whole board. The default address is `127.0.0.1:8765`; a non-loopback bind needs the
-flag, and a wildcard address (`0.0.0.0`, `[::]`) is refused: name one address.
+whole board. The default address is `127.0.0.1:8765`; any non-loopback bind
+(including the wildcard addresses `0.0.0.0` and `[::]`) requires
+`--allow-non-loopback`. `--allow-mcp-ip IP` (repeatable or comma-separated)
+permits named remote peer IPs on `/mcp` and `/mcp/<actor>`, canonicalizing
+IPv4-mapped IPv6 addresses and refusing unspecified IPs (`0.0.0.0`, `::`).
 If the board cannot be opened, the process exits `1` with one line on stderr.
 
 `POST /mcp` takes the actor from `Authorization: Bearer <actor>`. The actor is
@@ -36,9 +39,18 @@ optional canonical `actor` parameter that overrides the request's Bearer or path
 actor for that single call; empty, whitespace, or non-canonical values refuse with
 JSON-RPC `-32602`, and omission keeps the request actor.
 
-One guard runs before every route: `Host` must be the bound address, `localhost` or
-`127.0.0.1` (else 421); a present `Origin` must be `http://` plus such a host (else
-403); `/mcp` answers loopback peers only, whatever the bind address (else 403).
+One guard runs before every route. On non-wildcard binds, `Host` must be the
+bound address, `localhost` or `127.0.0.1` (else 421) and a present `Origin` must
+be `http://` plus such a host (else 403). On wildcard binds (`0.0.0.0`, `[::]`),
+read-only dashboard and `/api/*` routes accept any valid non-empty `Host` whose
+port (when present) matches the bound port (else 421), and any present `Origin`
+must be `http://<authority>` matching the bound port (or omitting port on port
+80) with either the request `Host` or a loopback host (else 403). `/mcp` and
+`/mcp/<actor>` answer loopback peers and canonicalized `--allow-mcp-ip` peers
+only (else 403); for loopback peers on a wildcard bind, `Host` and `Origin`
+still enforce strict loopback/bound matching (including `[::1]`) to block
+localhost DNS rebinding (421/403). Non-UTF-8 `Host` returns 421 and non-UTF-8
+`Origin` returns 403.
 `GET /api/health` answers `{"board": PATH, "instance": ID, "cursor": CURSOR, "map": {"used_bytes": N, "size_bytes": M}}`. Map usage uses LMDB's last used page and page size.
 
 `agentboard mcp-stdio` bridges stdio clients to the daemon's twelve tools without
