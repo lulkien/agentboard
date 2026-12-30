@@ -69,11 +69,7 @@ plan states why the row is too big, the child titles, each child's scope and
 paths, each child's falsifiable goal, and the order or dependencies. The analyst
 files nothing.
 
-The manager files one child per plan item with `task_add(parent=<row>, ...)` and
-hands each child out on its own. The returned row stays as the umbrella: it is
-not canceled and not handed to a coder. The manager closes it only when
-`task_epic` shows every direct child terminal; the board refuses a close while
-one is open. Closing the umbrella lands no branch of its own.
+The manager confirms the split plan with the human before filing children: one `task_add(parent=<row>, ...)` per item, handing each child out on its own. The returned row stays as the umbrella: it is not canceled and not handed to a coder. The manager closes it only when `task_epic` shows every direct child terminal; the board refuses a close while one is open. Closing the umbrella lands no branch of its own.
 
 ## Children and siblings
 
@@ -153,7 +149,8 @@ this contract, not a store check.
 | `implementing` to `reviewing` | coder or designer, or manager with `force`+`reason` | `task_update(status="reviewing", assignee="reviewer")` |
 | `implementing` to `done` | coder or designer, when no reviewer is named | `task_update(status="done")` |
 | `reviewing` to `done` | reviewer | `task_update(status="done")` |
-| `reviewing` to `implementing` | reviewer (reopen), while `implement_turn` is below 3 | `task_update(status="implementing", assignee="coder")` |
+| `reviewing` to `implementing` | reviewer (implementation reopen), while `implement_turn` is below 3 | `task_update(status="implementing", assignee="coder")` |
+| `reviewing` to `todo` | reviewer (design-row reopen) | `task_update(status="todo", assignee="designer")` |
 | `reviewing` to `planning` | reviewer (implement cap reached) | `task_update(status="planning", assignee="analyst")` |
 | `planning`/`implementing`/`reviewing` to `blocked` | the holder | comment the question, then `status="blocked"` |
 | `blocked` to its stage | manager after the answer | `task_update(status=<stage>)` |
@@ -171,14 +168,21 @@ design row and researchers remain outside implementation dispatch.
 1. Manager files one row per unit of work: `task_add` with a title, a `description`
    (context, plus the paths the seat may touch and the paths or actions it must
    not), a `goal` (the command and the output line that proves it), and an
-   assignee when the owner is known. Every implementation row starts `planning`
-   with the analyst once its goal is falsifiable; the counter-analyst challenges
-   each plan. The manager holds a row until that goal exists.
+   assignee when the owner is known. Implementation rows start `planning`
+   with the analyst once their goal is falsifiable; the counter-analyst challenges
+   each plan. Separate UI/UX design rows start `todo` with `designer` (pass
+   `new_actor=true` on `task_add` when `designer` is absent from the roster), and
+   reopen as `todo`/`designer`. The manager holds a row until that goal exists.
 2. After the counter-analyst passes the plan, the analyst writes it into the
    analyst report and hands the row to the coder as `implementing`; the coder
    reads that report before work. A designer claims its separate design row with
-   `task_claim(id)`. A coder whose row has no analyst report comments
-   `missing analyst plan`, sets `blocked`, and stops before claim, branch or edit.
+   `task_claim(id)`, comments the specification and links via `task_comment`
+   (there is no designer report field), and moves it to `reviewing`/`reviewer`
+   when a reviewer is named or `done` otherwise. The manager reads that design
+   comment via `board_feed(task=<id>, kind="commented", full=true)` before
+   dispatching any dependent coder row that cites the design row ID. A coder
+   whose row has no analyst report comments `missing analyst plan`, sets
+   `blocked`, and stops before claim, branch or edit.
 3. The coder creates its task branch from the base the turn rules name, works on
    it, and commits once. Then it writes the coder report (branch, commit, changed
    files, evidence) and one short comment naming the branch and commit. The report
@@ -186,10 +190,13 @@ design row and researchers remain outside implementation dispatch.
 4. Handoff: `task_update(id, if_revision, status="reviewing", assignee="reviewer")`.
    The event carries `recipient`. In hc, coder sends `T<id> rev <N>` to the
    already-started `reviewer-t<id>`; elsewhere the manager prompts the reviewer.
-5. Reviewer reads the last commit on the branch, then either `status="done"` with
-   the verdict in its reviewer report, `status="implementing"`, `assignee="coder"`
-   and its findings (below the cap), or `status="planning"`, `assignee="analyst"`
-   when the implement cap is reached.
+5. Reviewer verifies the work. For an implementation row, it reads the last
+   commit on the branch, then moves to `status="done"` with the verdict in its
+   reviewer report, `status="implementing"`/`assignee="coder"` (below the cap),
+   or `status="planning"`/`assignee="analyst"` at the implement cap. For a design
+   row (no branch or commit SHA), it reads the design comment via
+   `board_feed(task=<id>, kind="commented", full=true)`, writes `reviewer_report`,
+   and sets `done` or reopens to `status="todo"`, `assignee="designer"`.
 6. Manager reads `board_brief` for groups and counts, `task_epic` for an umbrella's
    direct-child progress, and `task_list` for what is where. Close or drop the
    direct children before closing their umbrella. The manager does not chase

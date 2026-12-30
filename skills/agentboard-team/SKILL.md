@@ -232,7 +232,7 @@ launch recipes above; use the agentboard installation procedure for client setup
 | Internal subagent | any seat, one-shot | the host's Agent call, when no `HC_*` variable is set | CLI with `--actor <seat>` (see the subagent section) | the host's | the seat's entry skill, named in the prompt |
 
 Model and effort come from the launch table, subject to `AGENTBOARD_<SEAT>` and
-explicit user prompt overrides. Copilot pins no model or effort (its default model; `copilot|model|effort` in `AGENTBOARD_<SEAT>` adds `--model` and `--reasoning-effort` only when set, and an inherited `COPILOT_MODEL` would pin one). Copilot emits OSC 7501, so hc reports its status like agy and Claude.
+explicit user prompt overrides. In `hc`, `researcher` serves both interactive user Q&A and temporary `--bg` manager discovery sessions. Copilot pins no model or effort (its default model; `copilot|model|effort` in `AGENTBOARD_<SEAT>` adds `--model` and `--reasoning-effort` only when set, and an inherited `COPILOT_MODEL` would pin one). Copilot emits OSC 7501, so hc reports its status like agy and Claude.
 agy needs a one-time onboarding (terms and data-use screen) done by a human, and its working directory must be listed in `trustedWorkspaces` in `~/.gemini/antigravity-cli/settings.json`; the installer never writes either. Install the shared skills with the agentboard skill installer, then launch seats using the recipes above.
 
 ## Register a seat's MCP server
@@ -310,8 +310,8 @@ timeout or auto-retry.
   table's model.
 - Exception for orchestrator-spawned read-only `researcher` subagents: route
   them to the smaller/fast model tier (`flash` / `flash_lite` in `agy`, or a fast low-tier model such as `haiku` / low-effort fast tier in
-  other clients) for codebase lookups, commit-history checks, and technical Q&A;
-  `hc` Launch table defaults stay unchanged.
+  other clients) for pre-filing technical discovery, codebase lookups,
+  commit-history checks, and technical Q&A; `hc` Launch table defaults stay unchanged.
 - Spawn a fresh subagent on every wake, never a fork: a fork inherits the
   manager's conversation, model and effort. The row is the whole scope: no pasted
   chat history.

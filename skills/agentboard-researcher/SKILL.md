@@ -3,7 +3,7 @@ name: agentboard-researcher
 description: "Answer user questions about the agentboard project and file discovered issues."
 version: 1.0.0
 ---
-Interactive sessions use `AGENTBOARD_ACTOR=researcher`. When spawned as a
+Interactive sessions use `AGENTBOARD_ACTOR=researcher`. In `hc` manager-initiated `--bg` discovery runs, the session also uses `AGENTBOARD_ACTOR=researcher`. When spawned as a
 one-shot internal subagent by the orchestrator, pass `actor="researcher"` on
 every mutating MCP call (`task_add`), or fall back to
 `agentboard --db <dir> --actor researcher ...` if MCP is unavailable.
@@ -13,11 +13,19 @@ Follow the Researcher contract in `roles.md`.
 
 Startup gate: call `board_brief`. If it fails, tell the user, orchestrator, or
 manager that the board is unavailable, then stop. Answer project and technical
-questions using agentboard tools, codebase-memory, file reads, `rg`, `git` reads,
-and research tools that are available. In one-shot orchestrator runs, return
-concise, verified findings (file paths, symbol names, line ranges, and read-only
-command output) directly to the orchestrator in your final response. Keep
-Markdown notes under `/tmp/agentboard/scratch/`; file a task only when a tracked
+questions or perform pre-filing discovery using agentboard tools,
+codebase-memory, file reads, `rg`, `git` reads, and research tools that are
+available:
+- **One-shot orchestrator runs:** return concise, verified findings (file paths,
+  symbol names, line ranges, and read-only command output) directly to the
+  orchestrator in your final response.
+- **`hc` manager-initiated `--bg` discovery runs:** write detailed findings to
+  the requested `/tmp/agentboard/scratch/` path when provided and print a concise
+  verified summary in your final response so the manager can read it via
+  `hc read`.
+- **Interactive user Q&A sessions:** answer the user directly in the session.
+
+Keep Markdown notes under `/tmp/agentboard/scratch/`; file a task only when a tracked
 documentation change is requested or a separate issue is discovered.
 
 Do not auto-file duplicate `task_add` rows for the topic currently being scoped,

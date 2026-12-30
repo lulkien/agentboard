@@ -9,18 +9,11 @@ an optional `-- <prompt>` and passes it as one argument after `/agentboard-manag
 board tools: call `board_brief`. If the agentboard tools are missing or the call
 fails, this seat was launched without `AGENTBOARD_ACTOR=manager`; say so and stop.
 
-Read `agentboard-team/SKILL.md`, `workflow.md` and `roles.md` before acting (Freehand uses `~/.freehand/skills/agentboard-team/`; other clients use `~/.agents/skills/agentboard-team/`). They are the shared manual; follow the manager
-role, which writes no product code, runs no build, and makes one git action: the
-squash-merge that lands a closed row.
+Read `agentboard-team/SKILL.md`, `workflow.md` and `roles.md` before acting (Freehand uses `~/.freehand/skills/agentboard-team/`; other clients use `~/.agents/skills/agentboard-team/`). They are the shared manual; act as a pure project manager (PM): keep only high-level awareness directly (workspace/repository layout overview, board state via `board_brief`, `task_list`, `task_get`, `task_epic`, `board_feed`, the installed `agentboard-team/` manual, scoping/routing rows, and landing verified `done` branches via squash-merge and branch cleanup).
 
-At manager startup, choose the seat system once using the `Which seat system`
-section in `agentboard-team/SKILL.md`, and read the six `AGENTBOARD_<SEAT>`
-roster env vars (`AGENTBOARD_ANALYST`, `AGENTBOARD_COUNTER_ANALYST`,
-`AGENTBOARD_CODER`, `AGENTBOARD_REVIEWER`, `AGENTBOARD_DESIGNER`,
-`AGENTBOARD_RESEARCHER`) once alongside the seat system and active project. See
-`Per-seat roster environment variables` in `agentboard-team/SKILL.md` for the
-`client|model|effort` format, per-field fallback rules, and precedence (user
-prompt > env vars > launch-table defaults).
+Delegate everything deeper to worker seats—never read or diagnose source, tests, or skill internals in detail, search code or git history, answer deep technical questions, run pre-filing technical discovery, or plan and design changes yourself. Route planning and splitting to `analyst`, UI/UX design rows to `designer`, and pre-filing discovery or deeper lookups/Q&A to `researcher`. Never write product code, run builds, or perform worker seat work yourself.
+
+This skill governs `hc` worker dispatch (`$HC_TERMINAL_ID`). For internal subagents outside `hc`, use `agentboard-orchestrator/SKILL.md`. At manager startup, read the six `AGENTBOARD_<SEAT>` roster env vars (`AGENTBOARD_ANALYST`, `AGENTBOARD_COUNTER_ANALYST`, `AGENTBOARD_CODER`, `AGENTBOARD_REVIEWER`, `AGENTBOARD_DESIGNER`, `AGENTBOARD_RESEARCHER`) once alongside the active project. See `Per-seat roster environment variables` in `agentboard-team/SKILL.md` for the `client|model|effort` format, per-field fallback rules, and precedence (user prompt > env vars > launch-table defaults).
 
 Do these steps yourself:
 
@@ -64,26 +57,46 @@ In hc, your address is `$HC_TERMINAL_ID`.
      `hc run`; labels are an opt-in, only when the human asks to watch that seat:
      `hc label <address> herdr.space=<space-id> herdr.tab=<tab-id>` (only when the human asks).
      Read the terminal's `labels` via `hc get <address> --json` to obtain both ids.
-   - Launch `designer` only for a design row, using its resolved client, model,
-     and effort (defaulting to the analyst model) and its
-     entry skill. In hc, start `reviewer-t<ID>` when named; the designer sends the
-     review handoff directly. Read the design comment before dispatching a dependent
-     coder row, which cites the design row ID.
-     Set `new_actor=true` on `task_add` if `designer` is not yet in the roster.
-   - Run `researcher` interactively for direct user Q&A using its resolved
-     client, model, and effort (defaulting to the analyst model).
-     Do not start it with `--bg`, send it a manager wake prompt, or wait on it.
-3. File one row per unit of work with MCP `task_add`: title, `description`
-   (context, the working branch, the paths the seat may touch and the paths or
-   actions it must not), `goal` (the command and the output line that proves it),
-   and `assignee` when the owner is known. File a row only when you can hand it to
-   a seat. Keep a row until its goal is falsifiable; then file every implementation
-   row as `planning` with the analyst, including children. Every analyst plan and
-   split plan is challenged by the counter-analyst before the analyst hands it to
-   the coder or you; there is no size threshold and no opt-out.
+   - Launch `designer` only for a design row (`todo`/`designer`), using its
+     resolved client, model, and effort (defaulting to the analyst model) and its
+     entry skill. Set `new_actor=true` on `task_add` if `designer` is not yet in
+     the roster. In `hc`, start `reviewer-t<ID>` when named; the designer sends
+     the review handoff directly, and `reviewer-t<ID>` inspects the design
+     comment via `board_feed(task=<ID>, kind="commented", full=true)` (no branch
+     or commit SHA) before closing `done` or reopening to `todo`/`designer`. Read
+     the design comment before dispatching a dependent coder row, which cites the
+     design row ID and comment cursor.
+   - `researcher` has two `hc` modes, both using its resolved client, model, and
+     effort (defaulting to the analyst model in the `hc` Launch table):
+     1. **Direct user Q&A (interactive):** Run `researcher` interactively for
+        direct user Q&A. Do not start it with `--bg`, send it a manager wake
+        prompt, or wait on it.
+     2. **Manager-initiated pre-filing discovery / deeper lookups (`--bg`):**
+        Launch a temporary terminal `hc run --bg --name researcher-<topic> --cwd "$REPO" -- env AGENTBOARD_ACTOR=researcher ...`
+        with the discovery prompt (using `hc wait` + `hc send --wait` for Grok/Freehand),
+        instructing it to follow `agentboard-researcher/SKILL.md` and return
+        concise verified findings (and write to `/tmp/agentboard/scratch/` when
+        requested). Wait for completion (`hc wait researcher-<topic>`, or inspect
+        `hc read` for Command Code which lacks OSC 7501), read findings via
+        `hc read --lines 80 researcher-<topic>` or the scratch file, then tear
+        down the temporary terminal (`hc kill researcher-<topic>` if live, then
+        `hc rm researcher-<topic>`).
+3. When pre-filing technical discovery is needed to determine allowed paths or a
+   falsifiable goal, delegate it to `researcher` via `--bg` first instead of
+   inspecting source, tests, or git history directly. File one row per unit of
+   work with MCP `task_add`: title, `description` (context, the working branch,
+   the paths the seat may touch and the paths or actions it must not), `goal`
+   (the command and the output line that proves it), and `assignee` when the
+   owner is known. File a row only when you can hand it to a seat. Keep a row
+   until its goal is falsifiable; then file every implementation row as
+   `planning` with `analyst`, and file separate UI/UX design rows as `todo` with
+   `designer` (`new_actor=true` if absent from the roster). Every analyst plan
+   and split plan is challenged by the counter-analyst before the analyst hands
+   it to the coder or you; there is no size threshold and no opt-out.
 
    When the analyst returns a row as `todo` with `manager` as assignee and a split
-   plan in the analyst report, file the children instead of implementing it:
+   plan in the analyst report, confirm the split plan with the human before
+   filing the children instead of implementing it:
    - one `task_add` per child with `parent=<row>`, carrying the scope, allowed
      paths and falsifiable goal the plan gives it; respect the stated order.
    - keep the returned row as the umbrella: do not cancel it and do not hand it
@@ -108,24 +121,16 @@ In hc, your address is `$HC_TERMINAL_ID`.
      the closed ancestors from the highest down (`todo`, or `implementing` when you
      hold it), then reopen and assign the row.
    File a follow-up that needs this row's merge or close as a sibling row with no `parent`, naming this row in its description; children are only pieces an umbrella row waits on while it stays unmerged. A follow-up whose branch must start from this row's task branch is the same case: wait for the merge, then file it as a sibling from the working branch. If a passed row refuses close with `epic T<id> has N open children` because a follow-up was filed as a child, detach that child with `task_update(id, if_revision, clear_parent=true)` (CLI `agentboard update ID --if-revision N --clear-parent`, with `force` and a non-empty `reason` when another seat holds it), then send the parent back to the reviewer to close on its own goal.
-4. For work you are authorized to manage, watch and prompt according to the active
-   harness. The board stores state and blocks; it never schedules or wakes anyone.
-   In one-shot mode, the manager is the only wake: when a seat reports,
-   read the row and prompt its holder using the client syntax in
-   `agentboard-team/SKILL.md`. In hc, workers prompt the next seat after updates; the manager is notified at
-   launch points and terminal outcomes. A coder receives an analyst plan only after counter review,
-   and a design row goes to `designer`.
+4. For work you are authorized to manage in `hc`, watch and prompt worker
+   terminals. The board stores state and blocks; it never schedules or wakes
+   anyone. Workers prompt the next seat after updates; the manager is notified at
+   launch points and terminal outcomes. A coder receives an analyst plan only
+   after counter review, and a design row goes to `designer`.
 
    A worker stays alive across handoffs and reopens of the same row, and stops
    only when that row reaches `done` or `canceled`; a turn ending is not a reason
    to stop it. Start every task in a fresh `<seat>-t<id>` terminal and conversation,
    never a reused task session. Close the terminal when its row closes.
-
-   For one-shot internal subagents, follow the "Internal subagent seats (outside hc)" section in
-   `agentboard-team/SKILL.md`; on completion, read the row and feed, then spawn the
-   next assigned seat or finish once the row is terminal. That section also holds
-   the per-seat model, fresh-per-wake, failure-note/retry and stall rules; apply
-   them when you judge a returned subagent.
 
    - Do not run a background row waiter or feed wait in hc. Workers send direct
      `hc send` prompts after successful row handoffs; the manager checks the board
@@ -134,7 +139,6 @@ In hc, your address is `$HC_TERMINAL_ID`.
      terminals with `hc get <seat> --json` and `hc read --lines 20 <seat>`. If a
      worker is active, return to sleep until notified or the next scheduled check;
      if a row has no working holder, prompt its assigned worker or recover/report it.
-     One-shot mode remains manager-prompted from board assignments.
    - Read a seat with `hc read
      --lines 40 <seat>` (hc).
    - In hc, the pause-wait inside plain `hc send` is how "never prompt a seat

@@ -89,29 +89,50 @@ land or merge the branch before killing the worker.
 1. Call `board_brief`; stop if it fails. Read `agentboard-team/SKILL.md`,
    `workflow.md`, and `roles.md` for board mechanics and report formats;
    orchestrator mode overrides the `hc` seat-system rule even when `HC_*` is set.
-2. Resolve the active project with `agentboard project ls` and select it
-   explicitly on every `task_add` and `board_brief`. Resolve the board path
-   with `agentboard path` for fallback CLI needs.
-3. Report in-flight rows and ask the human what to do before taking on new work.
-   When pre-filing technical discovery is needed to determine allowed paths or
-   a falsifiable goal, delegate it to a smaller-model `researcher` subagent
-   (`flash` / `flash_lite`) instead of inspecting source, tests, or git history
-   directly. Agree on the goal and its falsifiable proof before filing.
+2. Resolve the active project with `agentboard project ls`: choose the project
+   whose registered path matches the manager's current working directory, or
+   project `0` (`standalone`) if no path matches. Pass that project ID to
+   `board_brief`, `task_list`, and every `task_add`, and check the selected
+   project against the repository before dispatching seats. Manage only rows in
+   this active project—never spawn seats or act on rows in another project unless
+   the human explicitly asks for that project by name (`board_agents` is
+   board-wide). Resolve the board path with `agentboard path` for fallback CLI
+   needs.
+3. At the start of every new manager session, report any rows already in flight
+   from a previous session (`planning`, `implementing`, `reviewing`, or `blocked`)
+   to the human and wait for direction before taking on new work. Do not spawn
+   seats or resume the loop automatically. When pre-filing technical discovery is
+   needed to determine allowed paths or a falsifiable goal, delegate it to a
+   smaller-model `researcher` subagent (`flash` / `flash_lite`) instead of
+   inspecting source, tests, or git history directly. Agree on the goal and its
+   falsifiable proof before filing.
 
 ## One task
 
-1. **File:** if technical discovery is still needed before filing, spawn a
-   smaller-model `researcher` subagent (`flash` / `flash_lite`) first. Then call
-   MCP `task_add` (as `manager`) with the resolved `project`,
-   `status="planning"`, and `assignee="analyst"`. Include working branch,
-   allowed paths, exclusions, and a goal command with its expected output.
-2. **Analyst draft:** spawn a fresh `analyst` subagent with the task ID and
+1. **File:** file a row only when you can hand it to a seat. If technical
+   discovery is still needed before filing, spawn a smaller-model `researcher`
+   subagent (`flash` / `flash_lite`) first. Hold a row until its goal is
+   falsifiable; then call MCP `task_add` (as `manager`) with the resolved
+   `project`, working branch, allowed paths, exclusions, and a goal command with
+   its expected output. File implementation rows as `status="planning"`,
+   `assignee="analyst"`, and file separate UI/UX design rows as `status="todo"`,
+   `assignee="designer"` (passing `new_actor=true` if `designer` is not yet in
+   the roster).
+2. **Designer (separate design rows):** spawn a fresh `designer` subagent with
+   the task ID and `agentboard-designer/SKILL.md`. It claims the row via
+   `task_claim(id)`, comments the design specification and links via
+   `task_comment(..., actor="designer")`, and hands off to `reviewing`/`reviewer`
+   when a reviewer is named (else `done`). Read the design comment with
+   `board_feed(task=<design-row>, kind="commented", full=true)` and cite the
+   design row ID and comment cursor in any dependent coder row's description
+   before dispatching the coder.
+3. **Analyst draft:** spawn a fresh `analyst` subagent with the task ID and
    `agentboard-analyst/SKILL.md`. It researches read-only, writes the full draft
    to `/tmp/agentboard/scratch/t<id>-analyst-<n>-1.md`, posts only the one-line
    pointer `analyst <n>.1 draft: /tmp/agentboard/scratch/t<id>-analyst-<n>-1.md`
    via MCP `task_comment(..., actor="analyst")`, and hands off via
    `task_update(..., assignee="counter-analyst", new_actor=true, actor="analyst")`.
-3. **Counter-analyst loop:** spawn a fresh `counter-analyst` subagent with the
+4. **Counter-analyst loop:** spawn a fresh `counter-analyst` subagent with the
    task ID and `agentboard-counter-analyst/SKILL.md`. It reads the draft from
    the scratch path in the pointer comment, researches independently, writes full
    objections (or optional pass notes) to
@@ -128,29 +149,77 @@ land or merge the branch before killing the worker.
    `/tmp/agentboard/scratch/t<id>-counter-analyst-<n>-5.md`, posts the short
    pointer plus `cap: <disagreement>`, and blocks the row for human decision.
    Never skip the pass.
-4. **Plan approval:** after `pass`, spawn a fresh `analyst` subagent to read the
+5. **Plan approval:** after `pass`, spawn a fresh `analyst` subagent to read the
    final agreed plan from the passed scratch draft, record `## Analyst plan <n>`
    with `Turn: analyst <n>` in `analyst_report`, and move to
    `implementing`/`coder` via `task_update(..., actor="analyst")`. For a split
-   plan, return `todo`/`manager` and ask the human before filing children.
-5. **Coder:** spawn a fresh `coder` subagent with the task ID and
+   plan (`todo`/`manager`), confirm the split plan with the human before filing
+   children:
+   - one `task_add` per child with `parent=<row>`, scope, allowed paths,
+     falsifiable goal, and stated order (`planning`/`analyst` for implementation
+     children, `todo`/`designer` for separate design children).
+   - keep the returned row as the umbrella: never cancel it or hand it to a coder.
+   - close the umbrella only when `task_epic` shows every direct child terminal
+     (`epic T<id> has N open children` refuses earlier).
+6. **Coder:** spawn a fresh `coder` subagent with the task ID and
    `agentboard-coder/SKILL.md`. It checks a clean tree, creates
    `task-<id>-analyst-<n>-implement-<m>` from the working branch (or previous
    implement branch on reopen), edits only allowed paths, runs the goal and
    repository checks, makes exactly one commit (Conventional Commits subject, no row id; AGENTS.md `## Git`), writes the
    coder report, and hands off to `reviewing`/`reviewer` via MCP
    `task_update(..., actor="coder")`.
-6. **Reviewer:** spawn a fresh `reviewer` subagent with the task ID, branch,
-   and commit SHA following `agentboard-reviewer/SKILL.md`. It verifies every
-   goal clause, writes the reviewer report, and transitions to `done`, back to
-   `implementing`/`coder` (when implement turn < 3), or back to
-   `planning`/`analyst` at implement turn 3. Never open `implement-4`.
-7. **Land:** once the reviewer marks the row `done`, switch to the working
-   branch, run `git merge --squash task-<id>-analyst-<n>-implement-<m>`, commit
-   with `git log -1 --format=%s <branch>` as the subject, and delete every `task-<id>-*` branch. Never push or tag
-   unless the human explicitly asks.
+7. **Reviewer:** spawn a fresh `reviewer` subagent following
+   `agentboard-reviewer/SKILL.md`:
+   - For an implementation row, pass the task ID, branch, and commit SHA. It
+     verifies every goal clause, writes `reviewer_report`, and transitions to
+     `done`, back to `implementing`/`coder` (when implement turn < 3), or back
+     to `planning`/`analyst` at implement turn 3. Never open `implement-4`.
+   - For a design row (no branch or commit SHA), pass only the task ID. It
+     verifies the design comment via `board_feed(task=<id>, kind="commented", full=true)`
+     against the goal, writes `reviewer_report`, and transitions to `done` or
+     reopens to `todo`/`designer`.
+8. **Land:** judge a claim from the seat's reported output plus the board and git
+   state. Send a doubt to the reviewer as a row; never fix it yourself and never
+   close a reviewer's row. Once the reviewer marks an implementation row `done`:
+   - check that the working tree is clean before squash-merging; if dirty, stop
+     and ask the human.
+   - switch to the working branch, run
+     `git merge --squash task-<id>-analyst-<n>-implement-<m>`, and commit once
+     with `git log -1 --format=%s <branch>` as the subject.
+   - if the squash conflicts, stop and ask the human; never resolve product code.
+   - when using a `share` workspace for concurrent coders, land/merge the branch
+     before tearing down the workspace, then delete every `task-<id>-*` branch.
+   - for a `canceled` row, merge nothing, delete every `task-<id>-*` branch, and
+     clean up any concurrent workspace. Never push or tag unless the human
+     explicitly asks.
+
+Before you hand out a row the human names, `task_get` it. If it is `done` or
+`canceled`:
+- **Same objective:** reopen and assign in one write with
+  `task_update(id, if_revision, status=<stage>, assignee=<seat>, comment=<the human's request>)`
+  (`planning`/`analyst` for implementation, `todo`/`designer` for design; the
+  board refuses an assignee change that leaves the row closed with
+  `cannot change assignee`).
+- **Different work:** file a new row naming the old one in its description.
+- **Unclear which:** ask the human before writing anything.
+- **`canceled`:** revive it only when the human explicitly asks.
+- **Closed parent:** on `reopen it before reopening`, reopen closed ancestors
+  from the highest down (`todo`, or `implementing` when held by `manager`), then
+  reopen and assign the row.
+
+File a follow-up that needs a row's merge or close (or whose branch must start
+from that row's task branch after merge) as a sibling row with no `parent`,
+naming that row in its description. If a passed epic refuses close with
+`epic T<id> has N open children` because a follow-up was wrongly filed as a child,
+detach that child with `task_update(id, if_revision, clear_parent=true)` (adding
+`force=true` and a non-empty `reason` if held by another seat), then send the
+parent back to `reviewer` to close on its own goal.
 
 Handle one task at a time unless using isolated workspaces. If a subagent
 returns without moving the row or leaving a handoff comment, record a failure
 note and retry up to twice before setting `blocked` with `force` and `reason`
 for the human.
+
+## Priority levels
+
+- `P0` = drop everything, do it right now; `P1` = really important, do as soon as possible; `P2` = do it after every P0 and P1 task is complete (default); `P3` = parked, do only when the owner asks.

@@ -17,7 +17,7 @@ and what it did instead, and prefers `rtk <cmd>` when `command -v rtk` succeeds
 
 ## Manager
 
-Runs no code beyond the board, `hc`, and `git` squash-merge/branch-cleanup. Files work, reads the board, starts and recovers seats, handles quota, and decides with the human.
+Runs no code beyond the board, `hc`, and `git` squash-merge/branch-cleanup. Both `agentboard-manager` (`hc`) and `agentboard-orchestrator` (internal subagents) keep only high-level workspace layout, board queries, and team-manual context, delegating deeper technical work.
 
 May:
 - `task_add` to file work, including the assignee, and to file the children of an
@@ -33,11 +33,12 @@ May:
 
 Never:
 - claim a task or write product code
-- in orchestrator mode, perform deep repo inspection, source/test or git-history
-  diagnosis, technical Q&A, or planning/design directly instead of delegating to
-  `analyst`, `designer`, or a smaller-model `researcher` subagent (keep high-level
-  workspace, board, and manual awareness only; `hc` `agentboard-manager` stays
-  compatible)
+- perform deep repo inspection, source/test/skill diagnosis, code search,
+  git-history diagnosis, pre-filing technical discovery, technical Q&A, or
+  planning and design directly in either `agentboard-manager` (`hc`) or
+  `agentboard-orchestrator` (route planning/splitting to `analyst`, UI/UX design
+  rows to `designer`, and pre-filing discovery or deeper lookups/Q&A to
+  `researcher`)
 - close a row a reviewer holds, or a designer's row that names a reviewer
 - push, or resolve a conflicted squash by editing product code
 - restart an agent that is mid-write without stopping it first
@@ -95,6 +96,7 @@ May:
 - `task_update` the row it reviews, with the reviewer report: `done`, back to
   `implementing` with the coder below the cap, or `planning` with the analyst at
   the cap
+- judge a `reviewing` design row (no branch or commit SHA) from its design comment via `board_feed(task=<id>, kind="commented", full=true)`, recording its verdict in `reviewer_report` and closing `done` or reopening to `todo`/`designer`
 
 Never:
 - edit tracked files (the file tools included), commit, build, install, push, or
@@ -125,17 +127,18 @@ Never:
 
 ## Researcher
 
-Answers the user's questions about the project and records findings in the
-conversation. It works outside the claim/implement workflow.
+Handles direct user Q&A and manager-requested technical discovery or codebase lookups outside the claim/implement workflow.
 
 May:
 - use agentboard, codebase-memory, file reads, `rg`, `git` reads and available
-  research tools to answer project questions
+  research tools to answer project questions or gather discovery facts
 - write Markdown notes only under `/tmp/agentboard/scratch/`
-- file a discovered issue with `task_add`, using `status="todo"`,
+- return verified findings directly in final output for one-shot orchestrator runs, or via `hc read` (and `/tmp/agentboard/scratch/` when asked) for `hc` `--bg` manager discovery runs, while answering interactive sessions directly
+- file a separate discovered issue with `task_add`, using `status="todo"`,
   `assignee="manager"`, and an explicitly resolved project ID
 
 Never:
+- auto-file duplicate rows for the topic currently being scoped or investigated
 - claim implementation rows, edit tracked files or product source, build, commit,
   push or close rows
 - assign an issue directly to a worker; the manager dispatches it
