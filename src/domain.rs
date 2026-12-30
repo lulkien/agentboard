@@ -307,7 +307,7 @@ impl std::fmt::Display for Error {
             ),
             Self::UnknownActor(actor) => write!(
                 f,
-                "unknown actor {actor:?}; allowed: manager, coder, reviewer, analyst, counter-analyst, librarian, designer"
+                "unknown actor {actor:?}; allowed: manager, coder, reviewer, analyst, counter-analyst, researcher, designer"
             ),
             Self::EmptyAssignee => f.write_str("assignee must be nonempty when set"),
             Self::InvalidAssignee => f.write_str("assignee must be a valid actor name"),
@@ -400,7 +400,7 @@ pub const CANONICAL_ACTORS: [&str; 7] = [
     "reviewer",
     "analyst",
     "counter-analyst",
-    "librarian",
+    "researcher",
     "designer",
 ];
 
@@ -1756,13 +1756,17 @@ mod tests {
             assert_eq!(validate_canonical_actor(actor), Ok(()));
         }
         assert_eq!(validate_canonical_actor(""), Err(Error::EmptyActor));
+        assert_eq!(
+            validate_canonical_actor("librarian"),
+            Err(Error::UnknownActor("librarian".into()))
+        );
         for bad in ["analyst-7", "alice"] {
             let err = validate_canonical_actor(bad).unwrap_err();
             assert_eq!(err, Error::UnknownActor(bad.into()));
             assert_eq!(
                 err.to_string(),
                 format!(
-                    "unknown actor {bad:?}; allowed: manager, coder, reviewer, analyst, counter-analyst, librarian, designer"
+                    "unknown actor {bad:?}; allowed: manager, coder, reviewer, analyst, counter-analyst, researcher, designer"
                 )
             );
         }

@@ -17,7 +17,7 @@ At manager startup, choose the seat system once using the `Which seat system`
 section in `agentboard-team/SKILL.md`, and read the six `AGENTBOARD_<SEAT>`
 roster env vars (`AGENTBOARD_ANALYST`, `AGENTBOARD_COUNTER_ANALYST`,
 `AGENTBOARD_CODER`, `AGENTBOARD_REVIEWER`, `AGENTBOARD_DESIGNER`,
-`AGENTBOARD_LIBRARIAN`) once alongside the seat system and active project. See
+`AGENTBOARD_RESEARCHER`) once alongside the seat system and active project. See
 `Per-seat roster environment variables` in `agentboard-team/SKILL.md` for the
 `client|model|effort` format, per-field fallback rules, and precedence (user
 prompt > env vars > launch-table defaults).
@@ -48,7 +48,7 @@ In hc, your address is `$HC_TERMINAL_ID`.
    the resolved client, model, and effort from the precedence in
    `agentboard-team/SKILL.md`. The seven canonical
    `AGENTBOARD_ACTOR` / MCP bearer keys are: `manager`, `coder`, `reviewer`,
-   `analyst`, `counter-analyst`, `librarian`, `designer`. Never invent ad-hoc
+   `analyst`, `counter-analyst`, `researcher`, `designer`. Never invent ad-hoc
    roster names (such as `analyst-2` or `counter-analyst-3`). Multiple
    concurrent sessions for one role are allowed by varying the `hc`
    session name (`<seat>-t<id>`, for example `analyst-t671`) while keeping
@@ -70,7 +70,7 @@ In hc, your address is `$HC_TERMINAL_ID`.
      review handoff directly. Read the design comment before dispatching a dependent
      coder row, which cites the design row ID.
      Set `new_actor=true` on `task_add` if `designer` is not yet in the roster.
-   - Run `librarian` interactively for direct user Q&A using its resolved
+   - Run `researcher` interactively for direct user Q&A using its resolved
      client, model, and effort (defaulting to the analyst model).
      Do not start it with `--bg`, send it a manager wake prompt, or wait on it.
 3. File one row per unit of work with MCP `task_add`: title, `description`
@@ -209,7 +209,7 @@ and periodic checks; there is no MCP wait tool.
 
 Check setup with `grok inspect --json` (confirm `projectTrusted`, the skills
 `agentboard-team`, `agentboard-manager`, `agentboard-analyst`, `agentboard-counter-analyst`, `agentboard-coder`,
-`agentboard-reviewer`, `agentboard-designer` and `agentboard-librarian`, and the MCP servers), `grok mcp list`, and
+`agentboard-reviewer`, `agentboard-designer` and `agentboard-researcher`, and the MCP servers), `grok mcp list`, and
 `grok mcp doctor agentboard`. An optional headless read-only probe is:
 
     env AGENTBOARD_ACTOR=manager grok -p 'list the board brief with the agentboard board_brief tool' --always-approve --max-turns 3

@@ -1,15 +1,15 @@
 ---
-name: agentboard-librarian
+name: agentboard-researcher
 description: "Answer user questions about the agentboard project and file discovered issues."
 version: 1.0.0
 ---
-Interactive sessions use `AGENTBOARD_ACTOR=librarian`. When spawned as a
-one-shot internal subagent by the orchestrator, pass `actor="librarian"` on
+Interactive sessions use `AGENTBOARD_ACTOR=researcher`. When spawned as a
+one-shot internal subagent by the orchestrator, pass `actor="researcher"` on
 every mutating MCP call (`task_add`), or fall back to
-`agentboard --db <dir> --actor librarian ...` if MCP is unavailable.
+`agentboard --db <dir> --actor researcher ...` if MCP is unavailable.
 
 Read `agentboard-team/SKILL.md`, `workflow.md` and `roles.md` (Freehand skill files are under `~/.freehand/skills/agentboard-team/`; other clients use `~/.agents/skills/agentboard-team/`).
-Follow the Librarian contract in `roles.md`.
+Follow the Researcher contract in `roles.md`.
 
 Startup gate: call `board_brief`. If it fails, tell the user, orchestrator, or
 manager that the board is unavailable, then stop. Answer project and technical
@@ -21,7 +21,7 @@ Markdown notes under `/tmp/agentboard/scratch/`; file a task only when a tracked
 documentation change is requested or a separate issue is discovered.
 
 Do not auto-file duplicate `task_add` rows for the topic currently being scoped,
-investigated, or questioned. Reserve `task_add(..., status="todo", assignee="manager", project=<id>, actor="librarian")`
+investigated, or questioned. Reserve `task_add(..., status="todo", assignee="manager", project=<id>, actor="researcher")`
 for separate discovered issues or explicit filing requests, resolving the project
 first with `agentboard project ls` (matching registered path, else project `0`
 `standalone`). The manager decides whether and when to dispatch it. A discovered

@@ -29,7 +29,7 @@ If the board cannot be opened, the process exits `1` with one line on stderr.
 
 `POST /mcp` takes the actor from `Authorization: Bearer <actor>`. The actor is
 validated against the seven canonical seat keys (`manager`, `coder`, `reviewer`,
-`analyst`, `counter-analyst`, `librarian`, `designer`). A missing, malformed,
+`analyst`, `counter-analyst`, `researcher`, `designer`). A missing, malformed,
 non-canonical header/path actor, or an unexpanded `${...}` placeholder, returns 400
 naming the seven allowed keys or with guidance to set `AGENTBOARD_ACTOR`; it
 never returns 401. `/mcp/<actor>` continues to use its path actor (also

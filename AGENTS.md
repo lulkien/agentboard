@@ -216,7 +216,7 @@ screenshots from the coder report because browser use is not verified in the san
   `~/.commandcode/skills`. The CLI manages
   installed skill copies; rerun `./install.py --skip-binary` after repo skill edits.
 - `PROTOCOL.md` — the wire surface: twelve tools, cursors, refusals, exit codes.
-- `skills/agentboard-{manager,analyst,counter-analyst,coder,reviewer,designer,librarian}/` — canonical seat entry points; `skills/agentboard-orchestrator/` — the manager-only subagent orchestrator workflow
+- `skills/agentboard-{manager,analyst,counter-analyst,coder,reviewer,designer,researcher}/` — canonical seat entry points; `skills/agentboard-orchestrator/` — the manager-only subagent orchestrator workflow
   (`/agentboard-<seat>`; `$agentboard-<seat>` under Codex). Grok uses
   `agentboard-manager/SKILL.md`.
 - `seats/` — the manager and orchestrator launchers and the systemd unit. The one installer is the repository-root `./install.py` (`-h`,

@@ -8,7 +8,7 @@ stale writes, so two agents cannot silently overwrite each other.
 
 | Status | Means | Who sets it |
 | --- | --- | --- |
-| `todo` | ready, nobody working | manager (creation), or librarian (discovered issue) |
+| `todo` | ready, nobody working | manager (creation), or researcher (discovered issue) |
 | `planning` | the analyst or the counter-analyst is planning the row | manager (starts the analyst) |
 | `implementing` | being worked | analyst uses `task_update` after the counter pass to hand to coder, or designer has claimed its design row |
 | `blocked` | cannot continue, question on the row | the holder |
@@ -166,7 +166,7 @@ The names `in_progress` and `review` are still accepted as input and read as
 ## The loop
 
 Situational seat participation is defined in `roles.md`; designers use a separate
-design row and librarians remain outside implementation dispatch.
+design row and researchers remain outside implementation dispatch.
 
 1. Manager files one row per unit of work: `task_add` with a title, a `description`
    (context, plus the paths the seat may touch and the paths or actions it must

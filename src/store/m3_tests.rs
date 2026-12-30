@@ -3209,3 +3209,100 @@ fn task_comment_queries_filter_after_and_tail_in_one_snapshot() {
     assert!(comments.events.is_empty());
     assert!(comments.older);
 }
+
+#[test]
+fn legacy_librarian_records_and_roster_stay_readable_and_prunable() {
+    let scratch = Scratch::new();
+    let board = Board::open_with_options(scratch.path(), options()).unwrap();
+    let open_row = board
+        .add(
+            "librarian",
+            draft("legacy open", Status::Implementing, 0, Some("librarian")),
+            false,
+            10,
+        )
+        .unwrap()
+        .task;
+    let closed_row = board
+        .add(
+            "librarian",
+            draft("legacy closed", Status::Done, 0, Some("librarian")),
+            false,
+            11,
+        )
+        .unwrap()
+        .task;
+    board
+        .comment("librarian", open_row.id, "legacy note", 12)
+        .unwrap();
+
+    assert_eq!(
+        board.get(open_row.id).unwrap().unwrap().reporter,
+        "librarian"
+    );
+    let got_task = board
+        .get_task(
+            open_row.id,
+            Some(&TaskCommentsQuery {
+                tail: Some(5),
+                after: None,
+            }),
+        )
+        .unwrap()
+        .unwrap();
+    assert_eq!(got_task.task.assignee.as_deref(), Some("librarian"));
+    assert_eq!(got_task.comments.unwrap().events[0].actor, "librarian");
+
+    let listed = board.list(&list_all()).unwrap();
+    assert_eq!(listed.tasks.len(), 2);
+    let feed = board
+        .feed(&FeedFilter {
+            task: Some(open_row.id),
+            kind: None,
+            recipient: None,
+            after: None,
+            limit: 10,
+        })
+        .unwrap();
+    assert!(feed.events.iter().any(|ev| ev.actor == "librarian"));
+    assert!(
+        board
+            .agents()
+            .unwrap()
+            .iter()
+            .any(|agent| agent.name == "librarian")
+    );
+    assert_eq!(board.agent("librarian").unwrap().unwrap().name, "librarian");
+
+    assert!(matches!(
+        board.delete_agent("librarian"),
+        Err(Error::AgentHoldsOpenTasks { name, count: 1 }) if name == "librarian"
+    ));
+
+    board
+        .update(UpdateInput {
+            id: open_row.id,
+            actor: "librarian",
+            expected_revision: open_row.revision,
+            patch: &TaskPatch::default(),
+            release: true,
+            force: false,
+            force_reason: None,
+            new_actor: false,
+            comment: None,
+            now_ms: 13,
+        })
+        .unwrap();
+    assert_eq!(
+        board.get(open_row.id).unwrap().unwrap().status,
+        Status::Todo
+    );
+
+    let pruned = board.delete_agent("librarian").unwrap();
+    assert_eq!(pruned.name, "librarian");
+    assert!(board.agent("librarian").unwrap().is_none());
+    assert_eq!(
+        board.get(closed_row.id).unwrap().unwrap().reporter,
+        "librarian"
+    );
+}

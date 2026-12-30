@@ -84,12 +84,12 @@ has "actor refusal names the fix" "AGENTBOARD_ACTOR" "$out"
 out=$("$B" add "bad status" --status queued 2>&1); code=$?
 check "unknown status exit" 1 "$code"
 has "unknown status names the value" 'unknown task status: "queued"' "$out"
-out=$("$B" add "unknown assignee" --assignee librarian 2>&1); code=$?
+out=$("$B" add "unknown assignee" --assignee researcher 2>&1); code=$?
 check "unknown assignee exit" 1 "$code"
 has "unknown assignee text" "unknown assignee" "$out"
 has "unknown assignee advice is adapter-neutral" 'use new_actor / --new-actor to register the target' "$out"
-out=$("$B" add "stranger" --assignee librarian --new-actor)
-has "new actor registers the name" "librarian" "$out"
+out=$("$B" add "stranger" --assignee researcher --new-actor)
+has "new actor registers the name" "researcher" "$out"
 
 # --- truncation, full text, comments -------------------------------------
 fresh d
@@ -941,19 +941,19 @@ rm -rf "$prio_db"
 
 
 canon_db=$(mktemp -d)
-for canonical_actor in manager coder reviewer analyst counter-analyst librarian designer; do
+for canonical_actor in manager coder reviewer analyst counter-analyst researcher designer; do
   out=$(AGENTBOARD_DB="$canon_db" "$B" --actor "$canonical_actor" add "canonical $canonical_actor" 2>&1); code=$?
   check "canonical actor $canonical_actor exit" "0" "$code"
 done
 out=$(AGENTBOARD_DB="$canon_db" "$B" --actor analyst-7 add "bad actor" 2>&1); code=$?
 check "non-canonical --actor exit" "1" "$code"
-has "non-canonical --actor diagnostic" 'unknown actor "analyst-7"; allowed: manager, coder, reviewer, analyst, counter-analyst, librarian, designer' "$out"
+has "non-canonical --actor diagnostic" 'unknown actor "analyst-7"; allowed: manager, coder, reviewer, analyst, counter-analyst, researcher, designer' "$out"
 out=$(AGENTBOARD_DB="$canon_db" AGENTBOARD_ACTOR=analyst-7 "$B" add "bad env actor" 2>&1); code=$?
 check "non-canonical env actor exit" "1" "$code"
-has "non-canonical env actor diagnostic" 'unknown actor "analyst-7"; allowed: manager, coder, reviewer, analyst, counter-analyst, librarian, designer' "$out"
+has "non-canonical env actor diagnostic" 'unknown actor "analyst-7"; allowed: manager, coder, reviewer, analyst, counter-analyst, researcher, designer' "$out"
 out=$(AGENTBOARD_DB="$canon_db" "$B" --actor manager add "bad assignee" --assignee analyst-7 --new-actor 2>&1); code=$?
 check "non-canonical --assignee exit" "1" "$code"
-has "non-canonical --assignee diagnostic" 'unknown actor "analyst-7"; allowed: manager, coder, reviewer, analyst, counter-analyst, librarian, designer' "$out"
+has "non-canonical --assignee diagnostic" 'unknown actor "analyst-7"; allowed: manager, coder, reviewer, analyst, counter-analyst, researcher, designer' "$out"
 out=$(AGENTBOARD_DB="$canon_db" "$B" ls 2>&1); code=$?
 check "read-only ls without actor exit" "0" "$code"
 rm -rf "$canon_db"

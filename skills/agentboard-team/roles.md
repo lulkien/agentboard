@@ -1,7 +1,7 @@
 # Seats
 
 Five core seats share one board: manager, analyst, counter-analyst, coder, and
-reviewer. Designer and librarian are situational seats. Each seat is a CLI agent
+reviewer. Designer and researcher are situational seats. Each seat is a CLI agent
 process with its own `AGENTBOARD_ACTOR`, pointed at the same `AGENTBOARD_DB`.
 Nothing in the board enforces these rules; they are the team's contract, and the
 board's refusals (stale revision, held task, missing reason) are what make breaking
@@ -35,7 +35,7 @@ Never:
 - claim a task or write product code
 - in orchestrator mode, perform deep repo inspection, source/test or git-history
   diagnosis, technical Q&A, or planning/design directly instead of delegating to
-  `analyst`, `designer`, or a smaller-model `librarian` subagent (keep high-level
+  `analyst`, `designer`, or a smaller-model `researcher` subagent (keep high-level
   workspace, board, and manual awareness only; `hc` `agentboard-manager` stays
   compatible)
 - close a row a reviewer holds, or a designer's row that names a reviewer
@@ -123,7 +123,7 @@ Never:
 - implement product code, build, commit, push or poll for another row
 - close a row that names a reviewer
 
-## Librarian
+## Researcher
 
 Answers the user's questions about the project and records findings in the
 conversation. It works outside the claim/implement workflow.

@@ -70,7 +70,7 @@ helper runs):
 
     hc run --bg --name <session-name> --cwd "$REPO" -- env AGENTBOARD_ACTOR=<canonical-seat> agy --dangerously-skip-permissions --model <seat-model> -i '/agentboard-<canonical-seat> T<id>'
 
-Model by seat: analyst, counter-analyst, designer and librarian use `gemini-4-hydrogen-medium`; coder and reviewer use `gemini-4-hydrogen-low`.
+Model by seat: analyst, counter-analyst, designer and researcher use `gemini-4-hydrogen-medium`; coder and reviewer use `gemini-4-hydrogen-low`.
 
 Manager stays on `gemini-4-hydrogen-medium`.
 
@@ -201,7 +201,7 @@ window, so it also runs on a headless machine.
 - Worker launches are `env AGENTBOARD_ACTOR=<canonical-seat> <client>` plus model, effort and
   the client's unattended flag (with `<session-name>` allowed to include a task suffix
   such as `analyst-t671`, while `AGENTBOARD_ACTOR` stays one of the 7 canonical keys:
-  `manager`, `coder`, `reviewer`, `analyst`, `counter-analyst`, `librarian`, `designer`);
+  `manager`, `coder`, `reviewer`, `analyst`, `counter-analyst`, `researcher`, `designer`);
   `skills/agentboard-team/SKILL.md` and `skills/agentboard-manager/SKILL.md` carry the
   recipes. No seat gets a home variable, sandbox profile or deny flag.
 

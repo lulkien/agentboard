@@ -161,7 +161,7 @@ def main():
         has("task_add returns the record", "T1 todo", body)
         cursor_match = re.search(r"cursor ([0-9a-f]+:[0-9]+)", body)
         check("task_add returns an instance cursor", True, cursor_match is not None)
-        is_error, body = server.call("task_add", {"title": "unknown assignee", "assignee": "librarian"})
+        is_error, body = server.call("task_add", {"title": "unknown assignee", "assignee": "researcher"})
         check("unknown MCP assignee is refused", True, is_error)
         has("unknown assignee advice matches CLI", 'use new_actor / --new-actor to register the target', body)
         is_error, body = server.call("task_add", {"title": "oversize", "description": "d" * 32769})
@@ -631,7 +631,7 @@ def main():
         server.close()
 
 
-        for canonical in ("manager", "coder", "reviewer", "analyst", "counter-analyst", "librarian", "designer"):
+        for canonical in ("manager", "coder", "reviewer", "analyst", "counter-analyst", "researcher", "designer"):
             with tempfile.TemporaryDirectory() as d_canon, Server(d_canon, actor=canonical) as s_actor:
                 is_err, body = s_actor.call("task_add", {"title": f"by {canonical}"})
                 check(f"canonical mcp actor {canonical} accepted", False, is_err)
@@ -642,7 +642,7 @@ def main():
             check(
                 "non-canonical assignee diagnostic",
                 True,
-                "unknown actor" in body and "analyst-7" in body and "manager, coder, reviewer, analyst, counter-analyst, librarian, designer" in body,
+                "unknown actor" in body and "analyst-7" in body and "manager, coder, reviewer, analyst, counter-analyst, researcher, designer" in body,
             )
 
         with tempfile.TemporaryDirectory() as d_override, Server(d_override, actor="manager") as s_ov:

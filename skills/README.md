@@ -2,7 +2,7 @@
 
 `agentboard-team/` is the shared manual (`SKILL.md`, `workflow.md`, `roles.md`,
 plus `references/hc-mechanics.md`). The seven canonical seat directories plus `agentboard-orchestrator/` are entry points: `agentboard-manager/`, `agentboard-analyst/`, `agentboard-counter-analyst/`, `agentboard-coder/`,
-`agentboard-reviewer/`, `agentboard-designer/`, `agentboard-librarian/`, and `agentboard-orchestrator/`. The orchestrator skill describes
+`agentboard-reviewer/`, `agentboard-designer/`, `agentboard-researcher/`, and `agentboard-orchestrator/`. The orchestrator skill describes
 a manager-only process coordinating internal subagents for every worker seat over MCP; canonical seat skills preserve their startup checks and limits. Claude, Codex, Grok, agy, OpenCode, Command Code, Copilot and Freehand load these
 skills directly.
 

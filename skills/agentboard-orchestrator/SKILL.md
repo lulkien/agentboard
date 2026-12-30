@@ -18,7 +18,7 @@ source, tests, or skill internals in detail, search code or git history, answer
 deep technical questions, run pre-filing technical discovery, or plan and design
 changes yourself. Route task analysis, planning, and splitting to `analyst`,
 UI/UX design rows to `designer`, and deeper lookups or technical Q&A to a
-smaller-model `librarian` or read-only research subagent (`flash` /
+smaller-model `researcher` subagent (`flash` /
 `flash_lite`). Never perform worker seat work yourself: do not research or write
 plans as `analyst`, edit product files as `coder`, or review code as `reviewer`.
 Keep the canonical seven actor names unchanged; never create new actor names or
@@ -75,10 +75,10 @@ Configure fresh internal `agy` subagents per seat:
 | `coder` | `coder` (`gemini-4-hydrogen-low`) | `true` | `true` | `inherit` (sequential) or `share` (concurrent) | `coder` | `agentboard-coder/SKILL.md` |
 | `reviewer` | `reviewer` (`gemini-4-hydrogen-low`) | `true` | `true` (read-only git and checks only) | `inherit` | `reviewer` | `agentboard-reviewer/SKILL.md` |
 | `designer` | `standard` (`gemini-4-hydrogen-medium`) | `true` | `true` (scratch files only) | `inherit` | `designer` | `agentboard-designer/SKILL.md` |
-| `librarian` | `smaller/fast` (`flash` / `flash_lite`) | `true` | `false` (read-only; return findings directly, or enable write tools only when scratch notes are explicitly requested) | `inherit` | `librarian` | `agentboard-librarian/SKILL.md` |
+| `researcher` | `smaller/fast` (`flash` / `flash_lite`) | `true` | `false` (read-only; return findings directly, or enable write tools only when scratch notes are explicitly requested) | `inherit` | `researcher` | `agentboard-researcher/SKILL.md` |
 
-Use the smaller/fast `flash` / `flash_lite` tier for `librarian` and read-only
-research subagents. For `analyst`, `counter-analyst`, `designer`, and
+Use the smaller/fast `flash` / `flash_lite` tier for `researcher`
+subagents. For `analyst`, `counter-analyst`, `designer`, and
 `reviewer`, instruct them explicitly never to edit tracked files, build, install,
 commit, or push; `analyst`, `counter-analyst`, and `designer` may write only
 under `/tmp/agentboard/scratch/`. For concurrent `coder` subagents using `share`,
@@ -94,14 +94,14 @@ land or merge the branch before killing the worker.
    with `agentboard path` for fallback CLI needs.
 3. Report in-flight rows and ask the human what to do before taking on new work.
    When pre-filing technical discovery is needed to determine allowed paths or
-   a falsifiable goal, delegate it to a smaller-model `librarian` subagent
+   a falsifiable goal, delegate it to a smaller-model `researcher` subagent
    (`flash` / `flash_lite`) instead of inspecting source, tests, or git history
    directly. Agree on the goal and its falsifiable proof before filing.
 
 ## One task
 
 1. **File:** if technical discovery is still needed before filing, spawn a
-   smaller-model `librarian` subagent (`flash` / `flash_lite`) first. Then call
+   smaller-model `researcher` subagent (`flash` / `flash_lite`) first. Then call
    MCP `task_add` (as `manager`) with the resolved `project`,
    `status="planning"`, and `assignee="analyst"`. Include working branch,
    allowed paths, exclusions, and a goal command with its expected output.

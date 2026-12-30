@@ -15,11 +15,11 @@ Pages here:
 
 - this manual: the board, the seats, the launcher, the wake loop, the twelve tools
 - `workflow.md`: how a task moves and who moves it
-- `roles.md`: the five core seats and the designer and librarian situational seats: what each may run and never does
+- `roles.md`: the five core seats and the designer and researcher situational seats: what each may run and never does
 
 Each seat has a one-page entry skill of its own: `agentboard-manager`, `agentboard-analyst`,
 `agentboard-counter-analyst`, `agentboard-coder`, `agentboard-reviewer`,
-`agentboard-designer`, `agentboard-librarian`. Protocol details and role boundaries are documented in this shared manual.
+`agentboard-designer`, `agentboard-researcher`. Protocol details and role boundaries are documented in this shared manual.
 
 ## The board
 
@@ -28,7 +28,7 @@ Each seat has a one-page entry skill of its own: `agentboard-manager`, `agentboa
 - A seat writes as its canonical key: CLI uses `AGENTBOARD_ACTOR` or `--actor`;
   MCP uses the `Authorization: Bearer <seat>` header, filled from
   `AGENTBOARD_ACTOR`. The seven canonical keys are `manager`, `coder`,
-  `reviewer`, `analyst`, `counter-analyst`, `librarian`, and `designer`.
+  `reviewer`, `analyst`, `counter-analyst`, `researcher`, and `designer`.
 - Names identify a seat; they are not a credential. Unrecognized actor names
   are refused by CLI mutations and the MCP bearer/path endpoints.
 - Multiple concurrent sessions for one role may use distinct `hc`
@@ -54,9 +54,9 @@ Each seat has a one-page entry skill of its own: `agentboard-manager`, `agentboa
 | coder | `coder` | `agentboard-coder` | implement one row, verify it, hand it to review |
 | reviewer | `reviewer` | `agentboard-reviewer` | read the work and judge it; close or reopen the row |
 | designer | `designer` | `agentboard-designer` | handle UI/UX design rows when needed |
-| librarian | `librarian` | `agentboard-librarian` | answer user questions and file discovered issues |
+| researcher | `researcher` | `agentboard-researcher` | answer user questions and file discovered issues |
 
-Designer and librarian are optional situational seats; the five core seats remain
+Designer and researcher are optional situational seats; the five core seats remain
 the default workflow. See `roles.md` for their boundaries and `workflow.md` for
 how they participate.
 
@@ -92,7 +92,7 @@ model, and effort when spawning worker seats in `hc`:
 - `AGENTBOARD_CODER`
 - `AGENTBOARD_REVIEWER`
 - `AGENTBOARD_DESIGNER`
-- `AGENTBOARD_LIBRARIAN`
+- `AGENTBOARD_RESEARCHER`
 
 Each variable uses the pipe-delimited format `client|model|effort` with exact
 client (`claude`, `codex`, `agy`, `grok`, `opencode`, `command-code`,
@@ -134,7 +134,7 @@ from it; the launcher scripts in `seats/` pin the manager row themselves.
 | Seat | Claude | Codex | agy |
 | --- | --- | --- | --- |
 | manager | `claude-sonnet-5-6`, `medium` | `gpt-6-sol`, `medium` | `gemini-4-hydrogen-medium` |
-| analyst, counter-analyst, designer, librarian | `claude-opus-5-6`, `medium` | `gpt-6-sol`, `medium` | `gemini-4-hydrogen-medium` |
+| analyst, counter-analyst, designer, researcher | `claude-opus-5-6`, `medium` | `gpt-6-sol`, `medium` | `gemini-4-hydrogen-medium` |
 | coder | `claude-sonnet-5-6`, `low` | `gpt-6-luna`, `low` | `gemini-4-hydrogen-low` |
 | reviewer | `claude-sonnet-5-6`, `medium` | `gpt-6-luna`, `medium` | `gemini-4-hydrogen-low` |
 
@@ -221,14 +221,14 @@ launch recipes above; use the agentboard installation procedure for client setup
 
 | Client | Seats | Start | Actor wiring | Permission posture | Seat skill |
 | --- | --- | --- | --- | --- | --- |
-| Claude | five core; designer on demand; librarian interactive | hc `hc run --bg --name <seat>-t<id> -- env AGENTBOARD_ACTOR=<seat> claude <first-prompt>`; manager via `agentboard-manager claude` in hc | global `agentboard` entry (`claude mcp add-json -s user`), header `Bearer ${AGENTBOARD_ACTOR}` | `--dangerously-skip-permissions` | `/agentboard-<seat>` |
-| Codex | five core; designer on demand; librarian interactive | hc with `codex --no-daemon`; manager via `agentboard-manager codex` in hc | global `[mcp_servers.agentboard]` (`codex mcp add`), `bearer_token_env_var = "AGENTBOARD_ACTOR"` | `--dangerously-bypass-approvals-and-sandbox` | `$agentboard-<seat>` |
-| Command Code | five core; designer on demand; librarian interactive; hc only | `agentboard-manager command-code`; hc `hc run --bg --name <seat>-t<id> -- env AGENTBOARD_ACTOR=<seat> command-code --skip-onboarding --trust --dangerously-skip-permissions <first-prompt>` | global `~/.commandcode/mcp.json` entry (`command-code mcp add-json -s user`), header `Bearer ${AGENTBOARD_ACTOR}` | `--dangerously-skip-permissions` | `/agentboard-<seat>` |
-| Grok | five core; designer on demand; librarian interactive | hc; manager via `agentboard-manager grok` | global entry (`grok mcp add -s user`), header `Bearer ${AGENTBOARD_ACTOR}` | `--trust --always-approve` | `/agentboard-<seat>` |
-| agy | five core; designer on demand; librarian interactive | hc `hc run --bg --name <seat>-t<id> -- env AGENTBOARD_ACTOR=<seat> agy -i <first-prompt>`; manager via `agentboard-manager agy`; first prompt in `-i`, no typing helper | global `agentboard mcp-stdio` entry (`agy mcp add agentboard <binary> mcp-stdio`), which reads `AGENTBOARD_ACTOR` from the launch environment | `--dangerously-skip-permissions` | `/agentboard-<seat>` |
-| Copilot | five core; designer on demand; librarian interactive | hc `hc run --bg --name <seat>-t<id> -- env AGENTBOARD_ACTOR=<seat> COPILOT_ALLOW_ALL=true copilot --yolo -i <first-prompt>`; manager via `agentboard-manager copilot`; first prompt in `-i`, no typing helper | global `agentboard mcp-stdio` entry (`copilot mcp add agentboard -- <binary> mcp-stdio`), reads `AGENTBOARD_ACTOR` from the launch environment | `--yolo`; `COPILOT_ALLOW_ALL=true` also trusts the working directory, so it loads that directory's hooks, MCP servers and plugins | `/agentboard-<seat>` |
+| Claude | five core; designer on demand; researcher interactive | hc `hc run --bg --name <seat>-t<id> -- env AGENTBOARD_ACTOR=<seat> claude <first-prompt>`; manager via `agentboard-manager claude` in hc | global `agentboard` entry (`claude mcp add-json -s user`), header `Bearer ${AGENTBOARD_ACTOR}` | `--dangerously-skip-permissions` | `/agentboard-<seat>` |
+| Codex | five core; designer on demand; researcher interactive | hc with `codex --no-daemon`; manager via `agentboard-manager codex` in hc | global `[mcp_servers.agentboard]` (`codex mcp add`), `bearer_token_env_var = "AGENTBOARD_ACTOR"` | `--dangerously-bypass-approvals-and-sandbox` | `$agentboard-<seat>` |
+| Command Code | five core; designer on demand; researcher interactive; hc only | `agentboard-manager command-code`; hc `hc run --bg --name <seat>-t<id> -- env AGENTBOARD_ACTOR=<seat> command-code --skip-onboarding --trust --dangerously-skip-permissions <first-prompt>` | global `~/.commandcode/mcp.json` entry (`command-code mcp add-json -s user`), header `Bearer ${AGENTBOARD_ACTOR}` | `--dangerously-skip-permissions` | `/agentboard-<seat>` |
+| Grok | five core; designer on demand; researcher interactive | hc; manager via `agentboard-manager grok` | global entry (`grok mcp add -s user`), header `Bearer ${AGENTBOARD_ACTOR}` | `--trust --always-approve` | `/agentboard-<seat>` |
+| agy | five core; designer on demand; researcher interactive | hc `hc run --bg --name <seat>-t<id> -- env AGENTBOARD_ACTOR=<seat> agy -i <first-prompt>`; manager via `agentboard-manager agy`; first prompt in `-i`, no typing helper | global `agentboard mcp-stdio` entry (`agy mcp add agentboard <binary> mcp-stdio`), which reads `AGENTBOARD_ACTOR` from the launch environment | `--dangerously-skip-permissions` | `/agentboard-<seat>` |
+| Copilot | five core; designer on demand; researcher interactive | hc `hc run --bg --name <seat>-t<id> -- env AGENTBOARD_ACTOR=<seat> COPILOT_ALLOW_ALL=true copilot --yolo -i <first-prompt>`; manager via `agentboard-manager copilot`; first prompt in `-i`, no typing helper | global `agentboard mcp-stdio` entry (`copilot mcp add agentboard -- <binary> mcp-stdio`), reads `AGENTBOARD_ACTOR` from the launch environment | `--yolo`; `COPILOT_ALLOW_ALL=true` also trusts the working directory, so it loads that directory's hooks, MCP servers and plugins | `/agentboard-<seat>` |
 | Freehand | any seat, interactive sessions only | manager via `agentboard-manager freehand` (hc only); workers: `env AGENTBOARD_ACTOR=<seat> freehand`, then ask it to use `agentboard-<seat>` | HTTP entry (`freehand mcp add agentboard --url ... --header 'Authorization=Bearer ${AGENTBOARD_ACTOR}'`); native skills in `~/.freehand/skills` | Freehand approval policy | `/agentboard-<seat>` |
-| OpenCode | five core; designer on demand; librarian interactive; `--standalone` required | See OpenCode recipe above; manager via `agentboard-manager opencode` | global `agentboard` entry | `--auto` | See launch recipe |
+| OpenCode | five core; designer on demand; researcher interactive; `--standalone` required | See OpenCode recipe above; manager via `agentboard-manager opencode` | global `agentboard` entry | `--auto` | See launch recipe |
 | Internal subagent | any seat, one-shot | the host's Agent call, when no `HC_*` variable is set | CLI with `--actor <seat>` (see the subagent section) | the host's | the seat's entry skill, named in the prompt |
 
 Model and effort come from the launch table, subject to `AGENTBOARD_<SEAT>` and
@@ -308,9 +308,8 @@ timeout or auto-retry.
   `model`/`effort` for Claude; the documented profile and model for Codex). Where
   the Agent call takes only a family alias, pass `opus` or `sonnet` for the
   table's model.
-- Exception for orchestrator-spawned read-only `librarian` and research
-  subagents: route them to the smaller/fast model tier (`flash` / `flash_lite`
-  in `agy`, or a fast low-tier model such as `haiku` / low-effort fast tier in
+- Exception for orchestrator-spawned read-only `researcher` subagents: route
+  them to the smaller/fast model tier (`flash` / `flash_lite` in `agy`, or a fast low-tier model such as `haiku` / low-effort fast tier in
   other clients) for codebase lookups, commit-history checks, and technical Q&A;
   `hc` Launch table defaults stay unchanged.
 - Spawn a fresh subagent on every wake, never a fork: a fork inherits the
@@ -410,7 +409,7 @@ attachment. This never happens automatically.
   say what was done and what proved it, keeping code, commands, paths, errors, and
   numbers exact. Put long implementation or proof detail in a seat report where
   one exists (design-spec comments are exempt).
-  `librarian` is exempt (talks to the human); `manager` follows this rule when
+  `researcher` is exempt (talks to the human); `manager` follows this rule when
   reporting to a seat, not to the human.
 - The task row is the prompt: `task_get` returns `description` and `goal` verbatim.
   Do not stage prompt text in files.

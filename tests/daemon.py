@@ -739,18 +739,18 @@ def main():
     with tempfile.TemporaryDirectory() as d_canon:
         d_http = Daemon(d_canon)
         try:
-            for canonical in ("manager", "coder", "reviewer", "analyst", "counter-analyst", "librarian", "designer"):
+            for canonical in ("manager", "coder", "reviewer", "analyst", "counter-analyst", "researcher", "designer"):
                 status, body = d_http.rpc("/mcp", "tools/call", {"name": "task_add", "arguments": {"title": f"bearer {canonical}"}}, headers={"Authorization": f"Bearer {canonical}"})
                 check(f"bearer {canonical} status", 200, status)
             status, body = d_http.rpc("/mcp", "tools/call", {"name": "task_add", "arguments": {"title": "bad bearer"}}, headers={"Authorization": "Bearer analyst-7"})
             check("bearer analyst-7 status", 400, status)
-            check("bearer analyst-7 diagnostic", True, 'unknown actor "analyst-7"; allowed: manager, coder, reviewer, analyst, counter-analyst, librarian, designer' in body)
+            check("bearer analyst-7 diagnostic", True, 'unknown actor "analyst-7"; allowed: manager, coder, reviewer, analyst, counter-analyst, researcher, designer' in body)
             status, body = d_http.rpc("/mcp/analyst-7", "tools/call", {"name": "task_add", "arguments": {"title": "bad path"}})
             check("path analyst-7 status", 400, status)
-            check("path analyst-7 diagnostic", True, 'unknown actor "analyst-7"; allowed: manager, coder, reviewer, analyst, counter-analyst, librarian, designer' in body)
+            check("path analyst-7 diagnostic", True, 'unknown actor "analyst-7"; allowed: manager, coder, reviewer, analyst, counter-analyst, researcher, designer' in body)
             status, body = d_http.rpc("/mcp/analyst%2D7", "tools/call", {"name": "task_add", "arguments": {"title": "bad encoded path"}})
             check("path analyst%2D7 status", 400, status)
-            check("path analyst%2D7 diagnostic", True, 'unknown actor "analyst-7"; allowed: manager, coder, reviewer, analyst, counter-analyst, librarian, designer' in body)
+            check("path analyst%2D7 diagnostic", True, 'unknown actor "analyst-7"; allowed: manager, coder, reviewer, analyst, counter-analyst, researcher, designer' in body)
         finally:
             d_http.close()
 

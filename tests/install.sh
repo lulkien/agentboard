@@ -156,7 +156,7 @@ is "orchestrator launcher linked" test "$(readlink "$home/.local/bin/agentboard-
 is "user unit linked" test "$(readlink "$home/.config/systemd/user/agentboard.service")" = "$unit"
 has "unit restarts on failure" 'Restart=on-failure' "$home/.config/systemd/user/agentboard.service"
 has "unit prevents exit one restart" 'RestartPreventExitStatus=1' "$home/.config/systemd/user/agentboard.service"
-for s in analyst counter-analyst coder designer librarian manager reviewer team; do
+for s in analyst counter-analyst coder designer researcher manager reviewer team; do
   is "skill agentboard-$s exists" test -f "$repo/skills/agentboard-$s/SKILL.md"
   is "skill agentboard-$s frontmatter matches" grep -qE "^name: agentboard-$s$" "$repo/skills/agentboard-$s/SKILL.md"
   is "skill agentboard-$s is not manually linked" test ! -e "$home/.agents/skills/agentboard-$s"
@@ -190,10 +190,12 @@ for seat in analyst coder manager reviewer; do
     printf 'credential\n' >"$seats/$seat/$cli/auth.json"
   done
 done
-mkdir -p "$home/.codex" "$home/.claude" "$home/.local/bin"
+mkdir -p "$home/.codex" "$home/.claude" "$home/.local/bin" "$home/.freehand/skills" "$home/.agents/skills/agentboard-librarian"
 ln -s "$repo/seats/codex/coder.config.toml" "$home/.codex/coder.config.toml"
 printf '{"agentboardGenerated":"x"}\n' >"$home/.claude/coder-mcp.json"
 ln -s "$repo/seats/start-agentboard-manager" "$home/.local/bin/start-agentboard-manager"
+ln -s /nonexistent/agentboard-librarian "$home/.freehand/skills/agentboard-librarian"
+printf 'legacy\n' >"$home/.agents/skills/agentboard-librarian/SKILL.md"
 before=$(cd "$home/.local/share/agentboard" && find . -type f -print0 | sort -z | xargs -0 cksum | cksum)
 list_before=$(cd "$home/.local/share/agentboard" && find . | sort)
 for run in first second; do
@@ -209,8 +211,12 @@ for run in first second; do
   has "$run run names the old Codex profile link" "delete it by hand: $home/.codex/coder.config.toml" "$tmp/out"
   has "$run run names the old Claude card" "delete it by hand: $home/.claude/coder-mcp.json" "$tmp/out"
   has "$run run names the old launcher link" "delete it by hand: $home/.local/bin/start-agentboard-manager" "$tmp/out"
+  has "$run run names the dangling Freehand legacy skill link" "delete it by hand: $home/.freehand/skills/agentboard-librarian" "$tmp/out"
+  has "$run run names the legacy agents skill dir" "delete it by hand: $home/.agents/skills/agentboard-librarian" "$tmp/out"
 done
 is "old Codex profile link kept" test -L "$home/.codex/coder.config.toml"
+is "dangling Freehand legacy skill link kept" test -L "$home/.freehand/skills/agentboard-librarian"
+is "legacy agents skill dir kept" test -f "$home/.agents/skills/agentboard-librarian/SKILL.md"
 
 # --- manager launcher and user unit follow the foreign-link rules ---------------
 newhome
@@ -267,7 +273,7 @@ newhome
 STUB_MCP_LOG="$tmp/mcp.log" inst --agent freehand --skip-binary; code=$?
 is "--agent freehand install succeeds" test "$code" -eq 0
 is "--agent freehand runs no skills CLI" test ! -s "$tmp/skills.log"
-for skill in agentboard-team agentboard-analyst agentboard-counter-analyst agentboard-coder agentboard-reviewer agentboard-designer agentboard-librarian agentboard-manager agentboard-orchestrator; do
+for skill in agentboard-team agentboard-analyst agentboard-counter-analyst agentboard-coder agentboard-reviewer agentboard-designer agentboard-researcher agentboard-manager agentboard-orchestrator; do
   is "--agent freehand links $skill" test "$(readlink "$home/.freehand/skills/$skill")" = "$repo/skills/$skill"
 done
 has "--agent freehand registers the actor header entry" 'freehand mcp add agentboard --url http://127.0.0.1:8765/mcp --header Authorization=Bearer ${AGENTBOARD_ACTOR}' "$tmp/mcp.log"

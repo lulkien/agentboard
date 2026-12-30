@@ -69,7 +69,7 @@ invocations.
 
 Task mutations are attributed to a canonical seat key (`--actor` or
 `$AGENTBOARD_ACTOR`): `manager`, `coder`, `reviewer`, `analyst`,
-`counter-analyst`, `librarian`, or `designer`. Any other actor name is refused.
+`counter-analyst`, `researcher`, or `designer`. Any other actor name is refused.
 A missing or empty name is a refusal that says how to fix it. Registry deletion
 does not need an actor. Names are board addresses on a trusted team, not authentication.
 
@@ -301,7 +301,7 @@ and no rule lives in only one of them. `PROTOCOL.md` has the exact shapes.
 - `skills/agentboard-manager`, `skills/agentboard-analyst`,
   `skills/agentboard-counter-analyst`, `skills/agentboard-coder`,
   `skills/agentboard-reviewer`, `skills/agentboard-designer`,
-  `skills/agentboard-librarian` — one entry skill per seat; Grok's manager recipe is
+  `skills/agentboard-researcher` — one entry skill per seat; Grok's manager recipe is
   in `skills/agentboard-manager/SKILL.md`.
 - `seats/` — the manager and orchestrator launchers plus optional systemd user unit; see `seats/README.md` for the
   global MCP entry the root `install.py` registers.

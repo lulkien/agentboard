@@ -139,6 +139,16 @@ def report_leftovers(home, src):
     rules = os.path.join(home, ".codex", "rules", "default.rules")
     if os.path.isfile(rules) and not os.path.islink(rules) and rules_scan(read(rules))[0] == "ok":
         found.append(f"{rules} (agentboard block)")
+    for skill_dir in (
+        os.path.join(home, ".freehand", "skills"),
+        os.path.join(home, ".agents", "skills"),
+        os.path.join(home, ".claude", "skills"),
+        os.path.join(home, ".gemini", "config", "skills"),
+        os.path.join(home, ".commandcode", "skills"),
+    ):
+        legacy_skill = os.path.join(skill_dir, "agentboard-librarian")
+        if os.path.lexists(legacy_skill):
+            found.append(legacy_skill)
     for path in found:
         print(f"note: leftover from an older installer, no longer used; delete it by hand: {path}")
 
@@ -293,7 +303,7 @@ def main():
         os.makedirs(skill_dir, exist_ok=True)
         for name in ("agentboard-team", "agentboard-analyst", "agentboard-counter-analyst",
                      "agentboard-coder", "agentboard-reviewer", "agentboard-designer",
-                     "agentboard-librarian", "agentboard-manager", "agentboard-orchestrator"):
+                     "agentboard-researcher", "agentboard-manager", "agentboard-orchestrator"):
             source = os.path.join(repo, "skills", name)
             destination = os.path.join(skill_dir, name)
             if os.path.islink(destination) and os.readlink(destination) == source:
