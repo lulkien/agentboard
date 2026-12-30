@@ -33,6 +33,11 @@ May:
 
 Never:
 - claim a task or write product code
+- in orchestrator mode, perform deep repo inspection, source/test or git-history
+  diagnosis, technical Q&A, or planning/design directly instead of delegating to
+  `analyst`, `designer`, or a smaller-model `librarian` subagent (keep high-level
+  workspace, board, and manual awareness only; `hc` `agentboard-manager` stays
+  compatible)
 - close a row a reviewer holds, or a designer's row that names a reviewer
 - push, or resolve a conflicted squash by editing product code
 - restart an agent that is mid-write without stopping it first

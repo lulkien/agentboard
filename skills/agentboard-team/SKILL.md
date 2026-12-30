@@ -308,6 +308,11 @@ timeout or auto-retry.
   `model`/`effort` for Claude; the documented profile and model for Codex). Where
   the Agent call takes only a family alias, pass `opus` or `sonnet` for the
   table's model.
+- Exception for orchestrator-spawned read-only `librarian` and research
+  subagents: route them to the smaller/fast model tier (`flash` / `flash_lite`
+  in `agy`, or a fast low-tier model such as `haiku` / low-effort fast tier in
+  other clients) for codebase lookups, commit-history checks, and technical Q&A;
+  `hc` Launch table defaults stay unchanged.
 - Spawn a fresh subagent on every wake, never a fork: a fork inherits the
   manager's conversation, model and effort. The row is the whole scope: no pasted
   chat history.
