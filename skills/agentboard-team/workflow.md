@@ -234,6 +234,15 @@ on done/blocked. Resolve the manager address in hc from the current terminal's
 parent; if unknown, comment `manager terminal unknown` and stop instead of sending
 an empty address. One-shot seats leave all prompting to the manager.
 
+Worker peer wakes and manager alerts in `hc` always invoke plain `hc send`
+without --wait (and never `--if idle`); `--wait` belongs solely to the manager's
+initial boot prompt following `hc wait`. Whenever any `HC_*` variable exists,
+seats must verify a non-empty `HC_TERMINAL_ID` (blocking on a missing terminal ID
+rather than skipping quietly or switching to one-shot mode) and inspect the
+`hc send` exit status, commenting the failed target and code on non-zero return
+before alerting the `.parent` manager terminal. Outside `hc`, when zero `HC_*`
+variables exist, one-shot subagents leave every wakeup to the manager.
+
 The manager checks active rows on worker notification and on a 30-minute timer or
 schedule. For board state, consult `board_brief` and `task_list`. For terminal liveness, inspect
 its JSON state and recent output through `hc get` and `hc read`. If a worker is active, it

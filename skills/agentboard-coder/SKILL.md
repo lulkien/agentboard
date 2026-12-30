@@ -83,37 +83,58 @@ verification requirements.
    `not-verified`) and optional `Follow-ups`. The comment is one line naming the
    branch and commit; long detail belongs in the report.
 4. Hand it to review: `task_update(id, if_revision, status="reviewing",
-   assignee="reviewer")`, using the revision the report write returned. That event
-   carries recipient `reviewer`; the reviewer judges the single commit on your branch.
-   In hc, after the update succeeds, run this using its returned revision:
+   assignee="reviewer")`, using the revision the report write returned (or
+   `status="done"` only when no reviewer is named; never close your own row when a
+   reviewer is named). Capture the returned revision `<N>`, then check the execution
+   mode explicitly rather than wrapping `hc send` in a silent `HC_TERMINAL_ID` guard:
 
-   ```bash
-   if [[ -n ${HC_TERMINAL_ID:-} ]]; then
+   - **`hc` mode (`HC_TERMINAL_ID` is set and non-empty):**
+     On `reviewing`/`reviewer`, run plain `hc send` directly with no `--wait` (and
+     never `--if idle`), capturing its exit code:
+
+     ```bash
      hc send reviewer-t<id> "T<id> rev <N>"
-   fi
-   ```
+     rc=$?
+     if [[ $rc -ne 0 ]]; then
+       # Post `task_comment(id, body="hc send reviewer-t<id> failed (exit $rc)")`, then alert manager:
+       MANAGER_ID=$(hc get "$HC_TERMINAL_ID" --json | jq -r '.parent // empty')
+       if [[ -z "$MANAGER_ID" || "$MANAGER_ID" == "null" ]]; then
+         # Comment `manager terminal unknown` on this task, then stop.
+         :
+       else
+         hc send "$MANAGER_ID" "T<id> rev <N> reviewer-send-failed"
+         mrc=$?
+         # If $mrc -ne 0, comment `hc send $MANAGER_ID failed (exit $mrc)` on this task.
+       fi
+     fi
+     ```
 
-   If that target is absent or the send fails, record `hc send reviewer-t<id> failed
-   (exit <code>)` on the row, then notify manager using the `.parent` procedure below
-   with the returned revision and `reviewer-send-failed` outcome.
-   Do not close your own row when a reviewer is named.
+     On `done` (no reviewer named) or `blocked` (including missing-plan exits),
+     resolve and guard `MANAGER_ID` from `.parent` and send the outcome with no `--wait`:
 
-   For one-shot subagent mode, follow `agentboard-team/SKILL.md`; comment exact
-   proof and move to `reviewing`/`reviewer` (or `done` if no reviewer is named),
-   then return. In hc, after a `done` or `blocked` update (including missing-plan
-   exits), notify manager with the returned revision and outcome:
-
-   ```bash
-   if [[ -n ${HC_TERMINAL_ID:-} ]]; then
+     ```bash
      MANAGER_ID=$(hc get "$HC_TERMINAL_ID" --json | jq -r '.parent // empty')
      if [[ -z "$MANAGER_ID" || "$MANAGER_ID" == "null" ]]; then
        # Comment `manager terminal unknown` on this task, then stop.
        :
      else
        hc send "$MANAGER_ID" "T<id> rev <N> <done|blocked>"
+       mrc=$?
+       # If $mrc -ne 0, comment `hc send $MANAGER_ID failed (exit $mrc)` on this task.
      fi
-   fi
-   ```
+     ```
+
+   - **Broken `hc` environment (any `HC_*` variable is set, e.g. `env | grep -q '^HC_'`,
+     while `HC_TERMINAL_ID` is unset or empty):**
+     Do not fall back to one-shot subagent mode and do not silently skip `hc send`.
+     Comment the missing `HC_TERMINAL_ID` on the row and follow **When stuck or
+     blocked**.
+
+   - **One-shot subagent mode (no `HC_*` variable is set, outside `hc`):**
+     Follow `agentboard-team/SKILL.md` (**Internal subagent seats (outside hc)**).
+     Keep proof in `coder_report` (per Step 3 and `workflow.md`) and keep comments
+     to one short handoff line. Do not invoke `hc`; return a concise summary after
+     the board update succeeds.
 
 5. A missing requirement is not a guess: comment one narrow question, then follow
    **When stuck or blocked** to block the row and wake the manager; the manager
@@ -122,11 +143,20 @@ verification requirements.
    `agentboard-team/workflow.md`. Follow the step 1 read order, including
    `board_feed(task=<id>, after="0", full=true)` from the start of the history
    while `more` is true, and do not redo verified steps.
-7. Before stopping, check that in hc the peer `hc send` followed the successful
-   handoff update, or the parent-manager send followed any `done`/`blocked` update
-   or failed peer send; outside hc, leave prompting to the manager. Then report the
-   row and stop. A later prompt or direct peer handoff names your next turn. With no
-   work you do not poll the board and do not arm a feed wait.
+7. Before stopping, complete the **Before stopping** checklist below. A later prompt
+   or direct peer handoff names your next turn. With no work you do not poll the
+   board and do not arm a feed wait.
+
+## Before stopping
+
+Verify and report every item before ending your turn:
+
+- [ ] `coder_report` and a one-line handoff comment are recorded on the row (no proof dump in the comment).
+- [ ] Handoff `task_update` succeeded and its returned revision `<N>` is captured.
+- [ ] Mode checked explicitly via the three-way rule: `hc` (`HC_TERMINAL_ID` set and non-empty), broken `hc` (any `HC_*` set with `HC_TERMINAL_ID` missing/empty -> blocked), or one-shot subagent (no `HC_*` variable set).
+- [ ] In `hc` mode: non-blocking (`no --wait`, never `--if idle`) `hc send` executed with exact target (`reviewer-t<id>` or `$MANAGER_ID`), exact `"T<id> rev <N>"` (or outcome) payload, and exit code `0` observed (or non-zero exit commented and `$MANAGER_ID` notified with `reviewer-send-failed`).
+- [ ] Final output states the mode (`hc` or one-shot), target, returned revision `<N>`, and `hc send` exit status (for `hc` mode).
+- [ ] No board poll or feed wait armed.
 
 Never push or merge into the working branch. Commit only on your task branch,
 once per branch, and leave the tree otherwise as you found it.
@@ -139,7 +169,8 @@ live board. Never write another actor's row without `force` and a
 
 After a successful field update, use the row below; `<N>` is that update's returned
 revision. Manager-target rows use `.parent` from `hc get "$HC_TERMINAL_ID" --json`,
-with the empty-parent guard already shown in step 4.
+with the empty-parent guard already shown in step 4. Every `hc send` row runs
+with no `--wait` (and never `--if idle`) and requires checking its exit code.
 
 | Update or send result | hc command |
 | --- | --- |

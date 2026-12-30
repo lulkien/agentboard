@@ -47,7 +47,9 @@ hc ls                                                      # the roster
 ```
 
 A terminal that has not reported yet is working, so `hc wait <seat>` before the first
-send. A `started:false` reply is a different outcome: the text went in
+send. `--wait` in the boot recipe applies only to the manager's first prompt after
+`hc wait`; worker handoffs and manager notifications use plain `hc send` with no
+`--wait`. A `started:false` reply is a different outcome: the text went in
 and the program did not start working.
 
 Plain `hc send` waits for the program to pause, which is what keeps a live turn from
@@ -99,7 +101,11 @@ the record.
 
 ## Notify the manager
 
-A worker can resolve the manager terminal from its own hc record:
+Check the `HC_*` / `HC_TERMINAL_ID` mode split explicitly before waking peers or
+notifying the manager: if any `HC_*` variable is set while `HC_TERMINAL_ID` is
+unset or empty, block and comment the missing ID rather than skipping quietly inside
+a bare `if [[ -n ${HC_TERMINAL_ID:-} ]]` guard. Resolve the manager terminal from
+the worker's own hc record and run `hc send` without `--wait`:
 
 ```bash
 MANAGER_ID=$(hc get "$HC_TERMINAL_ID" --json | jq -r '.parent // empty')
@@ -108,11 +114,14 @@ if [[ -z "$MANAGER_ID" || "$MANAGER_ID" == "null" ]]; then
   :
 else
   hc send "$MANAGER_ID" "T<id> rev <N> <handoff or outcome>"
+  mrc=$?
+  # If $mrc -ne 0, comment `hc send $MANAGER_ID failed (exit $mrc)` on the row.
 fi
 ```
 
-After a successful board handoff, send the next seat directly using the update's
-revision. If the target terminal is missing or a send fails unexpectedly, record the
-failed target and exit code on the row and notify the manager when possible. The manager
-checks active work on worker notifications and its 30-minute schedule; do not arm a
-background wait process for a row.
+After a successful board handoff, send the next seat directly using plain `hc send`
+(without `--wait`) and the update's revision, inspecting its exit code. If the
+target terminal is missing or a send fails (`rc != 0`), record `hc send <target>
+failed (exit <code>)` on the row and alert `$MANAGER_ID`. The manager checks active
+work on worker notifications and its 30-minute schedule; do not arm a background
+wait process for a row.

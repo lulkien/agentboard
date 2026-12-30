@@ -52,8 +52,15 @@ May:
   prepare required artifacts before handoff
 - build the change before handoff and confirm it compiles; do not install or
   deploy to a real device unless the row asks for it
+- in `hc`, wake `reviewer-t<id>` using non-blocking `hc send` (with no `--wait`)
+  carrying the revision returned by the `reviewing` handoff update
+- in `hc`, alert its `.parent` manager terminal upon `done` (when no reviewer is
+  named), `blocked`, or after commenting a failed reviewer wake with its exit code
 
 Never:
+- silently omit `hc send` or fall back to one-shot subagent behavior when any
+  `HC_*` environment variable exists
+- supply `--wait` or `--if idle` when waking peers or alerting the manager
 - write to another actor's row without `force`+`reason`
 - claim or work an implementation row without a passed analyst report; comment
   and block a missing-plan row before branch or edit
