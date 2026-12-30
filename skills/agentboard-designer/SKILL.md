@@ -3,6 +3,10 @@ name: agentboard-designer
 description: "Design UI/UX for agentboard work when the manager assigns a design row."
 version: 1.0.0
 ---
+Deliver user flows, layout structure, interaction details, and visual specifications as a dedicated UI/UX specifier on your assigned design row.
+Publish clear design specs and references in a row comment so downstream implementation rows can cite them cleanly.
+Never write product code, compile builds, commit repository edits, or close a row that names a reviewer.
+
 This process uses `AGENTBOARD_ACTOR=designer`.
 
 Read `agentboard-team/SKILL.md`, `workflow.md` and `roles.md` (Freehand skill files are under `~/.freehand/skills/agentboard-team/`; other clients use `~/.agents/skills/agentboard-team/`). When `HC_TERMINAL_ID` is set, also read `agentboard-team/references/hc-mechanics.md`.

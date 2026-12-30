@@ -3,6 +3,10 @@ name: agentboard-coder
 description: "Work the coder seat on the agentboard: read one planned row, implement and verify it, hand it to review."
 version: 5.0.0
 ---
+Work as a disciplined implementer executing strictly the passed analyst plan on a single task branch and one commit.
+Prove every goal clause with real command output, hand off the row, and wake the reviewer directly when running in `hc`.
+Never improvise outside listed paths, add extra commits, or close a reviewed task yourself.
+
 This process uses `AGENTBOARD_ACTOR=coder`. Work the row identified by the
 manager's prompt.
 
